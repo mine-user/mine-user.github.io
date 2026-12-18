@@ -566,12 +566,42 @@ export const MusicPlayer: React.FC = () => {
     [tracks, index, syncPlayingFromMedia],
   );
 
-  // 音频播放错误处理：移除 src 属性 + reload() 尝试恢复
-  // 若恢复失败则 setPlaying(false)，并自动切换到下一首
+  /**
+   * 寻找下一首可尝试的曲目。kind='free' 仅选免费曲，'any' 选任意；
+   * 跳过已标记解析失败的 songmid。用于播放失败后的自动跳歌，优先命中免费曲。
+   */
+  const pickNextTrack = useCallback(
+    (fromIndex: number, kind: 'free' | 'any'): number => {
+      if (tracks.length === 0) return -1;
+      for (let step = 1; step <= tracks.length; step += 1) {
+        const candidate = (fromIndex + step) % tracks.length;
+        const track = tracks[candidate];
+        if (!track?.songmid || failedSrcRef.current.has(track.songmid)) continue;
+        if (kind === 'free' && track.fee === 'vip') continue;
+        return candidate;
+      }
+      return -1;
+    },
+    [tracks],
+  );
+
+  // 音频播放错误处理：清除失效直链并允许重试，再自动切换到下一首。
+  // play-urls.json 的 vkey 有时效，过期后 <audio> 会报错；清除 srcBySongmid 后
+  // 下次切回该曲会重新解析（免费曲可经 JSONP 重新解出），避免旧坏链永久卡住。
   const handleAudioError = useCallback(() => {
     // 如果没有 currentSrc 或 tracks 为空，直接返回
     if (!currentSrc || tracks.length === 0) return;
     setPlaying(false);
+
+    // 清除本曲已失效的直链与失败标记，使其可被重新解析
+    if (currentSongmid) {
+      setSrcBySongmid((prev) => {
+        const next = { ...prev };
+        delete next[currentSongmid];
+        return next;
+      });
+      failedSrcRef.current.delete(currentSongmid);
+    }
 
     consecutiveFailuresRef.current += 1;
     if (consecutiveFailuresRef.current > tracks.length) {
@@ -579,16 +609,16 @@ export const MusicPlayer: React.FC = () => {
       return;
     }
 
-    for (let step = 1; step <= tracks.length; step += 1) {
-      const next = (index + step) % tracks.length;
-      if (tracks[next]?.songmid) {
-        setNotice('播放失败，自动切换下一首');
-        switchTrack(next, true);
-        return;
-      }
+    // 优先切到未失败的免费曲，提高命中率；找不到再切任意未失败曲目
+    let next = pickNextTrack(index, 'free');
+    if (next < 0) next = pickNextTrack(index, 'any');
+    if (next >= 0) {
+      setNotice('播放失败，自动切换下一首');
+      switchTrack(next, true);
+      return;
     }
     setNotice('无可播放曲目');
-  }, [currentSrc, index, tracks, switchTrack]);
+  }, [currentSrc, currentSongmid, index, tracks, switchTrack, pickNextTrack]);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
