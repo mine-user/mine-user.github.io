@@ -19,7 +19,7 @@
  *
  * 风险控制：逐首间隔 300ms，全量 592 首 ≈ 5 分钟。
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SITE_MUSIC } from '../../src/config/site/music';
@@ -35,6 +35,28 @@ async function writeJson(fileName: string, data: unknown): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, JSON.stringify(data), 'utf8');
   console.log(`[music-snapshot] 写入 ${fileName}`);
+}
+
+/**
+ * 读取现有 play-urls.json 作为 baseline。本次解析失败的曲目（多为 VIP 曲，
+ * 通常因 QQ_MUSIC_COOKIE 未配置/过期/非 VIP 账号）保留旧值，避免 Cookie 临时
+ * 失效时把仍可用的 VIP 直链冲掉，导致 Pages 上 VIP 曲全部断播。
+ */
+async function loadExistingPlayUrls(): Promise<Record<string, string>> {
+  try {
+    const raw = await readFile(path.join(OUT_DIR, 'play-urls.json'), 'utf8');
+    const data = JSON.parse(raw) as unknown;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const out: Record<string, string> = {};
+      for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+        if (typeof value === 'string' && value) out[key] = value;
+      }
+      return out;
+    }
+  } catch {
+    /* 首次生成或文件损坏，从空对象开始 */
+  }
+  return {};
 }
 
 async function main(): Promise<void> {
@@ -55,13 +77,23 @@ async function main(): Promise<void> {
     tracks.filter((track) => track.fee !== 'vip').length
   } / VIP ${tracks.filter((track) => track.fee === 'vip').length}）`);
 
-  // 播放直链：全量快照（免费曲的游客 JSONP 解析也已失效，见文件头说明）
-  const urls: Record<string, string> = {};
+  // 播放直链：全量快照（免费曲的游客 JSONP 解析也已失效，见文件头说明）。
+  // 以旧快照为 baseline 合并：本次解析成功的覆盖，失败的保留旧值（见
+  // loadExistingPlayUrls 注释），防止 QQ_MUSIC_COOKIE 临时失效时 VIP 直链被清空。
+  const urls: Record<string, string> = { ...(await loadExistingPlayUrls()) };
   let failed = 0;
+  let vipTotal = 0;
+  let vipOk = 0;
   for (const [index, track] of tracks.entries()) {
+    if (track.fee === 'vip') vipTotal += 1;
     try {
       const url = await getPlayUrl(track.songmid, SITE_MUSIC.quality);
-      if (url) urls[track.songmid] = url;
+      if (url) {
+        urls[track.songmid] = url;
+        if (track.fee === 'vip') vipOk += 1;
+      } else {
+        failed += 1;
+      }
     } catch (error) {
       failed += 1;
       console.warn(`[music-snapshot] ${track.songmid} 解析失败`, error);
@@ -73,6 +105,16 @@ async function main(): Promise<void> {
   }
   await writeJson('play-urls.json', urls);
   console.log(`[music-snapshot] 直链：成功 ${Object.keys(urls).length} / 失败 ${failed}`);
+  if (vipTotal > 0) {
+    console.log(`[music-snapshot] VIP 曲：成功 ${vipOk}/${vipTotal}`);
+    if (vipOk === 0) {
+      console.warn(
+        '[music-snapshot] ⚠️ VIP 曲全部解析失败。Pages 环境下 VIP 曲播放依赖 QQ_MUSIC_COOKIE：'
+        + '请在 GitHub → Settings → Environments → music-snapshot → Secrets 配置 VIP 账号的完整 Cookie，'
+        + '否则 VIP 曲在 GitHub Pages 上无法播放（免费曲不受影响）。',
+      );
+    }
+  }
 }
 
 main().catch((error) => {
