@@ -1,0 +1,129 @@
+# 发布 npm 包到 GitHub Packages（GPR）
+#
+# 仓库：mine-user/mine-user.github.io（Bun + Next.js 16，见 vercel.json / main.yml）
+# 触发：推送 v* tag（例 v1.0.1）；或手动 workflow_dispatch 并填 version
+#
+# 为什么不是在 package.json 里直接改好再发：
+#  1) 现有 package.json 有 "private": true —— npm 见到它直接拒绝发布；
+#     保留该字段能防止本地误跑 npm publish 把个人站发到 npmjs，故在 CI 里临时删除。
+#  2) GPR 的 npm registry 只接受 scoped 包名，且 scope 必须等于仓库 owner：@mine-user/*
+#  3) 本项目只有 bun.lock（无 package-lock.json），所以安装用 bun、发布用 runner 自带 npm。
+#     刻意不用 actions/setup-node 的 registry-url：它会把「默认 registry」整体指向
+#     npm.pkg.github.com，导致 next / react 等公共依赖 404。这里只给 @mine-user 这一个
+#     scope 做映射（写入 $RUNNER_TEMP/npmrc，并用 NPM_CONFIG_USERCONFIG 限定给发布命令）。
+#
+# 首次运行前的一次性检查：
+#  - Settings → Actions → General → Workflow permissions：本文件已显式声明
+#    packages: write，仓库级设置可保持默认（若报 403 再改成 Read and write）。
+#  - GPR 不允许覆盖已存在的同一版本；重复版本必须换号。
+name: Publish npm package to GitHub Packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号（如 1.0.1）；由 tag 触发时留空即取 tag'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+# 同一时刻只允许一次发布，避免版本号竞争
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: https://npm.pkg.github.com
+      PKG_SCOPE: '@mine-user' # 必须 === 仓库 owner
+      PKG_NAME: personal-site-nextjs
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@v4
+
+      # npm 打包的文件清单来自 git（.gitignore 生效），因此必须真实 checkout，
+      # 不能只传产物目录。
+      - name: 计算版本号
+        id: ver
+        run: |
+          v="${{ github.event.inputs.version }}"
+          [ -z "$v" ] && v="${GITHUB_REF_NAME#v}"
+          case "$v" in
+            ''|*[!0-9A-Za-z.+-]*) echo "非法版本号: '$v'"; exit 1 ;;
+          esac
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "发布版本：$v"
+
+      # 只改工作区里的 package.json，不提交回仓库
+      - name: 改写发布元数据
+        run: |
+          npm pkg set name="$PKG_SCOPE/$PKG_NAME"
+          npm pkg delete private
+          npm pkg set version="${{ steps.ver.outputs.version }}"
+          npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
+          npm pkg set publishConfig.registry="$REGISTRY"
+          node -e "const p=require('./package.json');console.log(JSON.stringify({name:p.name,version:p.version,private:p.private},null,2))"
+
+      # 先看清 tarball 里到底有什么，再决定要不要发布（下一步会正式校验）
+      - name: 预览包内容
+        run: npm pack --dry-run 2>&1 | tail -40
+
+      - name: 写入 scoped registry 凭证
+        env:
+          NPM_TOKEN: ${{ secrets.TOKEN }}
+        run: |
+          umask 077
+          {
+            printf '%s:registry=%s\n' "$PKG_SCOPE" "$REGISTRY"
+            printf '//npm.pkg.github.com/:_authToken=%s\n' "$NPM_TOKEN"
+          } > "$RUNNER_TEMP/npmrc"
+
+      # 提前失败：同版本不可覆盖，与其等 npm 报 400 不如明确提示
+      - name: 检查版本是否已存在
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+        run: |
+          if npm view "$PKG_SCOPE/$PKG_NAME@${{ steps.ver.outputs.version }}" version >/dev/null 2>&1; then
+            echo "版本 ${{ steps.ver.outputs.version }} 已存在于 GitHub Packages，请换一个新版本号。"
+            exit 1
+          fi
+
+      - name: 发布
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+        run: npm publish --access public --no-git-checks
+
+      - name: 写运行摘要（消费端配置）
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### \`$PKG_SCOPE/$PKG_NAME@${{ steps.ver.outputs.version }}\` 已发布
+
+          **安装方需要一个 GitHub token（GPR 即使包是 public 也要鉴权）**，在其项目根 \`.npmrc\` 写入：
+
+          \`\`\`ini
+          @mine-user:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=\${TOKEN}
+          \`\`\`
+
+          \`\`\`bash
+          export GITHUB_TOKEN=粘贴一个有 read:packages 的 PAT
+          bun add $PKG_SCOPE/$PKG_NAME   # 或 npm install $PKG_SCOPE/$PKG_NAME
+          \`\`\`
+
+          包页面：https://github.com/users/mine-user/packages
+          EOF
+
+      - name: 失败时提示常见原因
+        if: failure()
+        run: |
+          echo "403 → 缺 packages: write（Settings → Actions → General → Workflow permissions）"
+          echo "401 → token 无效/过期；GITHUB_TOKEN 只能发到触发本次 workflow 的仓库"
+          echo "400 + 'previously published' → 版本号未递增"
+          echo "EUNSUPPORTEDPROTOCOL/404 → scope 与 owner 不一致（必须 @mine-user/）"
