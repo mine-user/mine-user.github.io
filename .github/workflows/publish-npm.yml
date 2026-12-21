@@ -23,8 +23,8 @@
 #  3) 本项目只有 bun.lock（无 package-lock.json）→ 安装用 bun、发布用 runner 自带 npm。
 #     刻意不用 actions/setup-node 的 registry-url：它会把「默认 registry」整体指向
 #     npm.pkg.github.com，导致 next / react 等公共依赖 404。这里只映射 @mine-user
-#     一个 scope，凭证写进 $RUNNER_TEMP/npmrc（umask 077），并给 publish job 设
-#     NPM_CONFIG_USERCONFIG 指向它。
+#     一个 scope，凭证写进 $RUNNER_TEMP/npmrc（umask 077），并在写入凭证那一步用
+#     $GITHUB_ENV 导出 NPM_CONFIG_USERCONFIG，让后续所有 npm 命令都走它。
 #
 # 关于回写仓库产生的新提交（重要）：
 #  除 same 以外的模式会 commit + tag 推回触发分支（通常就是 main）。用 GITHUB_TOKEN 推送有两个好处：
@@ -104,7 +104,6 @@ jobs:
       REGISTRY: https://npm.pkg.github.com
       PKG_SCOPE: '@mine-user' # 必须 === 仓库 owner
       PKG_NAME: personal-site-nextjs
-      NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
     steps:
       - name: 获取源码
         uses: actions/checkout@v4
@@ -127,6 +126,10 @@ jobs:
             printf '%s:registry=%s\n' "$PKG_SCOPE" "$REGISTRY"
             printf '//npm.pkg.github.com/:_authToken=%s\n' "$NPM_TOKEN"
           } > "$RUNNER_TEMP/npmrc"
+          # 用 $GITHUB_ENV 导出，后续所有步骤的 npm 命令都走这份 userconfig。
+          # 注意：不能写成 job 级 env 里的 ${{ runner.temp }} —— job-level env 不接受
+          # runner 上下文（会报「未识别的命名值：runner」），只有 steps[*].env / with 可以。
+          echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/npmrc" >> "$GITHUB_ENV"
 
       # 唯一的版本来源：package.json。递增交给 npm 自带的 `npm version`，
       # 它对预发布后缀的语义与本地手动执行一致，不要自己拼字符串。
