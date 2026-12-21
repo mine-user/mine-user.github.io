@@ -1,0 +1,274 @@
+# 每次推送到 main：递增版本 → 发 GitHub Packages → 回写版本号 → 建 GitHub Release
+#
+# 仓库：mine-user/mine-user.github.io（Bun + Next.js 16）
+#
+# 「一次提交一个版本」的真实粒度：push 事件按「一次推送」触发，一口气推 3 个提交只会跑
+# 一次、只 +1 一个版本（Release 正文里会列出那 3 条 commit）。想一号一提交就得一次一推。
+#
+# 顺序是「先发包、后写仓库」，原因：
+#   GPR 的版本一旦发布就不可覆盖，是整条链路里唯一不可回退的动作；git 提交与 Release 都能重来。
+#   所以先把包发出去，再把版本号推回 main、建 Release。反过来（先提交后发包）一旦发包失败，
+#   仓库里就留下一个没有对应包的版本号，且没有自愈路径。
+#   配套自愈见「计算新版本号」：算出的号若在注册表已存在就再 +1，因此
+#   「上次包发成功但 push 被分支保护拒了」这种中断，下一次运行会自动补号继续，不会卡死。
+#
+# 死循环防护（两道，别删）：
+#   本工作流会往 main 推提交。GITHUB_TOKEN 产生的事件不会再生成工作流运行，但这层保护
+#   换成 PAT 就失效；所以提交信息固定带 `[skip ci]`，并用 gate 作业跳过 HEAD 标题含
+#   [skip ci] 的运行。两道一起用才与 token 类型无关。
+#
+# 版本规则：沿用你的 patch 满 50 进位 minor、minor 满 50 进位 major；
+#   先剥掉 -prerelease / +build 后缀再比数值（否则 [ 1-0 -lt 50 ] 会报 integer expression
+#   expected —— 原版脚本在这里必挂）。
+#
+# 前置条件：
+#   1) Settings → Actions → General → Workflow permissions = Read and write，
+#      否则发包/推提交都报 403 Resource not accessible by integration。
+#   2) main 若开了分支保护，需放行 GITHUB_TOKEN 推送；否则包已发出而回写失败（下次自愈补号）。
+#   3) 所有 action 固定到完整 commit SHA（本仓库策略），且都属 runs.using: node24 那代：
+#      actions/checkout v7.0.1 / oven-sh/setup-bun v2.2.0 / actions/cache v6.1.0。
+#   4) 全程用内置 GITHUB_TOKEN，不需要建任何 secret。给「工作流之外」装包才需要 classic PAT
+#      （GPR 不支持 fine-grained PAT）。
+#   5) 与 main.yml 共存：同一次用户 push 会既部署 Pages 又发一个 npm 版本；本工作流自己的
+#      版本号提交带 [skip ci]，不会重复触发 Pages 部署。
+name: Auto Release (npm + GitHub Release)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      increment:
+        description: '手动补发时选择的递增位'
+        required: true
+        default: patch
+        type: choice
+        options: [patch, minor, major]
+
+permissions:
+  contents: write # 推版本号提交 + 建 Release/tag
+  packages: write # 发 npm 包到 GPR
+
+# 必须串行：并发会从同一基线算出同一个新版本。不取消，后一次排队。
+concurrency:
+  group: main-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.g.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: 跳过本流程自己产生的提交
+        id: g
+        run: |
+          set -euo pipefail
+          subject=$(git log -1 --format=%s)
+          if printf '%s' "$subject" | grep -q '\[skip ci\]'; then
+            echo "跳过：HEAD 是版本号自动提交「$subject」"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: https://npm.pkg.github.com
+      PKG_SCOPE: '@mine-user' # 必须 === 仓库 owner
+      PKG_NAME: personal-site-nextjs
+      MAX_COMPONENT: '50'
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Release 正文要按「上一个 tag 起」列提交，需要历史与 tag
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5 # 与 vercel.json / main.yml 对齐
+
+      - name: 缓存 Bun 依赖
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 类型检查
+        run: bun run type:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: 写入 scoped registry 凭证
+        env:
+          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "GITHUB_TOKEN 为空：检查 Workflow permissions 是否被锁只读。"
+            exit 1
+          fi
+          umask 077
+          {
+            printf '%s:registry=%s\n' "$PKG_SCOPE" "$REGISTRY"
+            printf '//npm.pkg.github.com/:_authToken=%s\n' "$NPM_TOKEN"
+          } > "$RUNNER_TEMP/npmrc"
+          # 经 $GITHUB_ENV 传给后续步骤：job 级 env 不接受 runner 上下文
+          echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/npmrc" >> "$GITHUB_ENV"
+
+      - name: 计算新版本号
+        id: ver
+        env:
+          INPUT_INCREMENT: ${{ github.event.inputs.increment }}
+        run: |
+          set -euo pipefail
+          FULL="$PKG_SCOPE/$PKG_NAME"
+          INC="${INPUT_INCREMENT:-patch}"
+          case "$INC" in patch | minor | major) ;; *) echo "非法 increment：'$INC'"; exit 1 ;; esac
+
+          START=$(node -p "require('./package.json').version")
+          bump() { # 沿用 50 进制规则；先剥后缀
+            local base="${1%%-*}" a b c rest
+            base="${base%%+*}"
+            if ! printf '%s' "$base" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "version='$1' 不是 x.y.z（去掉后缀后是 '$base'），先在 package.json 里修正。" >&2
+              exit 1
+            fi
+            a="${base%%.*}"; rest="${base#*.}"; b="${rest%%.*}"; c="${rest#*.}"
+            case "$INC" in
+              major) a=$((a + 1)); b=0; c=0 ;;
+              minor) b=$((b + 1)); c=0 ;;
+              *)
+                if [ "$c" -lt "$MAX_COMPONENT" ]; then
+                  c=$((c + 1))
+                else
+                  c=0
+                  if [ "$b" -lt "$MAX_COMPONENT" ]; then b=$((b + 1)); else b=0; a=$((a + 1)); fi
+                fi ;;
+            esac
+            printf '%s.%s.%s' "$a" "$b" "$c"
+          }
+
+          CUR="$START"
+          for attempt in 1 2 3 4 5; do
+            NEW=$(bump "$CUR")
+            # 已被占用（上次发包成功但版本号没推回来）→ 再 +1 试一次
+            if npm view "$FULL@$NEW" version >/dev/null 2>&1; then
+              echo "$NEW 已发布过 → 继续递增（第 $attempt 次）"
+              CUR="$NEW"
+              continue
+            fi
+            {
+              echo "version=$NEW"
+              echo "base=$START"
+            } >> "$GITHUB_OUTPUT"
+            echo "→ $FULL@$NEW（基线 $START，$INC）"
+            exit 0
+          done
+          echo "连续 5 次都撞上已发布版本：确认 package.json 版本号与 GPR 上的版本。"
+          exit 1
+
+      - name: 改写发布元数据并预览包内容
+        run: |
+          set -euo pipefail
+          cp package.json "$RUNNER_TEMP/package.json.orig" # 回写时只提交版本号这一处 diff
+          npm pkg set name="$PKG_SCOPE/$PKG_NAME"
+          npm pkg delete private
+          npm pkg set version="${{ steps.ver.outputs.version }}"
+          npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
+          npm pkg set publishConfig.registry="$REGISTRY"
+          npm pack --dry-run 2>&1 | tail -40
+
+      - name: 发布到 GitHub Packages
+        run: npm publish --access public --no-git-checks
+
+      - name: 回写版本号并推分支
+        id: push
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          BRANCH="${GITHUB_REF_NAME:?push 事件应有分支名}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          cp "$RUNNER_TEMP/package.json.orig" package.json # 丢掉 name/private 等 CI 专用改动
+          npm pkg set version="$NEW_VERSION"
+          git add package.json
+          if git diff --cached --quiet; then
+            echo "版本号无变化，跳过提交"
+            echo "pushed_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(release): v$NEW_VERSION [skip ci]"
+          git push origin "HEAD:$BRANCH"
+          echo "pushed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 创建 GitHub Release（同时产生 tag）
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ steps.push.outputs.pushed_sha }}
+        run: |
+          set -euo pipefail
+          TAG="v$NEW_VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，跳过创建"
+            exit 0
+          fi
+          SHA="${TARGET_SHA:-$GITHUB_SHA}"
+          PREV=$(git describe --tags --abbrev=0 "$SHA^" 2>/dev/null || true)
+          if [ -n "$PREV" ]; then
+            NOTES=$(git log --no-merges --pretty=format:'- %s (%h)' "$PREV..$SHA^")
+          else
+            NOTES=$(git log --no-merges --pretty=format:'- %s (%h)' -n 20 "$SHA^")
+          fi
+          [ -n "$NOTES" ] || NOTES="- 版本号自动递增至 $NEW_VERSION"
+          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes "$NOTES"
+          echo "已创建 Release $TAG → $SHA"
+
+      - name: 运行摘要
+        env:
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### \`$PKG_SCOPE/$PKG_NAME@$NEW_VERSION\` 已发布
+
+          - 版本：\`$PKG_NAME\` package.json → \`$NEW_VERSION\`（版本号提交带 [skip ci]）
+          - 包页面：https://github.com/users/mine-user/packages
+          - Release：https://github.com/$GITHUB_REPOSITORY/releases/tag/v$NEW_VERSION
+
+          安装方需要 classic PAT（GPR 即使 public 也要求鉴权），其 \`.npmrc\`：
+
+          \`\`\`ini
+          @mine-user:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=\${TOKEN}
+          \`\`\`
+
+          \`\`\`bash
+          export TOKEN=一个具备 read:packages 的 classic PAT
+          bun add $PKG_SCOPE/$PKG_NAME
+          \`\`\`
+          EOF
+
+      - name: 失败时提示常见原因
+        if: failure()
+        run: |
+          echo "403 Resource not accessible by integration → Settings → Actions → General → Workflow permissions 改成 Read and write"
+          echo "401 → GITHUB_TOKEN 只对触发 workflow 的仓库有效，PKG_SCOPE 必须等于 owner（@mine-user）"
+          echo "type:check / lint 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
+          echo "包已发但回写被拒（分支保护）→ 下一次运行会自动补一号，不会卡死；根治是放行 workflow token"
+          echo "gh release create 报 tag 已存在 → 本步骤已先 view 判存在；若仍冲突，说明 tag 指向旧提交，删该 tag 后重跑"
