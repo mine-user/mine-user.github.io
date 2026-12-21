@@ -1,111 +1,239 @@
-# 发布 npm 包到 GitHub Packages（GPR）
+# 发布 npm 包到 GitHub Packages（GPR）—— 版本号只以 package.json 为准
 #
 # 仓库：mine-user/mine-user.github.io（Bun + Next.js 16，见 vercel.json / main.yml）
-# 触发：推送 v* tag（例 v1.0.1）；或手动 workflow_dispatch 并填 version
 #
-# 为什么不是在 package.json 里直接改好再发：
-#  1) 现有 package.json 有 "private": true —— npm 见到它直接拒绝发布；
-#     保留该字段能防止本地误跑 npm publish 把个人站发到 npmjs，故在 CI 里临时删除。
-#  2) GPR 的 npm registry 只接受 scoped 包名，且 scope 必须等于仓库 owner：@mine-user/*
-#  3) 本项目只有 bun.lock（无 package-lock.json），所以安装用 bun、发布用 runner 自带 npm。
+# 版本号的唯一来源 = 仓库 package.json 的 version。
+# 不看 tag / Release 名，也不查注册表上已发布的版本。触发时只选递增方式：
+#   same       → 原样发布 package.json 里现有的版本号（不回写）
+#   patch / minor / major → 以 package.json 为基线，用 `npm version` 计算并 +1，
+#                          发布成功后把新版本写回 package.json 并打 tag
+#   prerelease → 预发布号（1.1.0 → 1.1.1-0；1.1.0-beta.1 → 1.1.0-beta.2），
+#                含 - 的版本自动走 dist-tag next
+# 于是主分支上 package.json 的 version 恒等于「上一次发布的版本」。重复点 Run workflow
+# 不会重复发同一版本，前提是那次回写成功；若分支保护拦掉了推送，下一次会算出同一个
+# 版本并被「检查版本是否已存在」挡下 —— 手动改一次 package.json 版本号即可恢复。
+# 注意：基线带预发布后缀时，patch/minor/major 会按 npm 自己的语义回归稳定号
+# （1.1.0-beta.1 +patch → 1.1.1）。
+#
+# 为什么不在 package.json 里提前改好名称/字段（version 是例外——它由你自己维护，
+# 是本工作流唯一的版本来源）：
+#  1) 现有 "private": true —— npm 见到它直接拒绝发布；保留该字段能防止本地误把
+#     个人站发到 npmjs，故只在 CI 工作区里临时删除。
+#  2) GPR 只接受 scoped 包名，且 scope 必须等于仓库 owner：@mine-user/*
+#  3) 本项目只有 bun.lock（无 package-lock.json）→ 安装用 bun、发布用 runner 自带 npm。
 #     刻意不用 actions/setup-node 的 registry-url：它会把「默认 registry」整体指向
-#     npm.pkg.github.com，导致 next / react 等公共依赖 404。这里只给 @mine-user 这一个
-#     scope 做映射（写入 $RUNNER_TEMP/npmrc，并用 NPM_CONFIG_USERCONFIG 限定给发布命令）。
+#     npm.pkg.github.com，导致 next / react 等公共依赖 404。这里只映射 @mine-user
+#     一个 scope，凭证写进 $RUNNER_TEMP/npmrc（umask 077），并给 publish job 设
+#     NPM_CONFIG_USERCONFIG 指向它。
 #
-# 首次运行前的一次性检查：
-#  - Settings → Actions → General → Workflow permissions：本文件已显式声明
-#    packages: write，仓库级设置可保持默认（若报 403 再改成 Read and write）。
-#  - GPR 不允许覆盖已存在的同一版本；重复版本必须换号。
+# 关于回写仓库产生的新提交（重要）：
+#  除 same 以外的模式会 commit + tag 推回触发分支（通常就是 main）。用 GITHUB_TOKEN 推送有两个好处：
+#  由它产生的事件不会创建新的工作流运行，所以既不会重复触发 main.yml 的 Pages 部署，
+#  也不会与将来的 push 触发形成发布死循环。提交信息里仍保留 `[skip ci]` 作为双保险
+#  （注意：代价是回写提交的作者显示为 github-actions[bot]）。
+#
+# 一次性前置（全程使用内置 GITHUB_TOKEN，不需要建任何 secret）：
+#  1) 不需要 TOKEN secret —— 发布与推送都用 secrets.GITHUB_TOKEN。
+#     唯一前提是下方 permissions 声明保持 contents: write + packages: write；
+#     若组织把 Workflow tokens 上限锁成 read-only，则 Settings → Actions → General →
+#     Workflow permissions 需改为 Read and write，否则两处都会 403。
+#  2) GITHUB_TOKEN 只能发到「触发本次 workflow 的仓库」所关联的包，所以 PKG_SCOPE
+#     必须 === 仓库 owner（@mine-user），包首次发布后会随 repository 字段自动关联本仓库。
+#     想跨仓库/跨组织发包才需要 classic PAT（GPR 不支持 fine-grained PAT）：只需把
+#     「写入 scoped registry 凭证」步骤的 NPM_TOKEN 换成 secrets.TOKEN（scope write:packages），
+#     回写那步可以继续用 GITHUB_TOKEN 的持久化凭证，PAT 无需 repo 权限。
+#  3) GPR 包首次发布默认 private，`--access public` 改不了可见性；要公开去 Packages
+#     页面手动改。安装方（工作流之外）始终需要带 classic PAT。
 name: Publish npm package to GitHub Packages
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
-      version:
-        description: '发布版本号（如 1.0.1）；由 tag 触发时留空即取 tag'
-        required: false
-        type: string
+      increment:
+        description: '相对 package.json 当前版本如何递增（版本只会从 package.json 取）'
+        required: true
+        default: patch
+        type: choice
+        options: [patch, minor, major, prerelease, same]
 
 permissions:
-  contents: read
+  contents: write # 回写 package.json + 打 tag
   packages: write
 
-# 同一时刻只允许一次发布，避免版本号竞争
+# 自动递增必须串行：并发跑会算出同一个版本号。固定组名 + 不取消，让后一次排队。
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
+  # ── 门禁一：类型检查 + lint（脚本见 package.json scripts）────────────────
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          # 与本地验证、vercel.json 及 main.yml 对齐，避免 latest 漂移
+          bun-version: 1.4.5
+
+      - name: 缓存 Bun 依赖
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 类型检查
+        run: bun run type:check
+
+      - name: Lint
+        run: bun run lint
+
+  # ── 门禁二：算版本 → dry-run 看包内容 → 查重 → 发布 → 回写 ──────────────
   publish:
+    needs: quality
     runs-on: ubuntu-latest
     env:
       REGISTRY: https://npm.pkg.github.com
       PKG_SCOPE: '@mine-user' # 必须 === 仓库 owner
       PKG_NAME: personal-site-nextjs
+      NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
     steps:
       - name: 获取源码
         uses: actions/checkout@v4
-
-      # npm 打包的文件清单来自 git（.gitignore 生效），因此必须真实 checkout，
-      # 不能只传产物目录。
-      - name: 计算版本号
-        id: ver
-        run: |
-          v="${{ github.event.inputs.version }}"
-          [ -z "$v" ] && v="${GITHUB_REF_NAME#v}"
-          case "$v" in
-            ''|*[!0-9A-Za-z.+-]*) echo "非法版本号: '$v'"; exit 1 ;;
-          esac
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "发布版本：$v"
-
-      # 只改工作区里的 package.json，不提交回仓库
-      - name: 改写发布元数据
-        run: |
-          npm pkg set name="$PKG_SCOPE/$PKG_NAME"
-          npm pkg delete private
-          npm pkg set version="${{ steps.ver.outputs.version }}"
-          npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
-          npm pkg set publishConfig.registry="$REGISTRY"
-          node -e "const p=require('./package.json');console.log(JSON.stringify({name:p.name,version:p.version,private:p.private},null,2))"
-
-      # 先看清 tarball 里到底有什么，再决定要不要发布（下一步会正式校验）
-      - name: 预览包内容
-        run: npm pack --dry-run 2>&1 | tail -40
+        with:
+          fetch-depth: 0 # 回写需要完整分支引用
+          # 默认持久化 GITHUB_TOKEN 凭证 → 后续 git push 无需自己拼 token，
+          # 也不要把 token 写进 remote URL（会留在 git 配置/日志里）
 
       - name: 写入 scoped registry 凭证
         env:
-          NPM_TOKEN: ${{ secrets.TOKEN }}
+          # 内置 workflow token；跨仓库发包时才需要换成 classic PAT 的 secrets.TOKEN
+          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "GITHUB_TOKEN 为空：检查该 run 是否被限制了 token 权限（Settings → Actions → Workflow permissions）。"
+            exit 1
+          fi
           umask 077
           {
             printf '%s:registry=%s\n' "$PKG_SCOPE" "$REGISTRY"
             printf '//npm.pkg.github.com/:_authToken=%s\n' "$NPM_TOKEN"
           } > "$RUNNER_TEMP/npmrc"
 
-      # 提前失败：同版本不可覆盖，与其等 npm 报 400 不如明确提示
-      - name: 检查版本是否已存在
+      # 唯一的版本来源：package.json。递增交给 npm 自带的 `npm version`，
+      # 它对预发布后缀的语义与本地手动执行一致，不要自己拼字符串。
+      - name: 从 package.json 取版本并递增
+        id: ver
+        # 经 env 传值而非 ${} 内插，避免输入内容被当作 shell 拼接
         env:
-          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
+          INPUT_INCREMENT: ${{ github.event.inputs.increment }}
+        run: |
+          set -eu
+          INC="${INPUT_INCREMENT:-patch}"
+          case "$INC" in
+            same | patch | minor | major | prerelease) ;;
+            *) echo "非法 increment：'$INC'"; exit 1 ;;
+          esac
+          BASE=$(node -p "require('./package.json').version")
+          if ! printf '%s' "$BASE" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+            echo "package.json 的 version='$BASE' 不是合法 semver，请先改成 1.2.3 这种形式。"
+            exit 1
+          fi
+          printf 'package.json 基线版本：%s（increment=%s）\n' "$BASE" "$INC"
+
+          if [ "$INC" = "same" ]; then
+            BUMPED=0
+          else
+            # --no-git-tag-version：只改文件；tag 由「回写」步骤一次性补
+            npm version "$INC" --no-git-tag-version --allow-same-version=false >/dev/null
+            BUMPED=1
+          fi
+          VER=$(node -p "require('./package.json').version")
+
+          case "$VER" in
+            *-*) DIST=next ;;
+            *) DIST=latest ;;
+          esac
+          {
+            echo "version=$VER"
+            echo "base=$BASE"
+            echo "dist_tag=$DIST"
+            echo "bumped=$BUMPED"
+          } >> "$GITHUB_OUTPUT"
+          echo "→ 发布 $PKG_SCOPE/$PKG_NAME@$VER（dist-tag: $DIST，基线 $BASE）"
+
+      # 只改工作区里的 package.json；提交回仓库时会在「回写」步骤还原成仅版本号变更
+      - name: 改写发布元数据
+        run: |
+          npm pkg set name="$PKG_SCOPE/$PKG_NAME"
+          npm pkg delete private
+          npm pkg set version="${{ steps.ver.outputs.version }}" # 与上一步结果一致，兜底
+          npm pkg set repository.url="git+https://github.com/$GITHUB_REPOSITORY.git"
+          npm pkg set publishConfig.registry="$REGISTRY"
+          node -e "const p=require('./package.json');console.log(JSON.stringify({name:p.name,version:p.version,private:p.private},null,2))"
+
+      - name: 预览包内容（确认没有不该公开的文件）
+        run: npm pack --dry-run 2>&1 | tail -60
+
+      # 提前失败：GPR 不允许覆盖已发布的同版本（自动模式按构造唯一，主要挡手动/Release）
+      - name: 检查版本是否已存在
         run: |
           if npm view "$PKG_SCOPE/$PKG_NAME@${{ steps.ver.outputs.version }}" version >/dev/null 2>&1; then
-            echo "版本 ${{ steps.ver.outputs.version }} 已存在于 GitHub Packages，请换一个新版本号。"
+            echo "版本 ${{ steps.ver.outputs.version }} 已发布过。若选的是 same，请改用 patch/minor/major，或先在 package.json 里手动 +1。"
             exit 1
           fi
 
       - name: 发布
+        run: npm publish --access public --tag "${{ steps.ver.outputs.dist_tag }}" --no-git-checks
+
+      # 仅发生递增时回写：让仓库 package.json 与 tag 始终等于上一次发布的版本。
+      # 凭证来自 actions/checkout 默认持久化的 GITHUB_TOKEN，无需自己拼 token 到 URL。
+      # GITHUB_TOKEN 推的提交不会再触发工作流，所以 main.yml 的 Pages 部署不会被这次 push 唤起；
+      # 提交信息里的 [skip ci] 只是双保险（万一将来换成 PAT 回写就必须靠它）。
+      - name: 回写版本号并打 tag
+        if: steps.ver.outputs.bumped == '1'
         env:
-          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npmrc
-        run: npm publish --access public --no-git-checks
+          NEW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -eu
+          BRANCH="${GITHUB_REF_NAME:?非分支触发，无法回写}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          git checkout -- package.json        # 丢弃 CI 加的 name/private 改动
+          npm pkg set version="$NEW_VERSION"  # 这次只提交版本号这一处 diff
+          git add package.json
+          git commit -m "chore(release): v$NEW_VERSION [skip ci]"
+          git tag -a "v$NEW_VERSION" -m "v$NEW_VERSION"
+          git push origin "HEAD:$BRANCH" "v$NEW_VERSION"
+          echo "已推送 package.json 版本号 v$NEW_VERSION 与 tag v$NEW_VERSION"
 
       - name: 写运行摘要（消费端配置）
         run: |
+          VER="${{ steps.ver.outputs.version }}"
+          BASE="${{ steps.ver.outputs.base }}"
+          BUMPED="${{ steps.ver.outputs.bumped }}"
+          if [ "$BUMPED" = "1" ]; then
+            TAGLINE="- 版本：\`$BASE\` → \`$VER\`；已回写 package.json 并推 tag \`v$VER\` 到 \`$GITHUB_REF_NAME\`（GITHUB_TOKEN 推的提交不会唤起其它流水线）。建 Release 直接用它：\`gh release create v$VER --title \"v$VER\"\`"
+          else
+            TAGLINE="- 模式 same：按 package.json 现有版本 \`$VER\` 原样发布，未改动仓库、未打 tag"
+          fi
           cat >> "$GITHUB_STEP_SUMMARY" <<EOF
-          ### \`$PKG_SCOPE/$PKG_NAME@${{ steps.ver.outputs.version }}\` 已发布
+          ### \`$PKG_SCOPE/$PKG_NAME@$VER\` 已发布
 
-          **安装方需要一个 GitHub token（GPR 即使包是 public 也要鉴权）**，在其项目根 \`.npmrc\` 写入：
+          - 版本来源：package.json \`$BASE\`（increment=${{ github.event.inputs.increment }}）
+          - dist-tag：\`${{ steps.ver.outputs.dist_tag }}\`
+          $TAGLINE
+
+          **安装方需要 classic PAT —— GPR 即使包是 public 也要求鉴权**。其项目根 \`.npmrc\`：
 
           \`\`\`ini
           @mine-user:registry=https://npm.pkg.github.com
@@ -113,17 +241,20 @@ jobs:
           \`\`\`
 
           \`\`\`bash
-          export GITHUB_TOKEN=粘贴一个有 read:packages 的 PAT
-          bun add $PKG_SCOPE/$PKG_NAME   # 或 npm install $PKG_SCOPE/$PKG_NAME
+          export TOKEN=一个具备 read:packages 的 classic PAT
+          bun add $PKG_SCOPE/$PKG_NAME        # 或 npm install $PKG_SCOPE/$PKG_NAME
           \`\`\`
 
+          首次发布默认 private：可见性只能到包页面 Settings → Change visibility 手动改。
           包页面：https://github.com/users/mine-user/packages
           EOF
 
       - name: 失败时提示常见原因
         if: failure()
         run: |
-          echo "403 → 缺 packages: write（Settings → Actions → General → Workflow permissions）"
-          echo "401 → token 无效/过期；GITHUB_TOKEN 只能发到触发本次 workflow 的仓库"
-          echo "400 + 'previously published' → 版本号未递增"
-          echo "EUNSUPPORTEDPROTOCOL/404 → scope 与 owner 不一致（必须 @mine-user/）"
+          echo "403 Resource not accessible by integration（发包或 push 都是它）→ token 权限被锁只读：Settings → Actions → General → Workflow permissions 改成 Read and write。本文件的 permissions 只是「申请」，实际上限由仓库/组织设定"
+          echo "401 → 确认步骤用的确实是 secrets.GITHUB_TOKEN；GITHUB_TOKEN 只对触发本次 workflow 的仓库有效，所以 PKG_SCOPE 必须等于仓库 owner（@mine-user）"
+          echo "400 + previously published → 本次算出的版本与已发版本相同：多半是上一次回写没推上仓库（见下一条）或选了 same"
+          echo "push 被拒（protected branch）→ 默认分支的分支保护/Ruleset 不允许 workflow token 推送；关掉该保护或允许绕过，否则回退到 classic PAT 回写"
+          echo "E404 → scope 必须全小写（GPR 限制）；npm view 查不到包不影响发布，版本只从 package.json 取"
+          echo "quality 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
