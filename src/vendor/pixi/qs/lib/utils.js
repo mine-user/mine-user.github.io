@@ -68,7 +68,7 @@ var compactQueue = function compactQueue(queue) {
                 }
             }
 
-            item.obj[item.prop] = compacted;
+            setProperty(item.obj, item.prop, compacted);
         }
     }
 };
@@ -85,15 +85,13 @@ var arrayToObject = function arrayToObject(source, options) {
 };
 
 var setProperty = function setProperty(obj, key, value) {
-    if (key === '__proto__' && defineProperty) {
+    if (defineProperty) {
         defineProperty(obj, key, {
             configurable: true,
             enumerable: true,
             value: value,
             writable: true
         });
-    } else {
-        obj[key] = value;
     }
 };
 
@@ -147,12 +145,12 @@ var merge = function merge(target, source, options) {
                 }
                 return markOverflow(arrayToObject(target.concat(source), options), nextIndex);
             }
-            target[nextIndex] = source;
+            setProperty(target, nextIndex, source);
         } else if (target && typeof target === 'object') {
             if (isOverflow(target)) {
                 // Add at next numeric index for overflow objects
                 var newIndex = getMaxIndex(target) + 1;
-                target[newIndex] = source;
+                setProperty(target, newIndex, source);
                 setMaxIndex(target, newIndex);
             } else if (options && options.strictMerge && isConflict(target)) {
                 var nextConflict = getConflictIndex(target) + 1;
@@ -163,7 +161,7 @@ var merge = function merge(target, source, options) {
                 ) {
                     throw new RangeError('Array limit exceeded. Only ' + options.arrayLimit + ' element' + (options.arrayLimit === 1 ? '' : 's') + ' allowed in an array.');
                 }
-                target[nextConflict] = source;
+                setProperty(target, nextConflict, source);
                 markConflict(target, nextConflict);
             } else if (options && options.strictMerge) {
                 var conflict = limitedPair(target, source, options);
@@ -172,7 +170,7 @@ var merge = function merge(target, source, options) {
                 (options && (options.plainObjects || options.allowPrototypes))
                 || !has.call(Object.prototype, source)
             ) {
-                target[source] = true;
+                setProperty(target, source, true);
             }
         } else {
             return limitedPair(target, source, options);
@@ -190,7 +188,7 @@ var merge = function merge(target, source, options) {
                 : { 0: target };
             for (var m = 0; m < sourceKeys.length; m++) {
                 var oldKey = parseInt(sourceKeys[m], 10);
-                result[oldKey + 1] = source[sourceKeys[m]];
+                setProperty(result, oldKey + 1, source[sourceKeys[m]]);
             }
             return markOverflow(result, getMaxIndex(source) + 1);
         }
