@@ -9,7 +9,7 @@
 
 - **首页形象**：Live2D 看板形象（WebGL 检测 + SDK 动态加载）、视差背景、打字机式签名、全局自定义光标、首屏加载进度圈
 - **联系表单**：react-hook-form + zod 校验，POST JSON Webhook 通知（自动适配飞书 / 钉钉 / 企微机器人，其余按通用 JSON 发送），带 IP 限流与蜜罐反滥用
-- **打赏**：微信支付 APIv3、支付宝 RSA2 聚合单码；弹窗只生成收款码，`/pay` 收银台识别微信 / 支付宝环境与已开通渠道；无状态订单令牌、回调验签并 Webhook 通知站长
+- **打赏**：微信支付 APIv3、支付宝 RSA2 聚合单码；电脑端弹窗生成聚合收款码，手机端进入 `/pay` 后自动识别微信 / 支付宝环境并拉起对应支付，普通浏览器展示已开通渠道；无状态订单令牌、回调验签并 Webhook 通知站长
 - **PWA**：可安装、离线兜底页与静态资源预缓存（Serwist），适配 iOS 主屏幕与桌面 WCO
 - **音乐胶囊**：右下角悬浮播放器，只播放本地曲库（`public/music/` 是 `bun run music:import` 从 `music-source/` 生成的目录，已 `.gitignore`；`dev`/`build` 前自动生成），不请求任何三方音乐平台，支持同步 LRC 歌词
 - **统计**：Umami 自建统计（`SITE_ANALYTICS_ENABLED` 开关，当前关闭）；Vercel 部署时额外注入 Vercel Analytics / Speed Insights
@@ -173,8 +173,8 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ### 打赏
 
-- 首页弹窗只校验金额并生成聚合收款码；手机端直接进入 `/pay` 收银台。
-- 收银台读取 `/api/donate/config` 后识别渠道：微信内置浏览器锁定微信 JSAPI、支付宝内锁定支付宝手机网站支付，其他浏览器展示已开通渠道。
+- 首页弹窗只校验金额：电脑端显示聚合收款码（编码站内 `/pay?t=...`），手机端直接进入 `/pay` 收银台。
+- 收银台读取 `/api/donate/config` 后识别渠道：微信内置浏览器锁定微信 JSAPI、支付宝内锁定支付宝手机网站支付，并在扫码进入后自动拉起对应支付（取消后可手动重试）；普通手机浏览器展示已开通渠道。
 - 接口：`/api/donate/config`、`/api/donate/create`、`/api/donate/status`、`/api/donate/intent`、`/api/donate/cancel`、`/api/donate/notify`、`/api/donate/wechat/*`（微信网页授权）。
 - 启停渠道只需调整环境变量并重新部署；所有渠道都未开通时提示「打赏渠道暂未开通」。
 
