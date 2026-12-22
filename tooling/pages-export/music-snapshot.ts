@@ -5,7 +5,9 @@
  *  - NETEASE_USER     = 网易云账号（手机号或邮箱）
  *  - NETEASE_PASSWORD = 账号密码
  *  - NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录后复制；密码登录被风控时使用）
- *  - NETEASE_REAL_IP  = 可选，指定国内 IP（默认自动随机国内 IP，避免海外/CI 环境风控）
+ *  - NETEASE_REAL_IP  = 可选，显式指定国内 IP（ENABLE_RANDOM_CN_IP 默认 true，会自动随机生成）
+ *  - ENABLE_GENERAL_UNBLOCK（默认 true）/ ENABLE_FLAC（默认 true）/ SELECT_MAX_BR（默认 false）/
+ *    FOLLOW_SOURCE_ORDER（默认 true）：解灰与音质开关，见 README
  *
  * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
  *

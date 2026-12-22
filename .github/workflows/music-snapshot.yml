@@ -6,7 +6,10 @@
 #   NETEASE_USER     = 网易云账号（手机号或邮箱）
 #   NETEASE_PASSWORD = 账号密码
 #   NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录 music.163.com 后复制；密码登录被风控时使用）
-#   NETEASE_REAL_IP  = 可选，指定国内 IP（不填自动随机国内 IP）
+#   NETEASE_REAL_IP  = 可选，显式指定国内 IP
+# Variables（可选，缺省走代码默认值）：
+#   ENABLE_RANDOM_CN_IP=true、ENABLE_GENERAL_UNBLOCK=true、ENABLE_FLAC=true、
+#   SELECT_MAX_BR=false、FOLLOW_SOURCE_ORDER=true
 # 登录 Cookie / 账号密码只在构建期内存中使用，绝不写入产物。
 name: Music snapshot
 
@@ -54,6 +57,11 @@ jobs:
           NETEASE_PASSWORD: ${{ secrets.NETEASE_PASSWORD }}
           NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE }}
           NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP }}
+          ENABLE_RANDOM_CN_IP: ${{ vars.ENABLE_RANDOM_CN_IP }}
+          ENABLE_GENERAL_UNBLOCK: ${{ vars.ENABLE_GENERAL_UNBLOCK }}
+          ENABLE_FLAC: ${{ vars.ENABLE_FLAC }}
+          SELECT_MAX_BR: ${{ vars.SELECT_MAX_BR }}
+          FOLLOW_SOURCE_ORDER: ${{ vars.FOLLOW_SOURCE_ORDER }}
 
       # 快照内容变化才提交；推送会触发 main.yml 重建部署 Pages。
       # 注意：必须先 git add 再看 --cached diff —— git diff 看不到 untracked
