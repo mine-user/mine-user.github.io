@@ -217,9 +217,6 @@ export const PayPage: React.FC = () => {
     failed: boolean;
   } | null>(null);
   const phaseRef = useRef<Phase>(phase);
-  /** 微信 / 支付宝环境内自动拉起支付只针对同一个意图执行一次 */
-  const autoStartedForRef = useRef<string | null>(null);
-  const startPaymentRef = useRef<(targetChannel?: DonateChannel) => Promise<void>>(async () => {});
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -566,26 +563,6 @@ export const PayPage: React.FC = () => {
       setPhase('error');
     }
   };
-
-  useEffect(() => {
-    startPaymentRef.current = startPayment;
-  }, [startPayment]);
-
-  // 在微信 / 支付宝内扫码打开收银台后，自动识别环境并直接拉起对应渠道支付；
-  // 普通手机浏览器（不在这两个 App 内）仍展示渠道选择，由用户手动确认。
-  useEffect(() => {
-    if (!intent || phase !== 'ready' || !config) return;
-
-    const env = browserEnvRef.current;
-    const forcedChannel = env.isWechat ? 'wechat' : env.isAlipay ? 'alipay' : null;
-    if (!forcedChannel) return;
-    if (!config.channels[forcedChannel]) return;
-    if (forcedChannel === 'wechat' && !config.wechatJsapi) return;
-    if (autoStartedForRef.current === intent.token) return;
-
-    autoStartedForRef.current = intent.token;
-    void startPaymentRef.current(forcedChannel);
-  }, [intent, phase, config]);
 
   const resumePayment = () => {
     if (order?.payment) {
