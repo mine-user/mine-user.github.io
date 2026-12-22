@@ -2,6 +2,7 @@
 export * from './analytics';
 export * from './browser';
 export * from './cdn';
+export * from './contact';
 export * from './donation';
 export * from './export';
 export * from './identity';

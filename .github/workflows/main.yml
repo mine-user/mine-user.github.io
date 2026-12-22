@@ -14,8 +14,9 @@
 # 捐赠渠道开关由 generate-static-api.ts 构建期写入 out/api/donate/config.json
 # —— 在仓库 Settings → Secrets and variables → Actions 配置下方 env 引用的
 # 同名 Secrets：只输出「是否已配置」的布尔开关，密钥值绝不写入产物
-# （Pages 产物公开可下载）。支付下单/订单状态/留言需要服务端运行时
-# （GitHub Secrets 仅构建期可用），Pages 上不可用，详见 docs/github-pages-deploy.md。
+# （Pages 产物公开可下载）。支付下单/订单状态需要服务端运行时
+# （GitHub Secrets 仅构建期可用），Pages 上不可用；留言在配置了
+# NEXT_PUBLIC_CONTACT_WEBHOOK_URL 后由浏览器直连飞书机器人 Webhook，详见 README。
 # 本地 / Vercel 构建不受此步骤影响。
 name: Deploy Next.js to GitHub Pages
 # 所有 action 固定到完整 commit SHA（本仓库策略），且均为 Node.js 24 运行时（避免 Node 20 弃用告警）。
@@ -56,6 +57,12 @@ jobs:
       # 正式地址为域名根路径，不带 /<repo>/ 前缀 —— basePath 必须为空串，
       # 否则构建产物内的链接都会多出 /mine-user.github.io/ 一段。
       NEXT_PUBLIC_BASE_PATH: ''
+      # —— Pages 版留言直连飞书机器人（会内联进公开 JS，任何访客可提取）——
+      # 未配置时 Pages 版留言保持禁用（前端提示「仅在主站可用」）。
+      # 飞书机器人安全设置建议开启「签名校验」+「自定义关键词」，不要开 IP 白名单
+      # （访客 IP 不可控）。Secrets / Variables 二选一配置即可，同名时 Secrets 优先。
+      NEXT_PUBLIC_CONTACT_WEBHOOK_URL: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_URL || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_URL }}
+      NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET }}
       # 用提交号作为 BUILD_ID（next.config.ts 已支持），便于把线上版本与提交对应
       BUILD_ID: ${{ github.sha }}
       # —— 捐赠渠道开关：generate-static-api.ts 只输出「是否已配置」的布尔

@@ -1,4 +1,4 @@
-import { SITE_PWA } from '@/config/site';
+import { CONTACT_WEBHOOK_ORIGIN, SITE_PWA } from '@/config/site';
 
 /**
  * 页面 CSP 组装的唯一实现，白名单单一来源是 SITE_PWA.csp。
@@ -15,7 +15,7 @@ export function buildPageCsp(options?: {
   includeFrameAncestors?: boolean;
 }): string {
   const script = SITE_PWA.csp.script.join(' ');
-  const connect = SITE_PWA.csp.connectShared.join(' ');
+  const connect = [...SITE_PWA.csp.connectShared, CONTACT_WEBHOOK_ORIGIN].filter(Boolean).join(' ');
   const frame = SITE_PWA.csp.frame.join(' ');
 
   return [

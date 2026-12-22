@@ -68,6 +68,17 @@ bun run start             # next start
 | `NOTIFY_WEBHOOK_SECRET` | 否 | 设置后请求携带 `Authorization: Bearer <secret>` |
 | `NOTIFY_WEBHOOK_FALLBACK_SECRET` | 否 | 失败 Webhook 使用独立令牌；留空则复用 `NOTIFY_WEBHOOK_SECRET` |
 
+### Pages 版留言直连（客户端可见）
+
+GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器直接 POST 到飞书自定义机器人 Webhook**（`open.feishu.cn` 返回 `Access-Control-Allow-Origin: *`，允许带 `Content-Type` 的跨域预检，前端直连可用；消息体复用服务端 `buildBotPayload`，格式与主站一致）。
+
+| 变量 | 必填 | 说明 |
+|------|------|------|
+| `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` | Pages 版留言必填 | 飞书自定义机器人 Webhook 地址；未配置时 Pages 版留言保持禁用（提示「仅在主站可用」）。**会内联进公开 JS，地址等同公开** |
+| `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET` | 否 | 飞书机器人「签名校验」密钥；开启签名校验时必填，签名在浏览器内用 WebCrypto 计算。**同样会内联进公开 JS** |
+
+> 安全提示：纯静态直连无法隐藏 Webhook 地址与签名密钥，建议在飞书机器人安全设置中开启「签名校验」+「自定义关键词」，**不要开启 IP 白名单**（访客 IP 不可控，开启后所有提交会被拒）。
+
 ### 微信支付（APIv3）
 
 | 变量 | 必填 | 说明 |
@@ -142,6 +153,7 @@ bun run start             # next start
 |--------|------|------|------|
 | `main.yml`（Pages 部署） | Environment `pages-build` → Secrets | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_CERT_SERIAL_NO`、`WECHAT_PRIVATE_KEY`、`WECHAT_PUBLIC_KEY_ID`、`WECHAT_PUBLIC_KEY`、`WECHAT_APP_SECRET`、`ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY` | 构建期生成 `out/api/donate/config.json`（只输出渠道是否开通的布尔开关，密钥值不写入产物） |
 | `main.yml` | Environment `pages-build` → Secrets / Variables | `NETEASE_REAL_IP`、`ENABLE_RANDOM_CN_IP`（默认 `true`） | 构建期国内 IP 注入校验（`[ip-check]`） |
+| `main.yml`（Pages 部署） | Environment `pages-build` → Secrets / Variables | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | Pages 版留言直连飞书机器人；**构建后内联进公开 JS，不是保密值** |
 | `music-snapshot.yml`（音乐快照） | Environment `music-snapshot` → Secrets / Variables（同名时 Secrets 优先） | `NETEASE_USER`、`NETEASE_PASSWORD`、`NETEASE_COOKIE`、`NETEASE_REAL_IP`、`NETEASE_COUNTRY_CODE`、`ENABLE_RANDOM_CN_IP` | 每 15 分钟拉取歌单 / 播放直链 / 歌词快照；**会员曲需要 VIP 账号凭据** |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN`（`NPM_TOKEN` 复用） | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages 并创建 GitHub Release |
 
@@ -160,6 +172,7 @@ bun run start             # next start
 | `analytics.ts` | `SITE_ANALYTICS_ENABLED`（当前 `false`）、`SITE_ANALYTICS_URL`、`SITE_ANALYTICS_WEBSITE_ID`、`SITE_ANALYTICS_DOMAINS` | Umami 统计开关与配置 |
 | `donation.ts` | `DONATION_MIN_AMOUNT`、`DONATION_MAX_AMOUNT`、`DONATION_SUBJECT` | 打赏金额档位与订单标题 |
 | `cdn.ts` | `SITE_CDN_CACHE`、`SITE_DCDN_ORIGIN` | CDN 缓存头策略（SW / API）与 DCDN 回源头约定 |
+| `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | Pages 版留言直连 Webhook（`NEXT_PUBLIC_CONTACT_WEBHOOK_*` 客户端可见）与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`swUrl` / `staticExportSwUrl`）、`scope`、`offlineUrl`、迁移期旧 SW 清理清单、生命周期、`analyticsHostnames`、CSP 跨域白名单（`csp.script / frame / connectShared / connectSwOnly`） |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与版本过低提示页规范路径 `/browser-unsupported.html` |
 | `music.ts` | `SITE_MUSIC`（`enabled`、`playlistId`、`quality`）、`MusicTrack`、`MusicQuality` | 网易云歌单配置（当前 `playlistId: '577991289'`、`quality: 'exhigh'`、`enabled: true`） |
@@ -173,7 +186,7 @@ bun run start             # next start
 
 ### 联系表单与通知
 
-- 前端：`src/features/contact/`（react-hook-form + zod），提交到同源 `POST /api/contact`，带 IP 限流与蜜罐字段。
+- 前端：`src/features/contact/`（react-hook-form + zod），主站提交到同源 `POST /api/contact`，带 IP 限流与蜜罐字段；GitHub Pages 版在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 后由浏览器直连飞书机器人 Webhook（经过同样的蜜罐校验，签名在浏览器内计算，见 `src/config/site/contact.ts`），未配置时保持禁用提示「留言功能仅在主站可用，请访问正式站点」。
 - 服务端：`src/features/contact/server/` + `src/server/notify/`，按 Webhook 主机名自动识别飞书 / 钉钉 / 企微机器人协议，其余按通用 JSON POST；主地址失败时尝试 `NOTIFY_WEBHOOK_FALLBACK_URL`。
 
 ### 打赏
@@ -261,7 +274,7 @@ next.config.ts · vercel.json · package.json · .env.local.example
 ### 架构总览：Vercel 单源站 + 火山 DCDN 境内加速 + GitHub Pages 静态版
 
 - **Vercel 单源站**：完整 Next.js 应用（含 `/api/*` 动态路由），全站只构建、部署一次。境内访客由 DNS 中国内地线路进入火山引擎 DCDN，DCDN 回源 Vercel；境外访客直连 Vercel。
-- **GitHub Pages 静态导出**（`main.yml`）：`output: 'export'` 构建，无 `/api` 动态路由；联系表单、打赏下单等需要服务端的能力不可用（仅静态化捐赠渠道开关 `out/api/donate/config.json`）；音乐读 `public/music-data/*.json` 快照。
+- **GitHub Pages 静态导出**（`main.yml`）：`output: 'export'` 构建，无 `/api` 动态路由；打赏下单等需要服务端的能力不可用（仅静态化捐赠渠道开关 `out/api/donate/config.json`）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 后由浏览器直连飞书机器人 Webhook（未配置则禁用）；音乐读 `public/music-data/*.json` 快照。
 - **自动发版**（`publish.yml`）：每次 push 到 `main` 自动递增版本、发布到 GitHub Packages（`@mine-user/personal-site-nextjs`）并创建 GitHub Release。
 - **音乐快照**（`music-snapshot.yml`）：每 15 分钟刷新歌单 / 播放直链 / 歌词快照，提交后主动触发 Pages 重建。
 
@@ -274,8 +287,8 @@ next.config.ts · vercel.json · package.json · .env.local.example
 ### GitHub Pages 部署（`.github/workflows/main.yml`）
 
 - 触发：push `main` / `workflow_dispatch`；`environment: pages-build`。
-- 步骤：`bun install --frozen-lockfile` → 校验国内 IP 注入 → `rm -rf src/app/api` → `bun run build`（环境变量 `NEXT_STATIC_EXPORT=1`、`NEXT_PUBLIC_SITE_DEPLOY=pages`、`NEXT_PUBLIC_BASE_PATH=''`、`BUILD_ID=github.sha`）→ `bun tooling/pages-export/generate-static-api.ts`（写入 `out/api/donate/config.json`）→ 复制 `out/service-worker/sw.js` 及 `.map` 到 `out/` 根目录 → `touch out/.nojekyll` → 上传并部署 Pages。
-- 前置条件：仓库 Settings → Pages → Source 选择「GitHub Actions」；在 `pages-build` environment（或仓库）配置 11 个捐赠 Secrets 与可选 `NETEASE_REAL_IP` / `ENABLE_RANDOM_CN_IP`。
+- 步骤：`bun install --frozen-lockfile` → 校验国内 IP 注入 → `rm -rf src/app/api` → `bun run build`（环境变量 `NEXT_STATIC_EXPORT=1`、`NEXT_PUBLIC_SITE_DEPLOY=pages`、`NEXT_PUBLIC_BASE_PATH=''`、`NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`、`BUILD_ID=github.sha`）→ `bun tooling/pages-export/generate-static-api.ts`（写入 `out/api/donate/config.json`）→ 复制 `out/service-worker/sw.js` 及 `.map` 到 `out/` 根目录 → `touch out/.nojekyll` → 上传并部署 Pages。
+- 前置条件：仓库 Settings → Pages → Source 选择「GitHub Actions」；在 `pages-build` environment（或仓库）配置 11 个捐赠 Secrets 与可选 `NETEASE_REAL_IP` / `ENABLE_RANDOM_CN_IP`；如需 Pages 版留言，再配置 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（飞书机器人地址）与可选的 `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`。
 
 ### 音乐快照（`.github/workflows/music-snapshot.yml`）
 
@@ -335,7 +348,8 @@ curl -s "https://www.example.com/api/music/lyric?id=2163210456" | head -c 200
 - **音乐胶囊不显示 / 没声音**：
   - 不显示：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是纯数字、桌面宽度（≥640px）、歌单非空。
   - 没声音 / 自动切歌：会员曲需要 VIP 账号凭据（`NETEASE_COOKIE` 或账号密码）；Pages 版依赖每 15 分钟刷新的快照，直链约 26~28 分钟有效，过期后会自动刷新快照 / 回退公开外链；确认浏览器已更新到最新 Service Worker。
-- **Pages 与主站行为差异**：Pages 没有 `/api/*` 动态路由（联系表单 / 打赏下单不可用，仅静态化捐赠渠道开关）；音乐读 `public/music-data/*.json` 快照；主站 / 本地走同源 API 实时解析。
+- **Pages 与主站行为差异**：Pages 没有 `/api/*` 动态路由（打赏下单不可用，仅静态化捐赠渠道开关）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 时由浏览器直连飞书机器人 Webhook，未配置则禁用；音乐读 `public/music-data/*.json` 快照；主站 / 本地走同源 API 实时解析。
+- **Pages 版留言提交失败**：先看弹窗里的提示（已映射飞书错误码：`19001` 地址无效、`19021` 签名校验失败、`19022` IP 白名单拦截、`19024` 关键词不匹配）；再检查 Actions 的 Pages 构建是否注入了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（构建期求值，改完变量需重新运行 `main.yml`）；若返回 `NETWORK_ERROR`，确认浏览器未被广告拦截器或 CSP 拦住 `https://open.feishu.cn`。
 
 ### CDN 缓存与分流
 

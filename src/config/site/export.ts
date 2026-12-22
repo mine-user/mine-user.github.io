@@ -32,8 +32,9 @@ export const SITE_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
  * 构建期写 out/api/donate/config.json，渠道开关取仓库 Secrets 的存在性）；
  * 音乐歌单/歌词/播放地址在 Pages 版读取构建期定时快照（public/music-data/*.json，
  * 由 music-snapshot.yml 通过网易云 API 服务生成）。
- * 主站 / 本地为空串（保持同源动态路由）。支付下单、留言等需要密钥与
- * 服务端状态的能力无法静态自建（见 docs/github-pages-deploy.md）。
+ * 主站 / 本地为空串（保持同源动态路由）。支付下单等需要密钥与服务端状态的
+ * 能力无法静态自建；留言可配置 NEXT_PUBLIC_CONTACT_WEBHOOK_URL 由浏览器
+ * 直连飞书机器人 Webhook（见 contact.ts），未配置时 Pages 版禁用。
  *
  * 信号用 IS_PAGES_DEPLOY（NEXT_PUBLIC_SITE_DEPLOY 内联，客户端可见）而非
  * SITE_BASE_PATH 非空：自定义域名部署后 basePath 为空串，旧判据会让
