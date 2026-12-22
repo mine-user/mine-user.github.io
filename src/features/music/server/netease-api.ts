@@ -10,6 +10,10 @@
  * 不再发送空 csrf_token——否则网易会把请求判定为旧客户端，返回「请切换登录方式或升级版本」。
  * 加密实现见 ./netease-crypto.ts。
  *
+ * 网络环境风控：海外 / 云服务器 IP 会被网易判为「网络环境存在安全风险」（code 8810 / 460 等）。
+ * 请求默认通过 X-Real-IP / X-Forwarded-For 携带随机国内 IP（进程内固定）；
+ * 可用 NETEASE_REAL_IP 指定固定国内 IP，或用 NETEASE_RANDOM_CN_IP=false 关闭。
+ *
  * 只在服务端调用：浏览器受页面 CSP `connect-src 'self'` 限制，只请求同源 `/api/music/*`；
  * 拿到的音频直链再交给浏览器直连网易云 CDN（media-src 允许 https:）。
  */
@@ -38,6 +42,53 @@ const DEVICE = {
 } as const;
 /** 登录态缓存时长（真正失效由接口 301/302 触发重新登录） */
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
+/** 登录返回这些 code 时属于网易 IP / 环境风控，需要给出专门提示 */
+const RISK_LOGIN_CODES = new Set([460, 8810, 8821, 10003]);
+
+/** 国内 IP 常用 /16 前缀池，用于给海外 / 云服务器请求伪造国内出口 IP */
+const CN_IP_PREFIXES = [
+  '116.25',
+  '113.108',
+  '183.60',
+  '117.136',
+  '221.192',
+  '123.125',
+  '220.181',
+  '61.135',
+  '202.108',
+  '58.247',
+  '119.29',
+  '182.254',
+] as const;
+
+function randomOctet(): number {
+  return Math.floor(Math.random() * 254) + 1;
+}
+
+function randomChineseIp(): string {
+  const prefix = CN_IP_PREFIXES[Math.floor(Math.random() * CN_IP_PREFIXES.length)] ?? '116.25';
+  return `${prefix}.${randomOctet()}.${randomOctet()}`;
+}
+
+/**
+ * 解析用于 X-Real-IP / X-Forwarded-For 的国内 IP（懒求值，首次请求时确定并在进程内固定）：
+ *  - NETEASE_REAL_IP 显式指定优先；
+ *  - NETEASE_RANDOM_CN_IP=false 时关闭伪造，使用真实出口 IP；
+ *  - 默认随机生成一个国内 IP（Vercel / 海外服务器场景必需）。
+ */
+let resolvedRealIp: string | undefined;
+function getRealIp(): string {
+  if (resolvedRealIp !== undefined) return resolvedRealIp;
+  const explicit = envStr('NETEASE_REAL_IP');
+  if (explicit) {
+    resolvedRealIp = explicit;
+  } else if (envStr('NETEASE_RANDOM_CN_IP').toLowerCase() === 'false') {
+    resolvedRealIp = '';
+  } else {
+    resolvedRealIp = randomChineseIp();
+  }
+  return resolvedRealIp;
+}
 
 export class MusicApiError extends Error {
   readonly code: string;
@@ -204,6 +255,8 @@ async function eapiPost(
   // eapi 签名的 url 固定为 /api/<path> 形式（实际请求地址是 /eapi/<path>）
   const uri = `/api/${path}`;
   const { params } = eapiEncrypt(uri, { ...data, header, e_r: false });
+  // 海外 / 云服务器 IP 会被网易判为环境风险，通过国内 IP 头绕过（realIP 方案）
+  const realIp = getRealIp();
 
   let res: Response;
   try {
@@ -214,6 +267,7 @@ async function eapiPost(
         cookie: cookieHeader,
         'user-agent': EAPI_UA,
         accept: 'application/json, text/plain, */*',
+        ...(realIp ? { 'x-real-ip': realIp, 'x-forwarded-for': realIp } : {}),
       },
       body: new URLSearchParams({ params }).toString(),
       cache: 'no-store',
@@ -291,9 +345,12 @@ async function performLogin(): Promise<Session> {
   const code = pickNum(body, ['code']);
   if (code !== 200) {
     const msg = pickStr(body, ['msg', 'message']) ?? `登录失败（code ${code ?? 'unknown'}）`;
+    const isRisk = code !== undefined && RISK_LOGIN_CODES.has(code);
     throw new MusicApiError(
       'LOGIN_FAILED',
-      `网易云账号登录失败：${msg}。若触发风控（如 8821 / 请切换登录方式或升级版本），请改用 NETEASE_COOKIE`,
+      isRisk
+        ? `网易云账号登录失败：${msg}（触发网易风控；可配置 NETEASE_REAL_IP 指定国内 IP，或改用 NETEASE_COOKIE）`
+        : `网易云账号登录失败：${msg}`,
     );
   }
 

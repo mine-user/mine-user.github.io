@@ -52,6 +52,7 @@ jobs:
           NETEASE_USER: ${{ secrets.NETEASE_USER }}
           NETEASE_PASSWORD: ${{ secrets.NETEASE_PASSWORD }}
           NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE }}
+          NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP }}
 
       # 快照内容变化才提交；推送会触发 main.yml 重建部署 Pages。
       # 注意：必须先 git add 再看 --cached diff —— git diff 看不到 untracked
