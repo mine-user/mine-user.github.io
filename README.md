@@ -169,10 +169,9 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
 
 **网络环境风控**：Vercel / 海外 / 云服务器出口 IP 会被网易判定为环境风险。默认启用随机国内 IP
-（`ENABLE_RANDOM_CN_IP=true`，按 `china_ip_ranges.txt` 的 CIDR 段按权重生成，进程内固定）；
-可用 `NETEASE_REAL_IP` 显式指定国内 IP（优先），或设 `ENABLE_RANDOM_CN_IP=false` 使用真实出口 IP。
-设备标识从 `deviceid.txt` 随机选取；两份数据文件已转成 JSON 内嵌在
-`src/features/music/server/data/`（随代码打包，运行期不读文件）。
+（`ENABLE_RANDOM_CN_IP=true`，按 `src/features/music/server/data/china-ip-ranges.json` 的 CIDR 段
+按权重生成并避开网络 / 广播地址，进程内固定）；可用 `NETEASE_REAL_IP` 显式指定国内 IP（优先），
+或设 `ENABLE_RANDOM_CN_IP=false` 使用真实出口 IP。deviceId 自动随机生成 52 位大写十六进制。
 
 #### 配置本站
 
@@ -198,7 +197,7 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
    | `NETEASE_PASSWORD` | 建议 | 账号密码（明文，内部做 MD5，不落盘） |
    | `NETEASE_COUNTRY_CODE` | 可选 | 手机号登录国家码，默认 `86` |
    | `NETEASE_REAL_IP` | 可选 | 显式指定国内 IP（`X-Real-IP` / `X-Forwarded-For`），优先于 `ENABLE_RANDOM_CN_IP` |
-   | `ENABLE_RANDOM_CN_IP` | 可选 | 默认 `true`；按 `china_ip_ranges.txt` 权重生成随机国内 IP，设 `false` 使用真实出口 IP |
+   | `ENABLE_RANDOM_CN_IP` | 可选 | 默认 `true`；按 `china-ip-ranges.json` 权重生成随机国内 IP（避开网络/广播地址），设 `false` 使用真实出口 IP |
 
    这些值只在服务端使用，不进客户端 bundle，切勿提交真实值。
 

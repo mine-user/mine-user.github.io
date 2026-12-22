@@ -14,7 +14,7 @@
  * 加密实现见 ./netease-crypto.ts。
  *
  * 网络环境风控：海外 / 云服务器 IP 会被网易判为「网络环境存在安全风险」（code 8810 / 460 等）。
- * 默认启用随机国内 IP（ENABLE_RANDOM_CN_IP 默认 true，按 china_ip_ranges.txt 权重生成并进程内固定）；
+ * 默认启用随机国内 IP（ENABLE_RANDOM_CN_IP 默认 true，按 china-ip-ranges.json 权重生成并进程内固定）；
  * 可用 NETEASE_REAL_IP 显式指定国内 IP（优先），或 ENABLE_RANDOM_CN_IP=false 关闭。
  *
  * 只在服务端调用：浏览器受页面 CSP `connect-src 'self'` 限制，只请求同源 `/api/music/*`；
@@ -27,7 +27,7 @@ import type { MusicQuality, MusicTrack } from '@/config/site/music';
 import { logger } from '@/lib/logger';
 
 import { eapiEncrypt, md5Hex, weapiEncrypt } from './netease-crypto';
-import { generateRandomChineseIp, pickDeviceId } from './netease-data';
+import { generateDeviceId, generateRandomChineseIp } from './netease-data';
 
 /** 歌曲 ID 格式校验：纯数字 */
 export const MUSIC_ID_RE = /^\d{1,20}$/;
@@ -68,7 +68,7 @@ function envFlag(name: string, fallback: boolean): boolean {
 /**
  * 解析用于 X-Real-IP / X-Forwarded-For 的国内 IP（懒求值，首次请求时确定并在进程内固定）：
  *  - NETEASE_REAL_IP 显式指定优先；
- *  - ENABLE_RANDOM_CN_IP（默认 true）时使用按权重随机生成的国内 IP（来自 china_ip_ranges.txt）；
+ *  - ENABLE_RANDOM_CN_IP（默认 true）时使用按权重随机生成的国内 IP（来自 china-ip-ranges.json）；
  *  - 设为 false 时关闭伪造，使用服务器真实出口 IP。
  */
 /** 校验 IPv4（NETEASE_REAL_IP 只接受合法 IPv4，避免错误配置导致注入失效） */
@@ -201,7 +201,7 @@ const DEVICE_IDENTITY: Record<string, string> = (() => {
     WEVNSM: '1.0.0',
     __remember_me: 'true',
     ntes_kaola_ad: '1',
-    deviceId: pickDeviceId(),
+    deviceId: generateDeviceId(),
     os: DEVICE.os,
     osver: DEVICE.osver,
     channel: DEVICE.channel,

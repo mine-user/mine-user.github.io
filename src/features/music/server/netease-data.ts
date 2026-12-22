@@ -1,13 +1,13 @@
 /**
- * 网易云音乐辅助数据（对齐 MFC-Creations/NeteaseCloudMusicApi 的 data 目录）：
- *  - 国内 IP 段（china_ip_ranges.txt 转换的 JSON）：按权重生成随机国内 IP；
- *  - deviceId 候选列表（deviceid.txt 转换的 JSON）：随机选取设备标识。
- * 以 JSON 模块随代码打包，避免服务端运行期读文件（兼容 Vercel Serverless）。
+ * 网易云音乐辅助数据与随机标识生成：
+ *  - 国内 IP 段（data/china-ip-ranges.json，由 china_ip_ranges.txt 转换）：按权重生成随机国内 IP，
+ *    生成时避开每个 CIDR 段的网络地址与广播地址；
+ *  - deviceId：按网易云客户端格式自动随机生成 52 位大写十六进制字符串（不再内置 deviceid.txt 列表）。
+ * IP 段 JSON 随代码打包，避免服务端运行期读文件（兼容 Vercel Serverless）。
  */
 import { randomBytes } from 'node:crypto';
 
 import cidrList from './data/china-ip-ranges.json';
-import deviceIds from './data/deviceids.json';
 
 interface IpRange {
   start: number;
@@ -38,7 +38,11 @@ function parseCidr(cidr: string): IpRange | null {
   const mask = (0xffffffff << (32 - prefix)) >>> 0;
   const start = (ipInt & mask) >>> 0;
   const end = (start | (~mask >>> 0)) >>> 0;
-  return { start, end, count: end - start + 1 };
+  // 可分配主机地址：避开网络地址（start）与广播地址（end）；/31、/32 无主机位则保留整段
+  const hasHostBits = end - start >= 2;
+  const hostStart = hasHostBits ? start + 1 : start;
+  const hostEnd = hasHostBits ? end - 1 : end;
+  return { start: hostStart, end: hostEnd, count: hostEnd - hostStart + 1 };
 }
 
 const CHINA_IP_RANGES: { ranges: IpRange[]; total: number } = (() => {
@@ -53,7 +57,7 @@ const CHINA_IP_RANGES: { ranges: IpRange[]; total: number } = (() => {
   return { ranges, total };
 })();
 
-/** 按权重随机生成国内 IP：先按 IP 总数随机偏移选中 CIDR 段，再在段内随机取 IP */
+/** 按权重随机生成国内 IP：先按可分配 IP 总数随机偏移选中 CIDR 段，再在段内随机取 IP */
 export function generateRandomChineseIp(): string {
   const { ranges, total } = CHINA_IP_RANGES;
   if (total <= 0 || ranges.length === 0) {
@@ -73,12 +77,7 @@ export function generateRandomChineseIp(): string {
   return intToIp(chosen.start + Math.floor(Math.random() * chosen.count));
 }
 
-/** 从 deviceid.txt 转换的列表中随机取一个设备 ID（52 位十六进制）；异常时回退生成 */
-export function pickDeviceId(): string {
-  const list = deviceIds as string[];
-  if (list.length > 0) {
-    const value = list[Math.floor(Math.random() * list.length)];
-    if (value && /^[0-9A-Fa-f]{32,}$/.test(value)) return value.toUpperCase();
-  }
+/** 自动随机生成 deviceId：52 位大写十六进制（与网易云客户端格式一致，不依赖内置列表） */
+export function generateDeviceId(): string {
   return randomBytes(26).toString('hex').toUpperCase();
 }
