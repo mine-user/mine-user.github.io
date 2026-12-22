@@ -118,7 +118,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ### 本地音乐
 
-音乐胶囊改为纯本地曲库，不再读取任何三方音乐平台，也没有对应环境变量。把拥有版权或已授权再分发的音频、封面、歌词放入 `music-source/`（约定见该目录 `README.md`），运行 `bun run music:import` 复制到 `public/music/` 并生成清单与歌词映射；详见「音乐胶囊」章节。
+音乐胶囊改为纯本地曲库，不再读取任何三方音乐平台，也没有对应环境变量。把拥有版权或已授权再分发的音频、封面、歌词按**每首歌一个子文件夹**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），运行 `bun run music:import` 复制到 `public/music/` 并生成清单与歌词映射；详见「音乐胶囊」章节。
 
 ### 构建 / 部署变量（CI 或平台自动注入）
 
@@ -186,7 +186,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
   - `covers/` 同名封面（`.jpg` / `.jpeg` / `.png` / `.webp`）；
   - `lyrics/` 同名歌词 `<id>.lrc`；
   - `playlist.json` 曲目清单、`lyrics.json` 歌词映射（均由导入脚本生成，不要手改）。
-- 导入器（`tooling/music/import-local.ts`）：把有授权的音频 / 歌词 / 封面 / 元数据放进 `music-source/` 后运行 `bun run music:import`，脚本复制到 `public/music/` 并生成清单；只扫描现有曲库可运行 `bun tooling/music/import-local.ts --scan`。脚本**不做任何网络请求**，也不抓取任何三方音乐平台音频。
+- 导入器（`tooling/music/import-local.ts`）：把有授权的音频 / 歌词 / 封面 / 元数据按每首歌一个子文件夹放入 `music-source/<歌曲>/` 后运行 `bun run music:import`，脚本复制到 `public/music/` 并生成清单；只扫描现有曲库可运行 `bun tooling/music/import-local.ts --scan`。脚本**不做任何网络请求**，也不抓取任何三方音乐平台音频。
 - 播放器（`src/features/music/music-player.tsx`）：读取 `/music/playlist.json`（带 `SITE_BASE_PATH` 前缀）并用本地 `<audio>` 播放；歌词按 `lyrics.json` 的 `id -> LRC` 映射解析；本地文件缺失或格式不支持时提示并自动切换下一首。
 - Service Worker：音频请求（`destination === 'audio'`）完全不经过 SW，交给浏览器原生缓存与 Range 请求处理。
 - 常见问题：
@@ -235,7 +235,7 @@ src/
 ├── styles/                       # 全局样式
 ├── types/                        # 第三方模块类型补丁
 └── vendor/                       # 内置应用依赖与 Live2D Core / 模型资源
-music-source/                     # 本地音乐导入源目录（授权音频 / 歌词 / 封面 / 元数据，见目录内 README）
+music-source/                     # 本地音乐导入源目录（每首歌一个子文件夹：授权音频 / 歌词 / 封面 / 元数据，见目录内 README）
 public/music/                     # 本地曲库（audio / covers / lyrics + 生成的 playlist.json / lyrics.json）
 tooling/
 ├── checks/                       # 校验脚本（vendor-contract 等）

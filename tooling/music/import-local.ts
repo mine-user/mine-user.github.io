@@ -8,11 +8,11 @@
  *
  * 只允许导入你拥有版权或已获授权再分发的音频文件；脚本不做任何网络请求。
  *
- * music-source/ 约定（扁平目录，按同名文件配对）：
- *   <歌名>.mp3 / .m4a / .aac / .ogg / .wav / .flac   音频（必需）
- *   <歌名>.lrc                                       歌词（可选）
- *   <歌名>.jpg / .jpeg / .png / .webp                封面（可选）
- *   <歌名>.json                                      元数据（可选：{ "title", "artist", "album" }）
+ * music-source/ 约定（每首歌一个子文件夹，文件夹名为曲目 ID）：
+ *   music-source/<id>/<任意音频名>.mp3 / .m4a / .aac / .ogg / .wav / .flac  音频（必需）
+ *   music-source/<id>/<id>.lrc | lyrics.lrc | 任意 .lrc                     歌词（可选）
+ *   music-source/<id>/<id>.jpg | cover.jpg | 任意图片                       封面（可选）
+ *   music-source/<id>/<id>.json | meta.json                                 元数据（可选：{ "title", "artist", "album" }）
  *
  * 产物（public/music/）：
  *   playlist.json  曲目清单（MusicTrack[]，路径相对 /music/）
@@ -88,14 +88,39 @@ function findExt(files: readonly string[], name: string, exts: readonly string[]
   return undefined;
 }
 
+/**
+ * 从歌曲文件夹中挑选指定类型的文件：优先 `<id>.<ext>`，其次固定名（audio / cover / lyrics / meta），
+ * 最后回退到该类型下的第一个文件。
+ */
+function pickSongFile(
+  files: readonly string[],
+  id: string,
+  exts: readonly string[],
+  preferredStems: readonly string[] = [],
+): string | undefined {
+  const candidates = files
+    .filter((file) => exts.includes(extname(file)))
+    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  if (candidates.length === 0) return undefined;
+
+  for (const wanted of [id, ...preferredStems]) {
+    for (const ext of exts) {
+      const hit = candidates.find((file) => stem(file) === wanted && extname(file) === ext);
+      if (hit) return hit;
+    }
+  }
+  return candidates[0];
+}
+
 async function importFrom(sourceDir: string): Promise<void> {
   const entries = await readdir(sourceDir, { withFileTypes: true });
-  const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
-  const audioFiles = files
-    .filter((file) => AUDIO_EXTS.includes(extname(file)))
+  const songDirs = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, 'zh-CN'));
-  if (audioFiles.length === 0) {
-    console.log(`[music-import] ${sourceDir} 下没有找到音频文件，改为仅扫描 public/music 重新生成清单`);
+
+  if (songDirs.length === 0) {
+    console.log(`[music-import] ${sourceDir} 下没有歌曲子文件夹，改为仅扫描 public/music 重新生成清单`);
     return;
   }
 
@@ -103,9 +128,19 @@ async function importFrom(sourceDir: string): Promise<void> {
   const usedIds = new Set<string>();
   let copied = 0;
 
-  for (const audioFile of audioFiles) {
-    const baseName = stem(audioFile);
-    let id = toId(baseName) || 'track';
+  for (const dirName of songDirs) {
+    const songDir = path.join(sourceDir, dirName);
+    const files = (await readdir(songDir, { withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+
+    const audioFile = pickSongFile(files, toId(dirName), AUDIO_EXTS, ['audio']);
+    if (!audioFile) {
+      console.warn(`[music-import] 跳过 ${dirName}：文件夹内没有音频文件`);
+      continue;
+    }
+
+    let id = toId(dirName) || 'track';
     if (usedIds.has(id)) {
       let suffix = 2;
       while (usedIds.has(`${id}-${suffix}`)) suffix += 1;
@@ -113,27 +148,30 @@ async function importFrom(sourceDir: string): Promise<void> {
     }
     usedIds.add(id);
 
-    const audioExt = extname(audioFile);
-    await copyFile(path.join(sourceDir, audioFile), path.join(AUDIO_DIR, `${id}${audioExt}`));
+    await copyFile(path.join(songDir, audioFile), path.join(AUDIO_DIR, `${id}${extname(audioFile)}`));
     copied += 1;
 
-    const coverFile = findExt(files, baseName, IMAGE_EXTS);
+    const coverFile = pickSongFile(files, id, IMAGE_EXTS, ['cover']);
     if (coverFile) {
-      await copyFile(path.join(sourceDir, coverFile), path.join(COVER_DIR, `${id}${extname(coverFile)}`));
+      await copyFile(path.join(songDir, coverFile), path.join(COVER_DIR, `${id}${extname(coverFile)}`));
     }
 
-    const lyricFile = findExt(files, baseName, ['.lrc']);
+    const lyricFile = pickSongFile(files, id, ['.lrc'], ['lyrics']);
     if (lyricFile) {
-      await copyFile(path.join(sourceDir, lyricFile), path.join(LYRIC_DIR, `${id}.lrc`));
+      await copyFile(path.join(songDir, lyricFile), path.join(LYRIC_DIR, `${id}.lrc`));
     }
 
-    const metaFile = findExt(files, baseName, ['.json']);
+    const metaFile = pickSongFile(files, id, ['.json'], ['meta']);
     if (metaFile) {
-      await copyFile(path.join(sourceDir, metaFile), path.join(AUDIO_DIR, `${id}.json`));
+      await copyFile(path.join(songDir, metaFile), path.join(AUDIO_DIR, `${id}.json`));
     }
   }
 
-  console.log(`[music-import] 已导入 ${copied} 个音频文件到 public/music/`);
+  if (copied === 0) {
+    console.log('[music-import] 歌曲文件夹内没有可导入的音频，仅扫描 public/music 重新生成清单');
+    return;
+  }
+  console.log(`[music-import] 已从 ${songDirs.length} 个歌曲文件夹导入 ${copied} 首曲目到 public/music/`);
 }
 
 async function readMeta(metaFile: string): Promise<TrackMeta> {

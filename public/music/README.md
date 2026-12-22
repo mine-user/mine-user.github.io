@@ -15,4 +15,4 @@ bun run music:import
 - `playlist.json`：曲目清单（播放器读取）
 - `lyrics.json`：歌词映射（播放器读取）
 
-导入源目录约定见仓库根目录 `music-source/README.md`。
+导入源目录约定见仓库根目录 `music-source/README.md`：`music-source/<歌曲>/`，每首歌一个子文件夹，文件夹名即曲目 ID。
