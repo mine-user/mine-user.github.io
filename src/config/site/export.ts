@@ -30,16 +30,15 @@ export const SITE_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 /**
  * Pages 版部署前缀。静态 API 仅剩捐赠渠道开关（generate-static-api.ts
  * 构建期写 out/api/donate/config.json，渠道开关取仓库 Secrets 的存在性）；
- * 音乐歌单/歌词/播放地址在 Pages 版读取构建期定时快照（public/music-data/*.json，
- * 由 music-snapshot.yml 通过网易云 API 服务生成）。
+ * 音乐为本地曲库（public/music/，导入脚本生成清单），不依赖任何服务端接口。
  * 主站 / 本地为空串（保持同源动态路由）。支付下单等需要密钥与服务端状态的
  * 能力无法静态自建；留言可配置 NEXT_PUBLIC_CONTACT_WEBHOOK_URL 由浏览器
  * 直连飞书机器人 Webhook（见 contact.ts），未配置时 Pages 版禁用。
  *
  * 信号用 IS_PAGES_DEPLOY（NEXT_PUBLIC_SITE_DEPLOY 内联，客户端可见）而非
  * SITE_BASE_PATH 非空：自定义域名部署后 basePath 为空串，旧判据会让
- * Pages 构建误走主站同源 API 分支（GET /api/music/playlist 在静态托管上
- * 404）。前缀值本身仍由 SITE_BASE_PATH 派生（子路径部署时保留 /<repo>/api）。
+ * Pages 构建误走主站同源 API 分支（GET /api/* 在静态托管上 404）。
+ * 前缀值本身仍由 SITE_BASE_PATH 派生（子路径部署时保留 /<repo>/api）。
  */
 export const STATIC_API_PREFIX = IS_PAGES_DEPLOY
   ? `${SITE_BASE_PATH}/api`

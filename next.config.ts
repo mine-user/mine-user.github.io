@@ -41,10 +41,9 @@ const SW_CACHE = SITE_CDN_CACHE.serviceWorker;
  * CSP 跨域白名单统一来自 SITE_PWA.csp（见 src/config/site/pwa.ts），
  * 这里只负责按页面 / SW 两种作用域组装成最终头字符串。
  *
- * SW 自身的 CSP：Serwist 会在 worker 内部 fetch 跨域资源（统计脚本、音乐 CDN），
+ * SW 自身的 CSP：Serwist 会在 worker 内部 fetch 跨域资源（统计脚本等），
  * 只写 default-src 'self' 会让这些请求被 connect-src 回退规则拦掉，
- * 因此 SW 的 connect-src 需要额外放行 connectSwOnly（音乐 CDN 由 worker 直连，
- * 页面只请求同源 /api，故不进入页面 CSP）。
+ * 因此 SW 的 connect-src 需要额外放行 connectSwOnly（当前为空，保留扩展点）。
  */
 const SW_CONNECT_SRC = [...SITE_PWA.csp.connectShared, ...SITE_PWA.csp.connectSwOnly].join(' ');
 const SW_CSP = [

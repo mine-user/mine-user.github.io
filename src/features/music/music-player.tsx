@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 import { cn } from '@/lib/utils';
 
-import { SITE_BASE_PATH, SITE_MUSIC, STATIC_API_PREFIX, type MusicTrack } from '@/config/site';
+import { SITE_BASE_PATH, SITE_MUSIC, type MusicTrack } from '@/config/site';
 
 const STORAGE_KEY = 'site-music-index';
 const MODE_KEY = 'site-music-mode';
@@ -25,69 +25,39 @@ const MODE_LABEL: Record<PlayMode, string> = {
   shuffle: '随机播放',
 };
 
-// 端点按部署形态解析：
-//  - 主站/本地：同源动态路由（服务端代理网易云 API 服务，JWT 只在服务端使用）；
-//  - Pages（STATIC_API_PREFIX 非空，纯静态托管）：歌单 / 播放地址 / 歌词全部读
-//    构建期定时快照（music-data/*.json，见 music-snapshot.yml）。
-const PLAYLIST_ENDPOINT = '/api/music/playlist';
-const playEndpoint = (id: string) =>
-  `/api/music/play?id=${encodeURIComponent(id)}`;
-const lyricEndpoint = (id: string) =>
-  `/api/music/lyric?id=${encodeURIComponent(id)}`;
+// 本地曲库：清单与资源全部随项目发布（public/music/），不请求任何三方音乐平台。
+const MUSIC_ROOT = `${SITE_BASE_PATH}${SITE_MUSIC.baseUrl}`;
 
-// 播放直链快照（GitHub Actions 每 15 分钟刷新，见 music-snapshot.yml）：
-// 模块级缓存，避免每首歌重复拉取；加载失败记为 null 不再重试（下次整页导航时重新尝试）。
-let playUrlsSnapshot: Record<string, string> | null | undefined;
-/** 加载播放直链快照；force=true 时强制绕过缓存重新拉取（用于直链过期/播放失败时获取最新快照） */
-const loadPlayUrlsSnapshot = async (force = false): Promise<Record<string, string> | null> => {
-  if (!force && playUrlsSnapshot !== undefined) return playUrlsSnapshot;
-  try {
-    // 带时间戳查询参数绕过 DCDN / 浏览器缓存，确保拿到最新快照
-    const res = await fetch(`${SITE_BASE_PATH}/music-data/play-urls.json?t=${Date.now()}`, {
-      cache: 'no-store',
-    });
-    playUrlsSnapshot = res.ok ? ((await res.json()) as Record<string, string>) : null;
-  } catch {
-    playUrlsSnapshot = playUrlsSnapshot ?? null;
-  }
-  return playUrlsSnapshot;
-};
+/** 把清单里的相对路径（audio/xxx.mp3）解析为带部署前缀的站点地址 */
+const resolveMusicAsset = (relativePath: string): string =>
+  `${MUSIC_ROOT}/${relativePath.replace(/^\/+/, '')}`;
 
-// 歌词快照（Pages 静态托管用，构建期一次性生成）：同样模块级缓存
-let lyricsSnapshot: Record<string, string> | null | undefined;
-const loadLyricsSnapshot = async (): Promise<Record<string, string> | null> => {
-  if (lyricsSnapshot !== undefined) return lyricsSnapshot;
-  try {
-    const res = await fetch(`${SITE_BASE_PATH}/music-data/lyrics.json`, { cache: 'no-store' });
-    lyricsSnapshot = res.ok ? ((await res.json()) as Record<string, string>) : null;
-  } catch {
-    lyricsSnapshot = null;
-  }
-  return lyricsSnapshot;
-};
-
-/** 网易云公开外链：每次播放由网易 302 到新鲜的 CDN 直链（免费曲可用，不可用曲 302 到 /404） */
-const getOuterPlayUrl = (id: string) =>
-  `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
-
-/** 解析网易云 CDN 直链里的过期时间戳（路径中的 14 位 CST 时间，如 /20261223023243/）；无则返回 undefined */
-function getPlayUrlExpiry(url: string): number | undefined {
-  const match = url.match(/\/(\d{14})\//);
-  if (!match?.[1]) return undefined;
-  const s = match[1];
-  const time = Date.parse(
-    `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}+08:00`,
+const isMusicTrack = (value: unknown): value is MusicTrack => {
+  if (!value || typeof value !== 'object') return false;
+  const track = value as Partial<MusicTrack>;
+  return (
+    typeof track.id === 'string' &&
+    track.id.length > 0 &&
+    typeof track.title === 'string' &&
+    typeof track.audio === 'string' &&
+    track.audio.length > 0
   );
-  return Number.isFinite(time) ? time : undefined;
-}
+};
 
-/** 快照直链是否仍有效：带过期时间戳且早于当前时间 + 60s 缓冲即视为过期 */
-function isPlayUrlFresh(url: string): boolean {
-  const expiry = getPlayUrlExpiry(url);
-  return expiry === undefined || expiry > Date.now() + 60_000;
-}
+// 歌词映射（导入脚本生成的 lyrics.json）：模块级缓存，加载失败记为 null 不再重试
+let lyricsMap: Record<string, string> | null | undefined;
+const loadLyricsMap = async (): Promise<Record<string, string> | null> => {
+  if (lyricsMap !== undefined) return lyricsMap;
+  try {
+    const res = await fetch(`${MUSIC_ROOT}/${SITE_MUSIC.lyricsFile}`, { cache: 'no-store' });
+    lyricsMap = res.ok ? ((await res.json()) as Record<string, string>) : null;
+  } catch {
+    lyricsMap = null;
+  }
+  return lyricsMap;
+};
 
-const EMPTY_TRACK: MusicTrack = { id: '', title: '未知歌曲' };
+const EMPTY_TRACK: MusicTrack = { id: '', title: '未知歌曲', audio: '' };
 
 const readSavedMode = (): PlayMode => {
   if (typeof window === 'undefined') return 'list';
@@ -99,11 +69,6 @@ const readSavedMode = (): PlayMode => {
 const ROW_HEIGHT = 44;
 /** 虚拟列表上下预加载行数 */
 const OVERSCAN = 4;
-/** 获取播放地址失败时的回退延迟（/api/music/play，30/min） */
-const FAILURE_BACKOFF_MS = 700;
-/** 429 后等待重试（429 通常伴随 Retry-After，这里取固定 4s 兜底） */
-const RETRY_AFTER_MS = 4000;
-
 interface LyricLine {
   time: number;
   text: string;
@@ -296,12 +261,7 @@ export const MusicPlayer: React.FC = () => {
   const listRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
   const lyricsCacheRef = useRef(new Map<string, readonly LyricLine[]>());
-  const resolvingSrcRef = useRef(new Set<string>());
   const failedSrcRef = useRef(new Set<string>());
-  /** 已尝试过公开外链兜底的曲目，避免同一首歌无限重试 */
-  const fallbackTriedRef = useRef(new Set<string>());
-  /** 已强制刷新过快照直链的曲目，避免同一首歌无限重试 */
-  const snapshotRefreshTriedRef = useRef(new Set<string>());
 
   const [isDesktop, setIsDesktop] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -314,7 +274,6 @@ export const MusicPlayer: React.FC = () => {
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(0);
   const [tracks, setTracks] = useState<readonly MusicTrack[]>([]);
-  const [srcById, setSrcById] = useState<Record<string, string>>({});
   const [index, setIndex] = useState(() => readSavedIndex(0));
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -322,8 +281,6 @@ export const MusicPlayer: React.FC = () => {
   const [duration, setDuration] = useState(0);
   const [mode, setMode] = useState<PlayMode>(readSavedMode);
   const [notice, setNotice] = useState<string | undefined>(undefined);
-  /** 429 重试计数器 +1，用于触发重试逻辑 */
-  const [retryNonce, setRetryNonce] = useState(0);
   const consecutiveFailuresRef = useRef(0);
 
   const syncPlayingFromMedia = useCallback((media: HTMLMediaElement) => {
@@ -348,7 +305,7 @@ export const MusicPlayer: React.FC = () => {
   const current = tracks[index] ?? tracks[0] ?? EMPTY_TRACK;
   const hasTrack = tracks.length > 0;
   const currentId = current.id;
-  const currentSrc = currentId ? srcById[currentId] : undefined;
+  const currentSrc = current.audio || undefined;
   const lyricKey = currentId || undefined;
 
   useEffect(() => {
@@ -369,22 +326,18 @@ export const MusicPlayer: React.FC = () => {
     setTracks([]);
     void (async () => {
       try {
-        // Pages（静态托管）：歌单读 Actions 定时快照（music-data/playlist.json，
-        // 见 music-snapshot.yml）；主站走同源 API。
-        const list = STATIC_API_PREFIX
-          ? await (async () => {
-              const res = await fetch(`${SITE_BASE_PATH}/music-data/playlist.json`, {
-                cache: 'no-store',
-              });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return (await res.json()) as MusicTrack[];
-            })()
-          : await (async () => {
-              const res = await fetch(PLAYLIST_ENDPOINT, { cache: 'no-store' });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return (await res.json()) as MusicTrack[];
-            })();
-        if (cancelled || !Array.isArray(list)) return;
+        // 本地曲库清单（导入脚本生成，见 tooling/music/import-local.ts）
+        const res = await fetch(`${MUSIC_ROOT}/${SITE_MUSIC.playlistFile}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = (await res.json()) as unknown;
+        if (cancelled || !Array.isArray(raw)) return;
+        const list: MusicTrack[] = raw.filter(isMusicTrack).map((track) => ({
+          ...track,
+          audio: resolveMusicAsset(track.audio),
+          cover: track.cover ? resolveMusicAsset(track.cover) : undefined,
+        }));
         setTracks(list);
         setIndex((prev) => (prev >= 0 && prev < list.length ? prev : 0));
       } catch {
@@ -396,118 +349,7 @@ export const MusicPlayer: React.FC = () => {
     };
   }, [isDesktop]);
 
-  // 自动解析播放地址：当 playing 且 currentSrc 为空时发起请求 /api/music/play，解析失败后尝试 /api/music/play 的 CDN 备用方案
-  // 解析失败或 429 限流时，跳过该曲目自动播放下一首
-  useEffect(() => {
-    if (!playing || !currentId || currentSrc) return;
-    if (resolvingSrcRef.current.has(currentId)) return;
-
-    let cancelled = false;
-    let timer: number | undefined;
-    resolvingSrcRef.current.add(currentId);
-    const id = currentId;
-    const track = tracks.find((item) => item.id === id);
-    void (async () => {
-      let resolved = false;
-      let rateLimited = false;
-      let retryAfterSec = 0;
-      // Pages：播放直链优先用定时快照（GitHub Actions 每 15 分钟刷新）；
-      // 未命中（快照过期 / 未配置）时强制刷新一次最新快照，仍失败则改用公开外链。
-      if (STATIC_API_PREFIX) {
-        const snapshot = await loadPlayUrlsSnapshot();
-        const snapshotUrl = snapshot?.[id];
-        resolvingSrcRef.current.delete(id);
-        if (cancelled) return;
-        // 快照直链带约 26~28 分钟的过期时间戳（工作流每 15 分钟刷新）；仍新鲜则直接使用。
-        if (snapshotUrl && isPlayUrlFresh(snapshotUrl)) {
-          setSrcById((prev) => ({ ...prev, [id]: snapshotUrl }));
-          return;
-        }
-        // 过期或缺失：强制重新拉取一次最新快照（绕过缓存），拿到新鲜直链则重试
-        const latest = await loadPlayUrlsSnapshot(true);
-        const latestUrl = latest?.[id];
-        if (cancelled) return;
-        if (latestUrl && isPlayUrlFresh(latestUrl)) {
-          setSrcById((prev) => ({ ...prev, [id]: latestUrl }));
-          return;
-        }
-        // VIP 曲目的公开外链必然 302 到 music.163.com/404（HTML），浏览器会按 CORB
-        // 拦截并报控制台告警，且无法播放；直接落到下方解析失败逻辑跳过该曲。
-        if (track?.fee !== 'vip') {
-          setSrcById((prev) => ({ ...prev, [id]: getOuterPlayUrl(id) }));
-          return;
-        }
-      } else {
-        try {
-          const res = await fetch(playEndpoint(id), { cache: 'no-store' });
-          if (res.status === 429) {
-            rateLimited = true;
-            retryAfterSec = Number(res.headers.get('Retry-After')) || 0;
-          }
-          if (res.ok) {
-            const data = (await res.json()) as { url?: string | null };
-            if (data.url) {
-              setSrcById((prev) => ({ ...prev, [id]: data.url as string }));
-              resolved = true;
-            }
-          }
-        } catch {
-          /* 网络异常按解析失败处理 */
-        } finally {
-          resolvingSrcRef.current.delete(id);
-        }
-      }
-      if (resolved || cancelled) return;
-
-      // 429 限流：等待重试计数器 +1，用于触发重试逻辑
-      // 429 通常伴随 Retry-After 响应头，若没有则使用固定 4s 等待重试
-      if (rateLimited) {
-        const delay = Math.min(60_000, Math.max(RETRY_AFTER_MS, retryAfterSec * 1000));
-        setNotice('请求过于频繁，请稍后重试');
-        timer = window.setTimeout(() => {
-          if (!cancelled) setRetryNonce((n) => n + 1);
-        }, delay);
-        return;
-      }
-
-      failedSrcRef.current.add(id);
-      consecutiveFailuresRef.current += 1;
-
-      // 自动跳过：尝试寻找下一首可播放曲目，若全部失败则提示用户并停止播放
-      let nextIndex = -1;
-      for (let step = 1; step <= tracks.length; step += 1) {
-        const candidate = (index + step) % tracks.length;
-        const mid = tracks[candidate]?.id;
-        if (mid && !failedSrcRef.current.has(mid)) {
-          nextIndex = candidate;
-          break;
-        }
-      }
-      if (nextIndex < 0) {
-        setNotice('所有曲目解析失败，请检查 API 配置');
-        setPlaying(false);
-        return;
-      }
-
-      setNotice('解析失败，自动跳过当前曲目');
-      // 延迟切换：防止触发 /api/music/play 的 30/min 限流
-      timer = window.setTimeout(() => {
-        if (cancelled) return;
-        setIndex(nextIndex);
-        setCurrentTime(0);
-        setDuration(0);
-      }, FAILURE_BACKOFF_MS);
-    })();
-
-    // 清理函数 / 重试计数器 / 列表切换时的状态重置
-    return () => {
-      cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-    // retryNonce 用于重试触发，不依赖 index/tracks 变化
-  }, [playing, currentId, currentSrc, index, tracks, retryNonce]);
-
-  // 歌词加载：当 playing 且歌词 key 变化时请求 /api/music/lyric，解析 LRC 格式
+  // 歌词加载：当 playing 且歌词 key 变化时读取本地歌词映射，解析 LRC 格式
   useEffect(() => {
     if (!playing || !lyricKey) return;
 
@@ -524,15 +366,8 @@ export const MusicPlayer: React.FC = () => {
     setLyricsLoadedKey(lyricKey);
     void (async () => {
       try {
-        // Pages（静态托管）读构建期歌词快照；主站走同源 API
-        const lyricText = STATIC_API_PREFIX
-          ? ((await loadLyricsSnapshot())?.[lyricKey] ?? '')
-          : await (async () => {
-              const res = await fetch(lyricEndpoint(lyricKey), { cache: 'no-store' });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              const data = (await res.json()) as { lyric?: string };
-              return data.lyric ?? '';
-            })();
+        // 本地歌词映射（导入脚本从 music-source 的 .lrc 生成）
+        const lyricText = (await loadLyricsMap())?.[lyricKey] ?? '';
         if (cancelled) return;
         const lines = parseLrc(lyricText);
         lyricsCacheRef.current.set(lyricKey, lines);
@@ -599,18 +434,14 @@ export const MusicPlayer: React.FC = () => {
     [tracks, index, syncPlayingFromMedia],
   );
 
-  /**
-   * 寻找下一首可尝试的曲目。kind='free' 仅选免费曲，'any' 选任意；
-   * 跳过已标记解析失败的 id。用于播放失败后的自动跳歌，优先命中免费曲。
-   */
+  /** 寻找下一首未失败的曲目；全部失败时返回 -1 */
   const pickNextTrack = useCallback(
-    (fromIndex: number, kind: 'free' | 'any'): number => {
+    (fromIndex: number): number => {
       if (tracks.length === 0) return -1;
       for (let step = 1; step <= tracks.length; step += 1) {
         const candidate = (fromIndex + step) % tracks.length;
         const track = tracks[candidate];
         if (!track?.id || failedSrcRef.current.has(track.id)) continue;
-        if (kind === 'free' && track.fee === 'vip') continue;
         return candidate;
       }
       return -1;
@@ -618,75 +449,26 @@ export const MusicPlayer: React.FC = () => {
     [tracks],
   );
 
-  // 音频播放错误处理：清除失效直链并允许重试，再自动切换到下一首。
-  // play-urls.json 的直链有时效，过期后 <audio> 会报错；清除 srcById 中该曲的直链后
-  // 下次切回该曲会重新解析，避免旧坏链永久卡住。
+  // 本地音频加载失败（文件缺失 / 格式不支持）：标记该曲并自动切换到下一首
   const handleAudioError = useCallback(() => {
-    // 如果没有 currentSrc 或 tracks 为空，直接返回
     if (!currentSrc || tracks.length === 0) return;
 
-    const id = currentId;
-    const src = currentSrc;
+    setPlaying(false);
+    if (currentId) failedSrcRef.current.add(currentId);
 
-    // 直链失效（过期 / CDN 拒绝）时的重试顺序：
-    //  1) 强制重新拉取最新快照，拿到不同的新鲜直链则重试（会员曲依赖这一步）；
-    //  2) 仍失败则用公开外链兜底重试一次（免费曲可用）；
-    //  3) 都失败才清除直链并自动切换下一首。
-    const tryFallback = async (): Promise<boolean> => {
-      if (!id) return false;
-      if (!snapshotRefreshTriedRef.current.has(id)) {
-        snapshotRefreshTriedRef.current.add(id);
-        const latest = await loadPlayUrlsSnapshot(true);
-        const next = latest?.[id];
-        if (next && next !== src && isPlayUrlFresh(next)) {
-          pendingPlayRef.current = true;
-          setSrcById((prev) => ({ ...prev, [id]: next }));
-          return true;
-        }
-      }
-      // VIP 曲目公开外链必然 302 到 /404（HTML），只会触发 CORB 告警且无法播放，不尝试
-      const fallback = getOuterPlayUrl(id);
-      const track = tracks.find((item) => item.id === id);
-      if (track?.fee !== 'vip' && src !== fallback && !fallbackTriedRef.current.has(id)) {
-        fallbackTriedRef.current.add(id);
-        pendingPlayRef.current = true;
-        setSrcById((prev) => ({ ...prev, [id]: fallback }));
-        return true;
-      }
-      return false;
-    };
+    consecutiveFailuresRef.current += 1;
+    if (consecutiveFailuresRef.current > tracks.length) {
+      setNotice('本地音频加载失败，请检查 public/music 下的文件');
+      return;
+    }
 
-    void (async () => {
-      if (await tryFallback()) return;
-
-      setPlaying(false);
-
-      // 清除本曲已失效的直链与失败标记，使其可被重新解析
-      if (id) {
-        setSrcById((prev) => {
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        });
-        failedSrcRef.current.delete(id);
-      }
-
-      consecutiveFailuresRef.current += 1;
-      if (consecutiveFailuresRef.current > tracks.length) {
-        setNotice('连续播放失败，请检查网络或曲目链接');
-        return;
-      }
-
-      // 优先切到未失败的免费曲，提高命中率；找不到再切任意未失败曲目
-      let next = pickNextTrack(index, 'free');
-      if (next < 0) next = pickNextTrack(index, 'any');
-      if (next >= 0) {
-        setNotice('播放失败，自动切换下一首');
-        switchTrack(next, true);
-        return;
-      }
-      setNotice('无可播放曲目');
-    })();
+    const next = pickNextTrack(index);
+    if (next >= 0) {
+      setNotice('音频加载失败，自动切换下一首');
+      switchTrack(next, true);
+      return;
+    }
+    setNotice('无可播放曲目');
   }, [currentSrc, currentId, index, tracks, switchTrack, pickNextTrack]);
 
   const toggle = useCallback(() => {
@@ -699,19 +481,14 @@ export const MusicPlayer: React.FC = () => {
     // 如果 playing 为 true，调用 pause() 暂停播放
     if (!playing) {
       setPlaying(true);
-      if (currentSrc) {
-        pendingPlayRef.current = false;
-        void audio.play().catch((error: unknown) => handlePlayRejected(audio, error));
-      } else {
-        // 没有 src 时，设置 pendingPlayRef = true，等待 useEffect 解析 src 后触发 play()
-        pendingPlayRef.current = true;
-      }
+      pendingPlayRef.current = false;
+      void audio.play().catch((error: unknown) => handlePlayRejected(audio, error));
     } else {
       pendingPlayRef.current = false;
       setPlaying(false);
       audio.pause();
     }
-  }, [hasTrack, currentSrc, playing, handlePlayRejected]);
+  }, [hasTrack, playing, handlePlayRejected]);
 
   useEffect(() => {
     if (!isDesktop || tracks.length === 0 || typeof window === 'undefined') return;
@@ -728,7 +505,7 @@ export const MusicPlayer: React.FC = () => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    // 如果没有 src，暂停播放并清除 src，等待解析完成后再重新加载
+    // 当前曲目没有本地音频路径时清空 src；pendingPlayRef 为 true 表示切换曲目需要自动播放
     if (!currentSrc) {
       audio.pause();
       audio.removeAttribute('src');
@@ -738,8 +515,7 @@ export const MusicPlayer: React.FC = () => {
 
     // src 发生变化时，调用 play() 开始播放
     // preload="none" 避免自动加载音频，节省带宽
-    // 当 pendingPlayRef 为 true 时，表示用户已交互，可以安全调用 play()
-    // 否则等待用户交互触发 toggle() 或 useEffect 中 pendingPlayRef 变化
+    // 当 pendingPlayRef 为 true 时，表示用户已交互或自动切歌，可以安全调用 play()
     if (!pendingPlayRef.current) return;
 
     pendingPlayRef.current = false;
@@ -945,24 +721,19 @@ export const MusicPlayer: React.FC = () => {
       <audio
         ref={audioRef}
         src={currentSrc || undefined}
-        // 禁用预加载：避免 CDN 自动加载音频导致流量浪费，仅在用户交互后加载
+        // 禁用预加载：避免自动加载音频，减少首屏带宽消耗
         preload="none"
         onPlay={(event) => syncPlayingFromMedia(event.currentTarget)}
         onPlaying={(event) => syncPlayingFromMedia(event.currentTarget)}
         onPause={(event) => {
-          // 如果没有 src，暂停播放并清除 src，等待解析完成后再重新加载
-          // 此时不触发 setPlaying(false)，因为用户可能只是点击了暂停
-          // 如果 src 存在，则说明是用户手动暂停，更新 playing 状态
+          // 没有本地音频路径时忽略；用户手动暂停时同步 playing 状态
           if (!currentSrc) return;
           const media = event.currentTarget;
           window.requestAnimationFrame(() => syncPlayingFromMedia(media));
         }}
         onCanPlay={() => {
           consecutiveFailuresRef.current = 0;
-          if (currentId) {
-            fallbackTriedRef.current.delete(currentId);
-            snapshotRefreshTriedRef.current.delete(currentId);
-          }
+          if (currentId) failedSrcRef.current.delete(currentId);
         }}
         onEnded={() => {
           setPlaying(false);
@@ -1119,21 +890,6 @@ export const MusicPlayer: React.FC = () => {
                         >
                           {track.title}
                         </span>
-                        {track.fee === 'vip' ? (
-                          <span
-                            aria-label="VIP 专享"
-                            className="inline-flex shrink-0 items-center rounded px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-300 ring-1 ring-inset ring-amber-400/30 bg-amber-400/15"
-                          >
-                            VIP
-                          </span>
-                        ) : track.fee === 'free' ? (
-                          <span
-                            aria-label="免费试听"
-                            className="inline-flex shrink-0 items-center rounded px-1 py-px text-[9px] font-medium leading-none tracking-wide text-emerald-300/75 bg-emerald-400/10"
-                          >
-                            免费
-                          </span>
-                        ) : null}
                       </span>
                       <span className="block truncate text-[10px] leading-tight text-white/45">
                         {track.artist || '未知歌手'}

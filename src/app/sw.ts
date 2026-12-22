@@ -27,14 +27,14 @@ declare const self: ServiceWorkerGlobalScope;
 declare const __BASE_PATH__: string;
 
 /**
- * 音频 / 网易云 CDN 请求完全不经过 Service Worker：
+ * 音频请求完全不经过 Service Worker：
  *  - SW 无法缓存 206 Partial Content，转发还可能丢失 Range 头，导致 <audio> 报
  *    MEDIA_ERR_SRC_NOT_SUPPORTED（code 4）；
- *  - 直链过期等网络失败若由 SW respondWith，会在控制台产生 no-response / error response 报错。
+ *  - 本地曲库（public/music）音频体积较大，交给浏览器原生缓存与 Range 请求更合适。
  * 通过包装所有 runtimeCaching 规则的 matcher 把这些请求排除在路由之外，交给浏览器原生处理。
  */
-function isMediaRequest({ url, sameOrigin, request }: RouteMatchCallbackOptions): boolean {
-  return !sameOrigin && (request.destination === 'audio' || url.hostname.endsWith('.126.net'));
+function isMediaRequest({ request }: RouteMatchCallbackOptions): boolean {
+  return request.destination === 'audio';
 }
 
 function matchEntry(

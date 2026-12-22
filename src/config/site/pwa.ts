@@ -76,7 +76,7 @@ export const SITE_PWA = {
    * 避免两处手写重复导致漂移。按用途分档，页面与 SW 各取所需：
    *  - script / frame：页面加载 <script> 与 iframe 需要的来源；
    *  - connectShared：页面与 SW 都要 fetch 的来源；
-   *  - connectSwOnly：仅 SW 直连的来源（音乐 CDN 由 worker 跨域取，页面只请求同源 /api，故不放进页面 CSP）。
+   *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）。
    */
   csp: {
     script: [
@@ -88,9 +88,6 @@ export const SITE_PWA = {
       ...(SITE_ANALYTICS_ENABLED ? [SITE_ANALYTICS_URL, 'wss://cloud.umami.is'] : []),
       'https://va.vercel-scripts.com',
     ],
-    connectSwOnly: [
-      // 网易云音乐 CDN（音频直链与封面图床）
-      'https://*.126.net',
-    ],
+    connectSwOnly: [],
   },
 } as const;

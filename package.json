@@ -20,7 +20,8 @@
     "start": "bun run --bun next start",
     "type:check": "bun run --bun tsc --noEmit",
     "lint": "bun run --bun eslint .",
-    "lint:fix": "bun run --bun eslint . --fix"
+    "lint:fix": "bun run --bun eslint . --fix",
+    "music:import": "bun run tooling/music/import-local.ts"
   },
   "dependencies": {
     "next": "^16.4.6",
