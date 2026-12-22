@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "sample-dawn",
+    "title": "晨光",
+    "audio": "audio/sample-dawn.wav",
+    "artist": "示例曲库",
+    "album": "本地音乐示例",
+    "cover": "covers/sample-dawn.png"
+  },
+  {
+    "id": "sample-starlight",
+    "title": "星夜",
+    "audio": "audio/sample-starlight.wav",
+    "artist": "示例曲库",
+    "album": "本地音乐示例",
+    "cover": "covers/sample-starlight.png"
+  }
+]
