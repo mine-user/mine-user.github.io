@@ -83,6 +83,12 @@ function getRealIp(): string {
   return resolvedRealIp;
 }
 
+/** 重新生成随机国内 IP（显式 NETEASE_REAL_IP 不受影响），用于遇到风控后换 IP 重试 */
+function refreshRealIp(): void {
+  if (envStr('NETEASE_REAL_IP')) return;
+  resolvedRealIp = undefined;
+}
+
 export class MusicApiError extends Error {
   readonly code: string;
   constructor(code: string, message: string) {
@@ -326,7 +332,8 @@ async function weapiPost(
   cookies: Record<string, string>,
 ): Promise<RawResponse> {
   const csrf = cookies.__csrf ?? '';
-  const payload = csrf ? { ...data, csrf_token: csrf } : { ...data };
+  // 始终附带 csrf_token（空串也保留），与 MFC-Creations/NeteaseCloudMusicApi 的 weapi 载荷一致
+  const payload = { ...data, csrf_token: csrf };
   const { params, encSecKey } = weapiEncrypt(payload);
   return postForm(
     `${MUSIC_DOMAIN}/weapi/${path}`,
@@ -390,13 +397,21 @@ async function performLogin(): Promise<Session> {
       );
   const code = pickNum(body, ['code']);
   if (code !== 200) {
-    const msg = pickStr(body, ['msg', 'message']) ?? `登录失败（code ${code ?? 'unknown'}）`;
+    // 网易云登录常见失败码：501 账号不存在 / 502 账号或密码错误（部分场景上游不返回 msg）
+    const upstreamMsg = pickStr(body, ['msg', 'message']);
+    const msg =
+      upstreamMsg ??
+      (code === 501 || code === 502 ? '账号或密码错误或账号不存在' : '登录失败');
     const isRisk = code !== undefined && RISK_LOGIN_CODES.has(code);
+    const isCredentialError = code === 501 || code === 502;
+    const hint = isRisk
+      ? '；触发网易风控，密码登录可能受限，请在浏览器登录 music.163.com 后复制 Cookie 配置 NETEASE_COOKIE，或配置 NETEASE_REAL_IP 指定国内 IP'
+      : isCredentialError
+        ? '；请核对 NETEASE_USER / NETEASE_PASSWORD，或改用 NETEASE_COOKIE'
+        : '';
     throw new MusicApiError(
       'LOGIN_FAILED',
-      isRisk
-        ? `网易云账号登录失败：${msg}（触发网易风控，密码登录可能受限；请在浏览器登录 music.163.com 后复制 Cookie 配置 NETEASE_COOKIE，或配置 NETEASE_REAL_IP 指定国内 IP）`
-        : `网易云账号登录失败：${msg}`,
+      `网易云账号登录失败：${msg}${code !== undefined ? `（code ${code}）` : ''}${hint}`,
     );
   }
 
@@ -616,6 +631,9 @@ const QUALITY_BR: Record<MusicQuality, number> = {
   hires: 999000,
 };
 
+/** 音质由低到高：请求音质拿不到直链时按此顺序逐级降级重试 */
+const QUALITY_ORDER: readonly MusicQuality[] = ['standard', 'higher', 'exhigh', 'lossless', 'hires'];
+
 /** 从 /song/enhance/player/url/v1 或 /song/enhance/player/url 响应中取出目标歌曲的播放地址 */
 function extractPlayUrl(root: unknown, id: string): string | undefined {
   const container = unwrap(root);
@@ -640,36 +658,109 @@ function extractPlayUrl(root: unknown, id: string): string | undefined {
   return fallback;
 }
 
-/** 解析单首歌曲的官方播放直链；无可用链接（VIP / 版权受限 / 下架）时抛 NO_PLAY_URL。 */
+/** 风控错误（如 -460 检测到您的网络环境存在风险）：可换随机国内 IP 重试 */
+function isRiskError(error: unknown): boolean {
+  return error instanceof MusicApiError && /风险|risk|cheating|-460/i.test(error.message);
+}
+
+function normalizePlayUrl(url: string): string {
+  return url.startsWith('http://') ? `https://${url.slice(7)}` : url;
+}
+
+/** 请求指定音质的播放直链：先 v1 再 legacy；遇风控错误换 IP 重试一次 */
+async function fetchPlayUrlAtQuality(
+  id: string,
+  level: MusicQuality,
+  retriedRisk = false,
+): Promise<string | undefined> {
+  try {
+    const v1 = await requestApi('song/enhance/player/url/v1', {
+      ids: `[${id}]`,
+      level,
+      encodeType: 'flac',
+    });
+    const url = extractPlayUrl(v1, id);
+    if (url) return url;
+  } catch (error) {
+    if (error instanceof MusicApiError && (error.code === 'LOGIN_FAILED' || error.code === 'LOGIN_REQUIRED')) {
+      throw error;
+    }
+    if (isRiskError(error) && !retriedRisk) {
+      refreshRealIp();
+      return fetchPlayUrlAtQuality(id, level, true);
+    }
+    // 其余上游错误忽略，继续尝试 legacy 与更低音质
+  }
+
+  try {
+    const legacy = await requestApi('song/enhance/player/url', {
+      ids: JSON.stringify([id]),
+      br: QUALITY_BR[level] ?? 128000,
+    });
+    return extractPlayUrl(legacy, id);
+  } catch (error) {
+    if (error instanceof MusicApiError && (error.code === 'LOGIN_FAILED' || error.code === 'LOGIN_REQUIRED')) {
+      throw error;
+    }
+    if (isRiskError(error) && !retriedRisk) {
+      refreshRealIp();
+      return fetchPlayUrlAtQuality(id, level, true);
+    }
+    return undefined;
+  }
+}
+
+/**
+ * 公开外链兜底：music.163.com/song/media/outer/url 会 302 到音频 CDN
+ * （免费曲可用；不可用曲会 302 到 /404）。仅在前面接口都拿不到直链时尝试。
+ */
+async function resolveOuterUrl(id: string): Promise<string | undefined> {
+  const outer = `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
+  try {
+    const res = await fetch(outer, {
+      redirect: 'manual',
+      cache: 'no-store',
+      headers: { 'user-agent': EAPI_UA },
+    });
+    try {
+      await res.body?.cancel();
+    } catch {
+      /* 忽略响应体取消失败 */
+    }
+    const location = res.headers.get('location') ?? '';
+    if (location && /^https?:\/\//i.test(location) && !/\/404(?:$|[?#])/.test(location)) {
+      return outer;
+    }
+  } catch {
+    /* 外链兜底失败按无直链处理 */
+  }
+  return undefined;
+}
+
+/**
+ * 解析单首歌曲的播放直链：
+ *  1. 从请求音质开始逐级降级（如 exhigh → higher → standard），每级先 v1 再 legacy；
+ *  2. 遇到风控错误（-460 等）换一个随机国内 IP 重试一次；
+ *  3. 仍无直链时尝试公开外链兜底；
+ *  4. 全部失败时抛 NO_PLAY_URL（VIP / 版权受限 / 下架）。
+ */
 export async function getPlayUrl(id: string, quality: MusicQuality = 'exhigh'): Promise<string> {
   if (!MUSIC_ID_RE.test(id)) {
     throw new MusicApiError('BAD_REQUEST', '歌曲 ID 无效');
   }
 
-  let url: string | undefined;
-  try {
-    const v1 = await requestApi('song/enhance/player/url/v1', {
-      ids: `[${id}]`,
-      level: quality,
-      encodeType: 'flac',
-    });
-    url = extractPlayUrl(v1, id);
-  } catch (error) {
-    if (error instanceof MusicApiError && (error.code === 'LOGIN_FAILED' || error.code === 'LOGIN_REQUIRED')) {
-      throw error;
-    }
+  const startIndex = Math.max(0, QUALITY_ORDER.indexOf(quality));
+  for (let index = startIndex; index >= 0; index -= 1) {
+    const level = QUALITY_ORDER[index];
+    if (!level) continue;
+    const url = await fetchPlayUrlAtQuality(id, level);
+    if (url) return normalizePlayUrl(url);
   }
-  if (!url) {
-    const legacy = await requestApi('song/enhance/player/url', {
-      ids: JSON.stringify([id]),
-      br: QUALITY_BR[quality] ?? 128000,
-    });
-    url = extractPlayUrl(legacy, id);
-  }
-  if (!url) {
-    throw new MusicApiError('NO_PLAY_URL', '暂无播放链接');
-  }
-  return url.startsWith('http://') ? `https://${url.slice(7)}` : url;
+
+  const outer = await resolveOuterUrl(id);
+  if (outer) return outer;
+
+  throw new MusicApiError('NO_PLAY_URL', '暂无播放链接');
 }
 
 /* --------------------------------- 歌词 --------------------------------- */
