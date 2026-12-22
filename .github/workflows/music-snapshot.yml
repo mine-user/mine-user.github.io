@@ -1,12 +1,13 @@
 # 音乐快照：歌单 + 播放直链 + 歌词。
-# GitHub Actions 每 6 小时用网易云账号在项目内直连 music.163.com（weapi 加密，无需外部 API 服务）
+# GitHub Actions 每 6 小时用网易云登录态在项目内直连网易云音乐（eapi 加密，无需外部 API 服务）
 # 生成 public/music-data/{playlist,play-urls,lyrics}.json，推送触发 Pages 重建（main.yml）。
 #
 # 前置配置：仓库 Settings → Secrets and variables → Actions 添加
 #   NETEASE_USER     = 网易云账号（手机号或邮箱）
 #   NETEASE_PASSWORD = 账号密码
-#   NETEASE_COOKIE   = 可选，直接指定登录 Cookie（设置后跳过账号登录）
-# 账号密码 / Cookie 只在构建期内存中使用，绝不写入产物。
+#   NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录 music.163.com 后复制；密码登录被风控时使用）
+#   NETEASE_REAL_IP  = 可选，指定国内 IP（不填自动随机国内 IP）
+# 登录 Cookie / 账号密码只在构建期内存中使用，绝不写入产物。
 name: Music snapshot
 
 on:
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    # 使用专属 environment 承载 NETEASE_USER / NETEASE_PASSWORD / NETEASE_COOKIE（Environment secret）：
+    # 使用专属 environment 承载 NETEASE_COOKIE / NETEASE_USER / NETEASE_PASSWORD（Environment secret）：
     #  - 作用域隔离：只有本 workflow 的 job 能读到，仓库其他 workflow 拿不到；
     #  - 可选人工审批：在 GitHub 上给该 environment 加 required reviewers 后，
     #    每次快照会暂停等待批准（定时快照会因此挂起，按需取舍）；

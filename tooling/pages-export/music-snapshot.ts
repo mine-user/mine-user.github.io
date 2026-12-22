@@ -4,7 +4,7 @@
  * 项目内直连网易云音乐（eapi），无需部署外部 API 服务。运行前配置服务端环境变量：
  *  - NETEASE_USER     = 网易云账号（手机号或邮箱）
  *  - NETEASE_PASSWORD = 账号密码
- *  - NETEASE_COOKIE   = 可选，直接指定登录 Cookie（设置后跳过账号登录；风控时推荐）
+ *  - NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录后复制；密码登录被风控时使用）
  *  - NETEASE_REAL_IP  = 可选，指定国内 IP（默认自动随机国内 IP，避免海外/CI 环境风控）
  *
  * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
@@ -59,7 +59,7 @@ async function loadExistingMap(fileName: string): Promise<Record<string, string>
 async function main(): Promise<void> {
   const hasAccount = Boolean(process.env.NETEASE_USER?.trim() && process.env.NETEASE_PASSWORD?.trim());
   if (!hasAccount && !process.env.NETEASE_COOKIE?.trim()) {
-    console.log('[music-snapshot] 未配置 NETEASE_USER / NETEASE_PASSWORD（或 NETEASE_COOKIE），跳过快照');
+    console.log('[music-snapshot] 未配置 NETEASE_COOKIE（或 NETEASE_USER / NETEASE_PASSWORD），跳过快照');
     return;
   }
   if (!SITE_MUSIC.enabled || !SITE_MUSIC.playlistId) {

@@ -151,14 +151,22 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 
 #### 鉴权方式
 
-服务端用网易云账号（`NETEASE_USER` + `NETEASE_PASSWORD`，手机号或邮箱）通过 eapi 登录接口
-换取 Cookie（`MUSIC_U` / `__csrf` 等），在进程内缓存并自动附加到后续请求；遇到未登录错误
-（code 301/302）自动重新登录一次。请求统一携带桌面客户端设备 Cookie / header 与 NMTID，
-不发送空 `csrf_token`（空值会被网易判定为旧客户端，返回「请切换登录方式或升级版本」）。
+服务端用网易云账号（`NETEASE_USER` + `NETEASE_PASSWORD`，手机号或邮箱）登录换取 Cookie
+（`MUSIC_U` / `__csrf` 等），在进程内缓存并自动附加到后续请求；遇到未登录错误（code 301/302）
+自动重新登录一次。登录实现对齐
+[MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)：
+手机号走 weapi `/weapi/w/login/cellphone`（`type=1`、`https=true`、`remember=true`、
+`secureCaptcha`，MD5 密码，Web 端 UA / Referer + 完整设备 Cookie 与 NMTID，不发送空 `csrf_token`），
+邮箱走 eapi `/eapi/w/login`（`type=0`、`https=true`、`rememberLogin=true`）；其余接口统一 eapi。
+密码登录仍可能触发网易风控（`8821 需要行为验证码验证`、`8810 您当前的网络环境存在安全风险`、
+`502 请切换登录方式或升级版本`），失败后 60 秒内不再重试登录接口；触发风控时可配置
+`NETEASE_COOKIE` 跳过账号登录。
 
-密码登录可能触发网易风控（如 `8821` 行为验证、`502 请切换登录方式或升级版本`、`8810 您当前的网络环境存在安全风险`），此时推荐
-在浏览器登录后复制 Cookie，配置 `NETEASE_COOKIE`（至少包含 `MUSIC_U=...`，有 `__csrf=...` 一并带上）
-跳过账号登录。
+#### 获取登录 Cookie（风控时推荐）
+
+在浏览器打开 `music.163.com` 并登录，DevTools → Network 任选一个请求，复制请求头里的 Cookie
+（至少保留 `MUSIC_U=...`，有 `__csrf=...` 一并带上），配置到 `.env.local`、Vercel 环境变量或
+GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
 
 **网络环境风控**：Vercel / 海外 / 云服务器出口 IP 会被网易判定为环境风险。服务端请求默认通过
 `X-Real-IP` / `X-Forwarded-For` 携带一个进程内固定的随机国内 IP 绕过；可用 `NETEASE_REAL_IP`
@@ -183,9 +191,9 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 
    | 变量 | 必填 | 说明 |
    |------|------|------|
-   | `NETEASE_USER` | 建议 | 网易云账号（手机号或邮箱） |
+   | `NETEASE_COOKIE` | 可选 | 登录 Cookie（`MUSIC_U=...; __csrf=...`），浏览器登录 `music.163.com` 后复制；设置后跳过账号登录，密码登录被风控时使用 |
+   | `NETEASE_USER` | 建议 | 网易云账号（手机号或邮箱），手机号走 weapi 登录 |
    | `NETEASE_PASSWORD` | 建议 | 账号密码（明文，内部做 MD5，不落盘） |
-   | `NETEASE_COOKIE` | 可选 | 直接指定登录 Cookie（如 `MUSIC_U=...; __csrf=...`），设置后跳过账号登录；密码登录被风控时推荐 |
    | `NETEASE_COUNTRY_CODE` | 可选 | 手机号登录国家码，默认 `86` |
    | `NETEASE_REAL_IP` | 可选 | 指定国内 IP（`X-Real-IP` / `X-Forwarded-For`），解决环境风险；不填默认随机国内 IP |
    | `NETEASE_RANDOM_CN_IP` | 可选 | 设为 `false` 关闭默认随机国内 IP，使用服务器真实出口 IP |
@@ -202,12 +210,12 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 
 Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词读取 `public/music-data/*.json`
 定时快照（`tooling/pages-export/music-snapshot.ts`，由 `music-snapshot.yml` 每 6 小时使用
-`NETEASE_USER` / `NETEASE_PASSWORD` 刷新）。
+`NETEASE_COOKIE`（或 `NETEASE_USER` / `NETEASE_PASSWORD`）刷新）。
 
 **常见问题**
 
 - **播放器没有显示**：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是合法的纯数字歌单 ID，并在桌面宽度下查看；歌单为空时播放器会隐藏。
-- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）且账号可正常登录；若登录报「请切换登录方式或升级版本」、`8810 网络环境存在安全风险` 或 `8821`，属于网易风控，请改用 `NETEASE_COOKIE`（海外/云服务器可另外配置 `NETEASE_REAL_IP`）；歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
+- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）；若登录报 `8821 需要行为验证码验证`、`8810 网络环境存在安全风险` 或「请切换登录方式或升级版本」，属于网易风控，请改用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
 - **歌词不显示**：部分曲目暂无同步歌词，播放器会提示「这首歌暂时没有同步歌词」。
 
 ---

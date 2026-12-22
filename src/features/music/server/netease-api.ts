@@ -1,13 +1,16 @@
 /**
  * 网易云音乐服务端客户端（项目内直连，无需部署外部 API 服务）。
  *
- * 鉴权：用网易云账号（NETEASE_USER + NETEASE_PASSWORD，手机号或邮箱）通过 eapi 登录接口
- * 换取 Cookie（MUSIC_U / __csrf 等）并在进程内缓存；后续请求自动带 Cookie，
- * 遇到未登录错误（301/302）自动重新登录一次。也可直接配置 NETEASE_COOKIE 跳过登录
- * （密码登录触发网易风控时推荐此方式，如 8821 行为验证、502 切换登录方式）。
+ * 鉴权：用网易云账号（NETEASE_USER + NETEASE_PASSWORD，手机号或邮箱）登录换取 Cookie
+ * （MUSIC_U / __csrf 等）并在进程内缓存；后续请求自动带 Cookie，遇到未登录错误（301/302）
+ * 自动重新登录一次。也可直接配置 NETEASE_COOKIE 跳过登录（触发网易风控时推荐）。
  *
- * 协议：统一走 eapi（AES-128-ECB + md5 校验），携带桌面客户端设备 Cookie 与 header、NMTID，
- * 不再发送空 csrf_token——否则网易会把请求判定为旧客户端，返回「请切换登录方式或升级版本」。
+ * 登录实现对齐 MFC-Creations/NeteaseCloudMusicApi：
+ *  - 手机号登录走 weapi：POST /weapi/w/login/cellphone
+ *    （type=1、https=true、remember=true、secureCaptcha，MD5 密码；Web 端 UA/Referer +
+ *    完整设备 Cookie 与 NMTID；不发送空 csrf_token，避免被判为旧客户端返回 502）；
+ *  - 邮箱登录走 eapi：POST /eapi/w/login（type=0、https=true、rememberLogin=true）；
+ *  - 其余接口（歌单、播放、歌词）统一走 eapi（AES-128-ECB + md5 校验），携带设备 header。
  * 加密实现见 ./netease-crypto.ts。
  *
  * 网络环境风控：海外 / 云服务器 IP 会被网易判为「网络环境存在安全风险」（code 8810 / 460 等）。
@@ -22,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { envStr } from '@/config/env';
 import type { MusicQuality, MusicTrack } from '@/config/site/music';
 
-import { eapiEncrypt, md5Hex } from './netease-crypto';
+import { eapiEncrypt, md5Hex, weapiEncrypt } from './netease-crypto';
 
 /** 歌曲 ID 格式校验：纯数字 */
 export const MUSIC_ID_RE = /^\d{1,20}$/;
@@ -33,6 +36,10 @@ export const PLAYLIST_ID_RE = /^\d{1,20}$/;
 const EAPI_DOMAIN = 'https://interfacepc.music.163.com';
 /** eapi 客户端 UA */
 const EAPI_UA = 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)';
+/** weapi（Web 端）域名与 UA，对齐 MFC-Creations/NeteaseCloudMusicApi 的 weapi 配置 */
+const MUSIC_DOMAIN = 'https://music.163.com';
+const WEAPI_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0';
 /** 桌面客户端设备信息（对齐 NeteaseCloudMusicApi request.js 的 osMap.pc） */
 const DEVICE = {
   os: 'pc',
@@ -42,6 +49,8 @@ const DEVICE = {
 } as const;
 /** 登录态缓存时长（真正失效由接口 301/302 触发重新登录） */
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
+/** 登录失败冷却时间：避免每次请求都重复打登录接口加重网易风控 */
+const LOGIN_FAILURE_COOLDOWN_MS = 60 * 1000;
 /** 登录返回这些 code 时属于网易 IP / 环境风控，需要给出专门提示 */
 const RISK_LOGIN_CODES = new Set([460, 8810, 8821, 10003]);
 
@@ -211,6 +220,8 @@ interface Session {
 
 let session: Session | null = null;
 let loginPromise: Promise<Session> | null = null;
+/** 最近一次密码登录失败：冷却期内直接复用错误，不再重复请求登录接口 */
+let loginFailure: { error: MusicApiError; until: number } | null = null;
 
 /** 是否配置了可用于自动登录的账号 */
 function hasAccount(): boolean {
@@ -222,54 +233,25 @@ interface RawResponse {
   setCookies: string[];
 }
 
-/**
- * 发送一次 eapi 请求：POST ${EAPI_DOMAIN}/eapi/<path>，表单参数为加密后的 params。
- * 设备 header 同时进入 Cookie（与官方客户端一致）与加密载荷（参与签名）。
- */
-async function eapiPost(
-  path: string,
-  data: Record<string, unknown>,
-  cookies: Record<string, string>,
-): Promise<RawResponse> {
-  const now = Date.now();
-  const header: Record<string, string> = {
-    osver: DEVICE.osver,
-    deviceId: cookies.deviceId ?? DEVICE_IDENTITY.deviceId,
-    os: DEVICE.os,
-    appver: DEVICE.appver,
-    versioncode: '140',
-    mobilename: '',
-    buildver: String(now).slice(0, 10),
-    resolution: '1920x1080',
-    __csrf: cookies.__csrf ?? '',
-    channel: DEVICE.channel,
-    requestId: `${now}_${String(Math.floor(Math.random() * 1000)).padStart(4, '0')}`,
-    ...(cookies.MUSIC_U ? { MUSIC_U: cookies.MUSIC_U } : {}),
-    ...(cookies.MUSIC_A ? { MUSIC_A: cookies.MUSIC_A } : {}),
-    ...(cookies.NMTID ? { NMTID: cookies.NMTID } : {}),
-  };
-  const cookieHeader = Object.entries(header)
+/** 将 Cookie 对象序列化为请求头：key 与 value 都做 URL 编码（对齐 MFC createHeaderCookie） */
+function encodeHeaderCookie(cookies: Record<string, string>): string {
+  return Object.entries(cookies)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join('; ');
+}
 
-  // eapi 签名的 url 固定为 /api/<path> 形式（实际请求地址是 /eapi/<path>）
-  const uri = `/api/${path}`;
-  const { params } = eapiEncrypt(uri, { ...data, header, e_r: false });
-  // 海外 / 云服务器 IP 会被网易判为环境风险，通过国内 IP 头绕过（realIP 方案）
-  const realIp = getRealIp();
-
+/** 发送表单 POST 并解析 JSON，同时采集 Set-Cookie / NMTID */
+async function postForm(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+): Promise<RawResponse> {
   let res: Response;
   try {
-    res = await fetch(`${EAPI_DOMAIN}/eapi/${path}`, {
+    res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        cookie: cookieHeader,
-        'user-agent': EAPI_UA,
-        accept: 'application/json, text/plain, */*',
-        ...(realIp ? { 'x-real-ip': realIp, 'x-forwarded-for': realIp } : {}),
-      },
-      body: new URLSearchParams({ params }).toString(),
+      headers,
+      body,
       cache: 'no-store',
     });
   } catch {
@@ -300,6 +282,82 @@ async function eapiPost(
   };
 }
 
+/** 海外 / 云服务器 IP 会被网易判为环境风险，通过国内 IP 头绕过（realIP 方案） */
+function realIpHeaders(): Record<string, string> {
+  const realIp = getRealIp();
+  return realIp ? { 'x-real-ip': realIp, 'x-forwarded-for': realIp } : {};
+}
+
+/**
+ * 发送一次 eapi 请求：POST ${EAPI_DOMAIN}/eapi/<path>，表单参数为加密后的 params。
+ * 设备 header 同时进入 Cookie（与官方客户端一致）与加密载荷（参与签名）。
+ */
+async function eapiPost(
+  path: string,
+  data: Record<string, unknown>,
+  cookies: Record<string, string>,
+): Promise<RawResponse> {
+  const now = Date.now();
+  const header: Record<string, string> = {
+    osver: DEVICE.osver,
+    deviceId: cookies.deviceId ?? DEVICE_IDENTITY.deviceId,
+    os: DEVICE.os,
+    appver: DEVICE.appver,
+    versioncode: '140',
+    mobilename: '',
+    buildver: String(now).slice(0, 10),
+    resolution: '1920x1080',
+    __csrf: cookies.__csrf ?? '',
+    channel: DEVICE.channel,
+    requestId: `${now}_${String(Math.floor(Math.random() * 1000)).padStart(4, '0')}`,
+    ...(cookies.MUSIC_U ? { MUSIC_U: cookies.MUSIC_U } : {}),
+    ...(cookies.MUSIC_A ? { MUSIC_A: cookies.MUSIC_A } : {}),
+    ...(cookies.NMTID ? { NMTID: cookies.NMTID } : {}),
+  };
+
+  // eapi 签名的 url 固定为 /api/<path> 形式（实际请求地址是 /eapi/<path>）
+  const uri = `/api/${path}`;
+  const { params } = eapiEncrypt(uri, { ...data, header, e_r: false });
+  return postForm(
+    `${EAPI_DOMAIN}/eapi/${path}`,
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      cookie: encodeHeaderCookie(header),
+      'user-agent': EAPI_UA,
+      accept: 'application/json, text/plain, */*',
+      ...realIpHeaders(),
+    },
+    new URLSearchParams({ params }).toString(),
+  );
+}
+
+/**
+ * 发送一次 weapi 请求：POST ${MUSIC_DOMAIN}/weapi/<path>。
+ * 用于手机号登录（对齐 MFC-Creations/NeteaseCloudMusicApi 的 login_cellphone 实现）：
+ * Web 端 UA + Referer、完整设备 Cookie 与 NMTID；csrf_token 为空时不下发该字段。
+ */
+async function weapiPost(
+  path: string,
+  data: Record<string, unknown>,
+  cookies: Record<string, string>,
+): Promise<RawResponse> {
+  const csrf = cookies.__csrf ?? '';
+  const payload = csrf ? { ...data, csrf_token: csrf } : { ...data };
+  const { params, encSecKey } = weapiEncrypt(payload);
+  return postForm(
+    `${MUSIC_DOMAIN}/weapi/${path}`,
+    {
+      'content-type': 'application/x-www-form-urlencoded',
+      referer: `${MUSIC_DOMAIN}/`,
+      cookie: encodeHeaderCookie(cookies),
+      'user-agent': WEAPI_UA,
+      accept: 'application/json, text/plain, */*',
+      ...realIpHeaders(),
+    },
+    new URLSearchParams({ params, encSecKey }).toString(),
+  );
+}
+
 async function performLogin(): Promise<Session> {
   // 1) 直接指定 Cookie：跳过账号登录（密码登录触发风控时推荐）
   const staticCookie = envStr('NETEASE_COOKIE');
@@ -317,31 +375,35 @@ async function performLogin(): Promise<Session> {
     return { cookies: { ...DEVICE_IDENTITY }, expiresAt: Date.now() + SESSION_TTL_MS };
   }
 
-  // 3) 账号密码登录：邮箱走 /w/login，手机号走 /w/login/cellphone
+  // 3) 账号登录（对齐 MFC-Creations/NeteaseCloudMusicApi）：
+  //    手机号走 weapi /weapi/w/login/cellphone；邮箱走 eapi /eapi/w/login
   const isEmail = user.includes('@');
-  const data = isEmail
-    ? {
-        type: '0',
-        https: 'true',
-        username: user,
-        password: md5Hex(password),
-        rememberLogin: 'true',
-      }
-    : {
-        type: '1',
-        https: 'true',
-        phone: user,
-        countrycode: envStr('NETEASE_COUNTRY_CODE') || '86',
-        password: md5Hex(password),
-        remember: 'true',
-        secureCaptcha: '',
-      };
-
-  const { body, setCookies } = await eapiPost(
-    isEmail ? 'w/login' : 'w/login/cellphone',
-    data,
-    { ...DEVICE_IDENTITY, ...(nmtid ? { NMTID: nmtid } : {}) },
-  );
+  const baseCookies = { ...DEVICE_IDENTITY, ...(nmtid ? { NMTID: nmtid } : {}) };
+  const { body, setCookies } = isEmail
+    ? await eapiPost(
+        'w/login',
+        {
+          type: '0',
+          https: 'true',
+          username: user,
+          password: md5Hex(password),
+          rememberLogin: 'true',
+        },
+        baseCookies,
+      )
+    : await weapiPost(
+        'w/login/cellphone',
+        {
+          type: '1',
+          https: 'true',
+          phone: user,
+          countrycode: envStr('NETEASE_COUNTRY_CODE') || '86',
+          password: md5Hex(password),
+          remember: 'true',
+          secureCaptcha: '',
+        },
+        baseCookies,
+      );
   const code = pickNum(body, ['code']);
   if (code !== 200) {
     const msg = pickStr(body, ['msg', 'message']) ?? `登录失败（code ${code ?? 'unknown'}）`;
@@ -349,7 +411,7 @@ async function performLogin(): Promise<Session> {
     throw new MusicApiError(
       'LOGIN_FAILED',
       isRisk
-        ? `网易云账号登录失败：${msg}（触发网易风控；可配置 NETEASE_REAL_IP 指定国内 IP，或改用 NETEASE_COOKIE）`
+        ? `网易云账号登录失败：${msg}（触发网易风控，密码登录可能受限；请在浏览器登录 music.163.com 后复制 Cookie 配置 NETEASE_COOKIE，或配置 NETEASE_REAL_IP 指定国内 IP）`
         : `网易云账号登录失败：${msg}`,
     );
   }
@@ -371,9 +433,24 @@ async function ensureSession(forceLogin = false): Promise<Session> {
   if (!forceLogin && session && session.expiresAt > Date.now() + 30_000) {
     return session;
   }
+  if (!forceLogin && loginFailure && loginFailure.until > Date.now()) {
+    throw loginFailure.error;
+  }
   if (loginPromise) return loginPromise;
 
-  const pending = performLogin();
+  const pending = (async () => {
+    try {
+      const next = await performLogin();
+      loginFailure = null;
+      return next;
+    } catch (error) {
+      if (error instanceof MusicApiError && error.code === 'LOGIN_FAILED') {
+        // 冷却期内直接复用失败结果，避免高频重试登录接口触发更严格的风控
+        loginFailure = { error, until: Date.now() + LOGIN_FAILURE_COOLDOWN_MS };
+      }
+      throw error;
+    }
+  })();
   loginPromise = pending;
   try {
     const next = await pending;
@@ -419,7 +496,7 @@ async function requestApi(
   if (code === 301 || code === 302) {
     throw new MusicApiError(
       'LOGIN_REQUIRED',
-      '需要登录网易云账号：请配置 NETEASE_USER / NETEASE_PASSWORD 或 NETEASE_COOKIE',
+      '需要登录网易云账号：请配置 NETEASE_USER / NETEASE_PASSWORD，或浏览器登录后复制 Cookie 配置 NETEASE_COOKIE',
     );
   }
   if (code !== undefined && code !== 200) {
@@ -614,3 +691,4 @@ export async function getLyric(id: string): Promise<string> {
   const lrc = isPlainObject(data.lrc) ? data.lrc : null;
   return (lrc ? pickStr(lrc, ['lyric']) : undefined) ?? pickStr(data, ['lyric']) ?? '';
 }
+
