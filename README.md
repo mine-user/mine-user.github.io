@@ -183,7 +183,7 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
      // 关闭后播放器不渲染，/api/music/* 也会返回 404
      enabled: true,
      // 网易云音乐歌单 ID（纯数字）：歌单页 URL 的 id 参数，替换为你的歌单
-     playlistId: '24381616',
+     playlistId: '3778678',
      // 音质：standard / higher / exhigh / lossless / hires（受账号会员权益限制）
      quality: 'exhigh',
    } as const;
