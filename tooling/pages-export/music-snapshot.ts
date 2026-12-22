@@ -6,7 +6,7 @@
  *  - NETEASE_PASSWORD = 账号密码
  *  - NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录后复制；密码登录被风控时使用）
  *  - NETEASE_REAL_IP  = 可选，显式指定国内 IP（ENABLE_RANDOM_CN_IP 默认 true，会自动随机生成）
- *  - ENABLE_GENERAL_UNBLOCK（默认 true）/ ENABLE_FLAC（默认 true）/ SELECT_MAX_BR（默认 false）/
+ *  - ENABLE_GENERAL_UNBLOCK（默认 true）/ ENABLE_FLAC（默认 true）/ SELECT_MAX_BR（默认 true）/
  *    FOLLOW_SOURCE_ORDER（默认 true）：解灰与音质开关，见 README
  *
  * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
@@ -23,7 +23,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SITE_MUSIC } from '../../src/config/site/music';
-import { getLyric, getPlayUrl, getPlaylistTracks } from '../../src/features/music/server/netease-api';
+import {
+  getLyric,
+  getPlayUrl,
+  getPlaylistTracks,
+  MusicApiError,
+} from '../../src/features/music/server/netease-api';
 
 const OUT_DIR = path.resolve(import.meta.dirname, '../../public/music-data');
 const REQUEST_DELAY_MS = 300;
@@ -110,5 +115,15 @@ async function main(): Promise<void> {
 
 main().catch((error) => {
   console.error('[music-snapshot] 快照失败', error);
+  if (
+    error instanceof MusicApiError &&
+    (error.code === 'LOGIN_FAILED' || error.code === 'LOGIN_REQUIRED')
+  ) {
+    console.error(
+      '[music-snapshot] 提示：云端 CI（海外 IP）密码登录易被网易风控；' +
+        '请在 music-snapshot environment Secrets/Variables 配置 NETEASE_COOKIE（浏览器登录后复制），' +
+        '或配置 NETEASE_REAL_IP 指定国内 IP。',
+    );
+  }
   process.exit(1);
 });

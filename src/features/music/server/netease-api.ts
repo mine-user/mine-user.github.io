@@ -19,7 +19,8 @@
  *
  * 解灰与音质（对齐参考项目）：ENABLE_GENERAL_UNBLOCK（默认 true）对试听 / 无直链 / 会员曲调用
  * @neteasecloudmusicapienhanced/unblockmusic-utils 解灰；ENABLE_FLAC（默认 true）、
- * SELECT_MAX_BR（默认 false）、FOLLOW_SOURCE_ORDER（默认 true）控制解灰音质与音源匹配策略。
+ * SELECT_MAX_BR（默认 true，优先于 FOLLOW_SOURCE_ORDER）、FOLLOW_SOURCE_ORDER（默认 true）
+ * 控制解灰音质与音源匹配策略。
  *
  * 只在服务端调用：浏览器受页面 CSP `connect-src 'self'` 限制，只请求同源 `/api/music/*`；
  * 拿到的音频直链再交给浏览器直连网易云 CDN（media-src 允许 https:）。
@@ -417,12 +418,24 @@ async function performLogin(): Promise<Session> {
   return { cookies, expiresAt: Date.now() + SESSION_TTL_MS };
 }
 
+/** 游客会话：不带任何账号 Cookie，用于账号登录被风控 / 失败时仍能拉取公开歌单、歌词与音频 */
+function guestSession(): Session {
+  return { cookies: { ...DEVICE_IDENTITY }, expiresAt: Date.now() + LOGIN_FAILURE_COOLDOWN_MS };
+}
+
+/** 登录失败是否处于冷却期（冷却期内不重复请求登录接口） */
+function isLoginBlocked(): boolean {
+  return loginFailure !== null && loginFailure.until > Date.now();
+}
+
 async function ensureSession(forceLogin = false): Promise<Session> {
   if (!forceLogin && session && session.expiresAt > Date.now() + 30_000) {
     return session;
   }
-  if (!forceLogin && loginFailure && loginFailure.until > Date.now()) {
-    throw loginFailure.error;
+  if (!forceLogin && isLoginBlocked()) {
+    // 冷却期内不重复请求登录接口，直接用游客态继续
+    if (!session) session = guestSession();
+    return session;
   }
   if (loginPromise) return loginPromise;
 
@@ -433,8 +446,11 @@ async function ensureSession(forceLogin = false): Promise<Session> {
       return next;
     } catch (error) {
       if (error instanceof MusicApiError && error.code === 'LOGIN_FAILED') {
-        // 冷却期内直接复用失败结果，避免高频重试登录接口触发更严格的风控
+        // 登录失败（错误密码 / 网易风控等）：记下错误并进入冷却，回退游客态。
+        // 歌单详情、歌词与部分免费音源游客态可用，避免海外 CI 或风控期间整条链路失败。
         loginFailure = { error, until: Date.now() + LOGIN_FAILURE_COOLDOWN_MS };
+        logger.warn('[music] 网易云账号登录失败，已回退游客态', { message: error.message });
+        return guestSession();
       }
       throw error;
     }
@@ -477,14 +493,14 @@ async function requestApi(
   mergeSetCookies(setCookies);
 
   const code = pickNum(body, ['code']);
-  if ((code === 301 || code === 302) && !retried && hasAccount()) {
+  if ((code === 301 || code === 302) && !retried && hasAccount() && !isLoginBlocked()) {
     session = null;
     return requestApi(path, data, true);
   }
   if (code === 301 || code === 302) {
     throw new MusicApiError(
       'LOGIN_REQUIRED',
-      '需要登录网易云账号：请配置 NETEASE_USER / NETEASE_PASSWORD，或浏览器登录后复制 Cookie 配置 NETEASE_COOKIE',
+      '需要登录网易云账号：请配置 NETEASE_USER / NETEASE_PASSWORD，或浏览器登录后复制 Cookie 配置 NETEASE_COOKIE（触发风控时推荐）',
     );
   }
   if (code !== undefined && code !== 200) {
@@ -650,7 +666,7 @@ function needsUnblock(entry: PlayUrlEntry | undefined): boolean {
 /**
  * 同步解灰相关环境变量（供 @unblockneteasemusic/server 的 provider 读取）：
  *  - ENABLE_FLAC（默认 true）：是否优先无损音质；同时写 DISABLE_FLAC（http 音源用）；
- *  - SELECT_MAX_BR（默认 false）：是否在所有音源里选最高码率；
+ *  - SELECT_MAX_BR（默认 true）：是否在所有音源里选最高码率（开启时优先于 FOLLOW_SOURCE_ORDER）；
  *  - FOLLOW_SOURCE_ORDER（默认 true）：是否严格按音源顺序匹配。
  * 注意：该库用字符串真值判断（'false' 也会被当成开启），因此关闭时必须删除对应变量。
  */
@@ -659,7 +675,7 @@ function applyUnblockEnv(): void {
   process.env.ENABLE_FLAC = enableFlac ? 'true' : 'false';
   process.env.DISABLE_FLAC = enableFlac ? 'false' : 'true';
 
-  if (envFlag('SELECT_MAX_BR', false)) {
+  if (envFlag('SELECT_MAX_BR', true)) {
     process.env.SELECT_MAX_BR = 'true';
   } else {
     delete process.env.SELECT_MAX_BR;

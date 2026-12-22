@@ -2,14 +2,17 @@
 # GitHub Actions 每 6 小时用网易云登录态在项目内直连网易云音乐（eapi 加密，无需外部 API 服务）
 # 生成 public/music-data/{playlist,play-urls,lyrics}.json，推送触发 Pages 重建（main.yml）。
 #
-# 前置配置：仓库 Settings → Secrets and variables → Actions 添加
+# 前置配置：仓库 Settings → Secrets and variables → Actions 添加（Secrets 或 Variables 均可，
+# 同名时 Secrets 优先）：
 #   NETEASE_USER     = 网易云账号（手机号或邮箱）
 #   NETEASE_PASSWORD = 账号密码
-#   NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录 music.163.com 后复制；密码登录被风控时使用）
+#   NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录 music.163.com 后复制）；CI 海外 IP 密码登录
+#                      易被网易风控，推荐配置此项
 #   NETEASE_REAL_IP  = 可选，显式指定国内 IP
 # Variables（可选，缺省走代码默认值）：
 #   ENABLE_RANDOM_CN_IP=true、ENABLE_GENERAL_UNBLOCK=true、ENABLE_FLAC=true、
-#   SELECT_MAX_BR=false、FOLLOW_SOURCE_ORDER=true
+#   SELECT_MAX_BR=true、FOLLOW_SOURCE_ORDER=true
+# 说明：账号登录失败（风控/密码错误）会自动回退游客态继续拉取公开歌单与歌词；
 # 登录 Cookie / 账号密码只在构建期内存中使用，绝不写入产物。
 name: Music snapshot
 
@@ -53,15 +56,15 @@ jobs:
       - name: 拉取网易云音乐快照
         run: bun tooling/pages-export/music-snapshot.ts
         env:
-          NETEASE_USER: ${{ secrets.NETEASE_USER }}
-          NETEASE_PASSWORD: ${{ secrets.NETEASE_PASSWORD }}
-          NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE }}
-          NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP }}
-          ENABLE_RANDOM_CN_IP: ${{ vars.ENABLE_RANDOM_CN_IP }}
-          ENABLE_GENERAL_UNBLOCK: ${{ vars.ENABLE_GENERAL_UNBLOCK }}
-          ENABLE_FLAC: ${{ vars.ENABLE_FLAC }}
-          SELECT_MAX_BR: ${{ vars.SELECT_MAX_BR }}
-          FOLLOW_SOURCE_ORDER: ${{ vars.FOLLOW_SOURCE_ORDER }}
+          NETEASE_USER: ${{ secrets.NETEASE_USER || vars.NETEASE_USER }}
+          NETEASE_PASSWORD: ${{ secrets.NETEASE_PASSWORD || vars.NETEASE_PASSWORD }}
+          NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE || vars.NETEASE_COOKIE }}
+          NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP || vars.NETEASE_REAL_IP }}
+          ENABLE_RANDOM_CN_IP: ${{ vars.ENABLE_RANDOM_CN_IP || 'true' }}
+          ENABLE_GENERAL_UNBLOCK: ${{ vars.ENABLE_GENERAL_UNBLOCK || 'true' }}
+          ENABLE_FLAC: ${{ vars.ENABLE_FLAC || 'true' }}
+          SELECT_MAX_BR: ${{ vars.SELECT_MAX_BR || 'true' }}
+          FOLLOW_SOURCE_ORDER: ${{ vars.FOLLOW_SOURCE_ORDER || 'true' }}
 
       # 快照内容变化才提交；推送会触发 main.yml 重建部署 Pages。
       # 注意：必须先 git add 再看 --cached diff —— git diff 看不到 untracked

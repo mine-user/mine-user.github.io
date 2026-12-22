@@ -159,8 +159,8 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 `secureCaptcha`，MD5 密码，Web 端 UA / Referer + 完整设备 Cookie 与 NMTID，不发送空 `csrf_token`），
 邮箱走 eapi `/eapi/w/login`（`type=0`、`https=true`、`rememberLogin=true`）；其余接口统一 eapi。
 密码登录仍可能触发网易风控（`8821 需要行为验证码验证`、`8810 您当前的网络环境存在安全风险`、
-`502 请切换登录方式或升级版本`），失败后 60 秒内不再重试登录接口；触发风控时可配置
-`NETEASE_COOKIE` 跳过账号登录。
+`502 请切换登录方式或升级版本`），失败后 60 秒内不再重试登录接口并**自动回退游客态**继续
+拉取公开歌单 / 歌词（触发风控时可配置 `NETEASE_COOKIE` 跳过账号登录）。
 
 #### 获取登录 Cookie（风控时推荐）
 
@@ -180,7 +180,7 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
 |------|------|------|
 | `ENABLE_GENERAL_UNBLOCK` | `true` | 试听 / 无直链 / 会员曲（fee 1、4）调用 `@neteasecloudmusicapienhanced/unblockmusic-utils` 尝试第三方音源解灰 |
 | `ENABLE_FLAC` | `true` | 解灰时优先无损音质（FLAC） |
-| `SELECT_MAX_BR` | `false` | 解灰时选择最高码率音源 |
+| `SELECT_MAX_BR` | `true` | 解灰时选择最高码率音源（开启时优先于 `FOLLOW_SOURCE_ORDER`） |
 | `FOLLOW_SOURCE_ORDER` | `true` | 解灰时严格按音源顺序匹配 |
 | `ENABLE_RANDOM_CN_IP` | `true` | 默认启用随机国内 IP（按 `china_ip_ranges.txt` 权重生成）；设 `false` 使用真实出口 IP |
 
@@ -211,7 +211,7 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
    | `ENABLE_RANDOM_CN_IP` | 可选 | 默认 `true`；按 `china_ip_ranges.txt` 权重生成随机国内 IP，设 `false` 使用真实出口 IP |
    | `ENABLE_GENERAL_UNBLOCK` | 可选 | 默认 `true`；全局解灰（需已安装 `@neteasecloudmusicapienhanced/unblockmusic-utils`） |
    | `ENABLE_FLAC` | 可选 | 默认 `true`；解灰优先无损音质 |
-   | `SELECT_MAX_BR` | 可选 | 默认 `false`；解灰选择最高码率音源 |
+   | `SELECT_MAX_BR` | 可选 | 默认 `true`；解灰选择最高码率音源（优先于 `FOLLOW_SOURCE_ORDER`） |
    | `FOLLOW_SOURCE_ORDER` | 可选 | 默认 `true`；解灰严格按音源顺序匹配 |
 
    这些值只在服务端使用，不进客户端 bundle，切勿提交真实值。
@@ -231,7 +231,7 @@ Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词�
 **常见问题**
 
 - **播放器没有显示**：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是合法的纯数字歌单 ID，并在桌面宽度下查看；歌单为空时播放器会隐藏。
-- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）；若登录报 `8821 需要行为验证码验证`、`8810 网络环境存在安全风险` 或「请切换登录方式或升级版本」，属于网易风控，请改用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，开启 `ENABLE_GENERAL_UNBLOCK` 时会尝试第三方音源解灰，仍失败则自动跳过并切到下一首；连续多首失败时会暂停播放。
+- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）；若登录报 `8821 需要行为验证码验证`、`8810 网络环境存在安全风险` 或「请切换登录方式或升级版本」，属于网易风控——服务端会自动回退游客态继续拉取公开歌单 / 歌词并尝试解灰，如需完整权益（VIP 曲目）请改用 `NETEASE_COOKIE`；云端 CI（GitHub Actions）尤其推荐用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，开启 `ENABLE_GENERAL_UNBLOCK` 时会尝试第三方音源解灰，仍失败则自动跳过并切到下一首；连续多首失败时会暂停播放。
 - **歌词不显示**：部分曲目暂无同步歌词，播放器会提示「这首歌暂时没有同步歌词」。
 
 ---
