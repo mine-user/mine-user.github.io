@@ -43,10 +43,10 @@ export async function POST(
   const rawBody = rawBodyResult.data;
 
   if (notifyChannel === 'alipay') {
-    const notifyParams: Record<string, string> = {};
-    new URLSearchParams(rawBody).forEach((value, key) => {
-      notifyParams[key] = value;
-    });
+    // Object.fromEntries 以数据属性写入键，避免 __proto__ 等动态键污染原型
+    const notifyParams = Object.fromEntries(
+      new URLSearchParams(rawBody),
+    ) as Record<string, string>;
 
     try {
       const event = parseAlipayNotify(notifyParams);

@@ -36,7 +36,8 @@
         }
         if (!filtered.length) return;
         if (filtered.length !== options.entryTypes.length) {
-          var patched = {};
+          // 空原型对象：避免复制到 __proto__ 等特殊键时污染原型
+          var patched = Object.create(null);
           for (var key in options) {
             if (Object.prototype.hasOwnProperty.call(options, key)) patched[key] = options[key];
           }

@@ -74,10 +74,31 @@ interface LyricLine {
   text: string;
 }
 
+/** 去掉 LRC 行内的 [..] 标签（线性扫描，避免正则回溯） */
+function stripLrcTags(line: string): string {
+  let result = '';
+  let cursor = 0;
+  while (cursor < line.length) {
+    const open = line.indexOf('[', cursor);
+    if (open < 0) {
+      result += line.slice(cursor);
+      break;
+    }
+    const close = line.indexOf(']', open + 1);
+    if (close < 0) {
+      result += line.slice(cursor);
+      break;
+    }
+    result += line.slice(cursor, open);
+    cursor = close + 1;
+  }
+  return result;
+}
+
 function parseLrc(lrc: string): LyricLine[] {
   const lines: LyricLine[] = [];
   for (const rawLine of lrc.split(/\r?\n/)) {
-    const text = rawLine.replace(/\[[^\]]*\]/g, '').trim();
+    const text = stripLrcTags(rawLine).trim();
     if (!text) continue;
 
     for (const match of rawLine.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)) {

@@ -201,7 +201,7 @@ export function randomString(length = 10) {
     return str;
 }
 export function esc(str) {
-    return JSON.stringify(str);
+    return JSON.stringify(str).replace(/[<>\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 export function slugify(input) {
     return input

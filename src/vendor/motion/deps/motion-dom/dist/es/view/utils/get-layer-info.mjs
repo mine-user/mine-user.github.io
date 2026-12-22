@@ -1,7 +1,8 @@
 function getViewAnimationLayerInfo(pseudoElement) {
     const match = pseudoElement.match(
     // `group-children` (nested transitions) before `group` so it wins.
-    /::view-transition-(old|new|group-children|group|image-pair)\((.*?)\)/);
+    // Anchor at the start and exclude `)` from the layer name to avoid backtracking.
+    /^::view-transition-(group-children|image-pair|old|new|group)\(([^)]*)\)/);
     if (!match)
         return null;
     return { layer: match[2], type: match[1] };

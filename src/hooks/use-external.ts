@@ -24,9 +24,8 @@ type DefaultOptions = {
 
 export type Options = JsOptions | CssOptions | DefaultOptions;
 
-// {[path]: count}
-// remove external when no used
-const EXTERNAL_USED_COUNT: Record<string, number> = {};
+// 每个外部资源的引用计数；用 Map 存储动态路径键，避免 __proto__ 等键触发原型污染
+const EXTERNAL_USED_COUNT = new Map<string, number>();
 
 export type Status = 'unset' | 'loading' | 'ready' | 'error';
 
@@ -97,7 +96,8 @@ const useExternal = (path?: string, options?: Options) => {
     if (!path) return;
 
     const currentOptions = optionsRef.current;
-    const pathname = path.replace(/[|#].*$/, '');
+    const delimiterIndex = path.search(/[|#]/);
+    const pathname = delimiterIndex >= 0 ? path.slice(0, delimiterIndex) : path;
     const isCss =
       currentOptions?.type === 'css' ||
       (!currentOptions?.type && /(^css!|\.css$)/.test(pathname));
@@ -126,11 +126,7 @@ const useExternal = (path?: string, options?: Options) => {
       return;
     }
 
-    if (EXTERNAL_USED_COUNT[path] === undefined) {
-      EXTERNAL_USED_COUNT[path] = 1;
-    } else {
-      EXTERNAL_USED_COUNT[path] += 1;
-    }
+    EXTERNAL_USED_COUNT.set(path, (EXTERNAL_USED_COUNT.get(path) ?? 0) + 1);
 
     const handler = (event: Event) => {
       const targetStatus = event.type === 'load' ? 'ready' : 'error';
@@ -144,11 +140,13 @@ const useExternal = (path?: string, options?: Options) => {
       ref.current?.removeEventListener('load', handler);
       ref.current?.removeEventListener('error', handler);
 
-      EXTERNAL_USED_COUNT[path] -= 1;
+      const remaining = (EXTERNAL_USED_COUNT.get(path) ?? 0) - 1;
 
-      if (EXTERNAL_USED_COUNT[path] === 0 && !currentOptions?.keepWhenUnused) {
+      if (remaining <= 0 && !currentOptions?.keepWhenUnused) {
         ref.current?.remove();
-        delete EXTERNAL_USED_COUNT[path];
+        EXTERNAL_USED_COUNT.delete(path);
+      } else {
+        EXTERNAL_USED_COUNT.set(path, Math.max(0, remaining));
       }
 
       ref.current = undefined;

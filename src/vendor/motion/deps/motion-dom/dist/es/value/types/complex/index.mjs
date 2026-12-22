@@ -19,9 +19,72 @@ const COLOR_TOKEN = "color";
 const VAR_TOKEN = "var";
 const VAR_FUNCTION_TOKEN = "var(";
 const SPLIT_TOKEN = "${}";
-// this regex consists of the `singleCssVariableRegex|rgbHSLValueRegex|digitRegex`.
-// The lookahead skips digits in function names, like the 3 in matrix3d(.
-const complexRegex = /var\s*\(\s*--(?:[\w-]+\s*|[\w-]+\s*,(?:\s*[^)(\s]|\s*\((?:[^)(]|\([^)(]*\))*\))+\s*)\)|#[\da-f]{3,8}|(?:rgb|hsl)a?\((?:-?[\d.]+%?[,\s]+){2}-?[\d.]+%?\s*(?:[,/]\s*)?(?:\b\d+(?:\.\d+)?|\.\d+)?%?\)|-?(?:\d+(?:\.\d+)?|\.\d+)(?![a-z]*\()/giu;
+// Token patterns are applied one by one at the current cursor position
+// (sticky `y` flag) instead of one large alternation regex, avoiding
+// polynomial backtracking on malformed input.
+const CSS_VAR_PREFIX = /var\s*\(\s*--[\w-]+/iy;
+const HEX_COLOR = /#[\da-f]{3,8}/iy;
+const COLOR_FUNCTION = /(?:rgba?|hsla?)\([^)]*\)/iy;
+const NUMBER_TOKEN_VALUE = /-?(?:\d+(?:\.\d+)?|\.\d+)(?![a-z]*\()/iy;
+function matchAt(pattern, input, index) {
+    pattern.lastIndex = index;
+    const match = pattern.exec(input);
+    return match ? match[0] : null;
+}
+function findMatchingParen(input, openIndex) {
+    let depth = 0;
+    for (let i = openIndex; i < input.length; i += 1) {
+        const char = input.charAt(i);
+        if (char === "(") {
+            depth += 1;
+        }
+        else if (char === ")") {
+            depth -= 1;
+            if (depth === 0)
+                return i;
+        }
+    }
+    return -1;
+}
+/**
+ * Linear tokenisation of CSS complex values. Replaces every token with the
+ * value returned by `replacer`, mirroring `String.prototype.replace` with a
+ * global regular expression.
+ */
+function replaceComplexTokens(input, replacer) {
+    let output = "";
+    let index = 0;
+    while (index < input.length) {
+        const char = input.charAt(index);
+        let token = null;
+        if (char === "v" || char === "V") {
+            if (matchAt(CSS_VAR_PREFIX, input, index)) {
+                const open = input.indexOf("(", index);
+                const close = open >= 0 ? findMatchingParen(input, open) : -1;
+                if (close !== -1)
+                    token = input.slice(index, close + 1);
+            }
+        }
+        else if (char === "#") {
+            token = matchAt(HEX_COLOR, input, index);
+        }
+        else if (char === "r" || char === "R" || char === "h" || char === "H") {
+            token = matchAt(COLOR_FUNCTION, input, index);
+        }
+        else if (char === "-" || char === "." || (char >= "0" && char <= "9")) {
+            token = matchAt(NUMBER_TOKEN_VALUE, input, index);
+        }
+        if (token !== null) {
+            output += replacer(token);
+            index += token.length;
+        }
+        else {
+            output += char;
+            index += 1;
+        }
+    }
+    return output;
+}
 /**
  * Whether analyseComplexValue(value) would find any values, without
  * tokenising the string. CSS variables are resolved before this is
@@ -41,7 +104,7 @@ function analyseComplexValue(value) {
     };
     const types = [];
     let i = 0;
-    const tokenised = originalValue.replace(complexRegex, (parsedValue) => {
+    const tokenised = replaceComplexTokens(originalValue, (parsedValue) => {
         if (color.test(parsedValue)) {
             indexes.color.push(i);
             types.push(COLOR_TOKEN);

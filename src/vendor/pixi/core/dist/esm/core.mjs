@@ -1600,7 +1600,7 @@ var SVGResource = /** @class */ (function (_super) {
      * @example &lt;?xml version="1.0" encoding="utf-8" ?&gt;&lt;!-- image/svg --&gt;&lt;svg
      * @readonly
      */
-    SVGResource.SVG_XML = /^(<\?xml[^?]+\?>)?\s*(<!--[^(-->)]*-->)?\s*\<svg/m;
+    SVGResource.SVG_XML = /^(<\?xml[^?]+\?>)?\s*(<!--(?:[^-]|-(?!->))*-->)?\s*\<svg/m;
     /**
      * Regular expression for SVG size.
      * @example &lt;svg width="100" height="100"&gt;&lt;/svg&gt;

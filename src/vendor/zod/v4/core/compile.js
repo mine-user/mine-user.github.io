@@ -476,7 +476,7 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
     }
 }
 function generatePropertyCheck(doc, ctx, def, accessor) {
-    const propAccessor = `${accessor}[${JSON.stringify(def.property)}]`;
+    const propAccessor = `${accessor}[${util.esc(def.property)}]`;
     generateCheck(doc, ctx, def.schema, propAccessor);
 }
 function generateOverwriteCheck(doc, ctx, check, currentAccessor, newAccessor) {

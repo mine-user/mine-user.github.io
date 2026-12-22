@@ -79,12 +79,10 @@ export const cva = <T>(base?: ClassValue, config?: Config<T>) => {
       return variants[variant][`${key}`];
     });
 
-    // class / className 也在 props 上，值域比变体键宽，所以这里用 unknown 收住
-    const overrides = input
-      ? Object.entries(input).reduce<Record<string, unknown>>((acc, [key, value]) => {
-          if (value !== undefined) acc[key] = value;
-          return acc;
-        }, {})
+    // class / className 也在 props 上，值域比变体键宽，所以这里用 unknown 收住。
+    // 用 Object.fromEntries 写入键，避免动态键 __proto__ 污染原型。
+    const overrides: Record<string, unknown> = input
+      ? Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
       : {};
 
     const resolved: Record<string, unknown> = { ...defaultVariants, ...overrides };

@@ -414,7 +414,10 @@ Url.prototype.format = function () {
   var auth = this.auth || '';
   if (auth) {
     auth = encodeURIComponent(auth);
-    auth = auth.replace(/%3A/i, ':');
+    var authColon = auth.toLowerCase().indexOf('%3a');
+    if (authColon !== -1) {
+      auth = auth.slice(0, authColon) + ':' + auth.slice(authColon + 3);
+    }
     auth += '@';
   }
 
@@ -461,7 +464,7 @@ Url.prototype.format = function () {
   pathname = pathname.replace(/[?#]/g, function (match) {
     return encodeURIComponent(match);
   });
-  search = search.replace('#', '%23');
+  search = search.replace(/#/g, '%23');
 
   return protocol + host + pathname + search + hash;
 };

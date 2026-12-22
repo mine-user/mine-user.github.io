@@ -486,7 +486,7 @@ var combine = function combine(a, b, arrayLimit, plainObjects, throwOnLimitExcee
         var newIndex = getMaxIndex(a);
         for (var i = 0; i < bValues.length; ++i) {
             newIndex += 1;
-            a[newIndex] = bValues[i];
+            setProperty(a, newIndex, bValues[i]);
         }
         setMaxIndex(a, newIndex);
         return a;

@@ -9,18 +9,87 @@ import { isHttpUrl } from '@/lib/http/url';
 
 export type WebhookProvider = 'feishu' | 'dingtalk' | 'wecom' | 'generic';
 
+/** 主机名是否等于指定域名或是其子域名（避免 a.com.evil.com / ?a.com 这类子串误判） */
+function matchesDomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
 export function detectProvider(url: string): WebhookProvider {
-  const host = url.toLowerCase();
-  if (host.includes('feishu.cn') || host.includes('larksuite.com') || host.includes('larkoffice.com')) {
+  let hostname: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return 'generic';
+    hostname = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  } catch {
+    return 'generic';
+  }
+
+  if (
+    matchesDomain(hostname, 'feishu.cn') ||
+    matchesDomain(hostname, 'larksuite.com') ||
+    matchesDomain(hostname, 'larkoffice.com')
+  ) {
     return 'feishu';
   }
-  if (host.includes('dingtalk.com') || host.includes('dingtalk.cn')) {
+  if (matchesDomain(hostname, 'dingtalk.com') || matchesDomain(hostname, 'dingtalk.cn')) {
     return 'dingtalk';
   }
-  if (host.includes('weixin.qq.com') || host.includes('qyapi.weixin.qq.com')) {
+  if (matchesDomain(hostname, 'weixin.qq.com')) {
     return 'wecom';
   }
   return 'generic';
+}
+
+/** 去掉除换行与制表符外的控制字符（线性扫描，避免正则字符范围） */
+function stripControlChars(value: string): string {
+  let result = '';
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const isControl = code <= 0x08 || (code >= 0x0b && code <= 0x1f) || code === 0x7f;
+    if (!isControl) result += value[index];
+  }
+  return result;
+}
+
+/**
+ * 线性扫描移除 Markdown 危险协议链接（避免正则在畸形输入上回溯退化为多项式时间）。
+ * 仅把 `[text](javascript:...)` / `data:` / `vbscript:` 替换为占位文案。
+ */
+function stripDangerousMarkdownLinks(text: string): string {
+  let result = '';
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const open = text.indexOf('[', cursor);
+    if (open < 0) {
+      result += text.slice(cursor);
+      break;
+    }
+    const close = text.indexOf(']', open + 1);
+    if (close < 0) {
+      result += text.slice(cursor);
+      break;
+    }
+    if (text[close + 1] !== '(') {
+      result += text.slice(cursor, close + 1);
+      cursor = close + 1;
+      continue;
+    }
+    const end = text.indexOf(')', close + 2);
+    if (end < 0) {
+      result += text.slice(cursor);
+      break;
+    }
+    const target = text.slice(close + 2, end).trim();
+    if (/^(?:javascript|data|vbscript):/i.test(target)) {
+      result += `${text.slice(cursor, open)}（已移除可疑链接）`;
+    } else {
+      result += text.slice(cursor, end + 1);
+    }
+    cursor = end + 1;
+  }
+
+  return result;
 }
 
 /**
@@ -31,10 +100,8 @@ export function detectProvider(url: string): WebhookProvider {
  * 全角等价字符、去掉反引号与除换行外的控制字符，使任何标记都无法成型。
  */
 export function toBotSafeText(value: string, max = 1000): string {
-  const flat = value
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
-    .replace(/\[[^\]]*\]\(\s*(?:javascript|data|vbscript):[^)]*\)/gi, '（已移除可疑链接）')
+  const normalized = stripControlChars(value.replace(/\r\n?/g, '\n'));
+  const flat = stripDangerousMarkdownLinks(normalized)
     .replace(/\[/g, '［')
     .replace(/\]/g, '］')
     .replace(/`/g, '')
