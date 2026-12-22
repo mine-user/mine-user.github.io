@@ -214,8 +214,25 @@ jobs:
             exit 0
           fi
           git commit -m "chore(release): v$NEW_VERSION [skip ci]"
-          git push origin "HEAD:$BRANCH"
-          echo "pushed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # 运行期间远端可能被 Music snapshot 等工作流推进（快照提交），直接 push 会被拒；
+          # 先 fetch + rebase 到最新远端再推送，失败重试 3 次。
+          for i in 1 2 3; do
+            if git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
+              && git rebase "origin/$BRANCH" \
+              && git push origin "HEAD:$BRANCH"; then
+              echo "推送成功（第 $i 次尝试）"
+              echo "pushed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # rebase 冲突或中途失败时清理状态，避免影响下一次重试
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+              git rebase --abort || true
+            fi
+            echo "推送被拒或 rebase 失败（第 $i 次），5 秒后重试..."
+            sleep 5
+          done
+          echo "推送失败：重试 3 次仍未成功（远端可能被并发推进；下次运行会按「计算新版本号」自动补号继续）"
+          exit 1
 
       - name: 创建 GitHub Release（同时产生 tag）
         env:

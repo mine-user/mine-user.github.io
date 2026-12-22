@@ -10,7 +10,7 @@
 - **联系表单**：react-hook-form + zod 校验，POST JSON Webhook 通知，带 IP 限流与蜜罐反滥用
 - **打赏**：微信支付、支付宝聚合单码，弹窗只负责生成收款码，收银台识别微信 / 支付宝环境与已开通渠道，无状态订单令牌、回调验签通知站长
 - **PWA**：可安装、离线页与静态资源缓存，适配 iOS 主屏幕与桌面 WCO
-- **音乐胶囊**：右下角悬浮播放器，支持本地曲目与内嵌 LRC 歌词
+- **音乐胶囊**：右下角悬浮播放器，对接网易云音乐在线歌单（服务端代理 + Pages 快照），支持同步 LRC 歌词
 - **统计**：Umami 自建统计（隐私友好，`SITE_ANALYTICS_ENABLED` 开关控制，当前关闭），Vercel 部署时额外注入 Vercel Analytics
 - **SEO**：Metadata API、robots.ts、sitemap.ts、OG 分享图与结构化数据
 

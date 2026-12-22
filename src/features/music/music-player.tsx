@@ -62,6 +62,27 @@ const loadLyricsSnapshot = async (): Promise<Record<string, string> | null> => {
   return lyricsSnapshot;
 };
 
+/** 网易云公开外链：每次播放由网易 302 到新鲜的 CDN 直链（免费曲可用，不可用曲 302 到 /404） */
+const getOuterPlayUrl = (id: string) =>
+  `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
+
+/** 解析网易云 CDN 直链里的过期时间戳（路径中的 14 位 CST 时间，如 /20261223023243/）；无则返回 undefined */
+function getPlayUrlExpiry(url: string): number | undefined {
+  const match = url.match(/\/(\d{14})\//);
+  if (!match?.[1]) return undefined;
+  const s = match[1];
+  const time = Date.parse(
+    `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}+08:00`,
+  );
+  return Number.isFinite(time) ? time : undefined;
+}
+
+/** 快照直链是否仍有效：带过期时间戳且早于当前时间 + 60s 缓冲即视为过期 */
+function isPlayUrlFresh(url: string): boolean {
+  const expiry = getPlayUrlExpiry(url);
+  return expiry === undefined || expiry > Date.now() + 60_000;
+}
+
 const EMPTY_TRACK: MusicTrack = { id: '', title: '未知歌曲' };
 
 const readSavedMode = (): PlayMode => {
@@ -273,6 +294,8 @@ export const MusicPlayer: React.FC = () => {
   const lyricsCacheRef = useRef(new Map<string, readonly LyricLine[]>());
   const resolvingSrcRef = useRef(new Set<string>());
   const failedSrcRef = useRef(new Set<string>());
+  /** 已尝试过公开外链兜底的曲目，避免同一首歌无限重试 */
+  const fallbackTriedRef = useRef(new Set<string>());
 
   const [isDesktop, setIsDesktop] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -387,10 +410,15 @@ export const MusicPlayer: React.FC = () => {
         const snapshot = await loadPlayUrlsSnapshot();
         const snapshotUrl = snapshot?.[id];
         resolvingSrcRef.current.delete(id);
-        if (snapshotUrl && !cancelled) {
+        if (cancelled) return;
+        // 快照直链带约 26~28 分钟的过期时间戳，过期后请求 CDN 会失败（net::ERR_FAILED）；
+        // 过期或缺失时改用公开外链，每次播放由网易实时 302 到新鲜 CDN 直链。
+        if (snapshotUrl && isPlayUrlFresh(snapshotUrl)) {
           setSrcById((prev) => ({ ...prev, [id]: snapshotUrl }));
           return;
         }
+        setSrcById((prev) => ({ ...prev, [id]: getOuterPlayUrl(id) }));
+        return;
       } else {
         try {
           const res = await fetch(playEndpoint(id), { cache: 'no-store' });
@@ -578,6 +606,18 @@ export const MusicPlayer: React.FC = () => {
   const handleAudioError = useCallback(() => {
     // 如果没有 currentSrc 或 tracks 为空，直接返回
     if (!currentSrc || tracks.length === 0) return;
+
+    // 直链失效（快照过期 / CDN 拒绝）时，先用公开外链兜底重试一次
+    if (currentId) {
+      const fallback = getOuterPlayUrl(currentId);
+      if (currentSrc !== fallback && !fallbackTriedRef.current.has(currentId)) {
+        fallbackTriedRef.current.add(currentId);
+        pendingPlayRef.current = true;
+        setSrcById((prev) => ({ ...prev, [currentId]: fallback }));
+        return;
+      }
+    }
+
     setPlaying(false);
 
     // 清除本曲已失效的直链与失败标记，使其可被重新解析

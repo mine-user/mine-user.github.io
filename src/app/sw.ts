@@ -36,7 +36,15 @@ const serwist = new Serwist({
         !sameOrigin &&
         (request.destination === 'audio' ||
           url.hostname.endsWith('.126.net')),
-      handler: new NetworkOnly(),
+      // 直连网络、不进缓存；请求失败（如直链过期）时返回 Response.error() 交给 <audio> 的
+      // onError 处理，避免 NetworkOnly 抛出未捕获的 no-response 报错。
+      handler: async ({ request }) => {
+        try {
+          return await fetch(request);
+        } catch {
+          return Response.error();
+        }
+      },
     },
     // 支付、留言与状态接口必须实时：放在 defaultCache 之前，避免落入通用 NetworkFirst 缓存。
     // Pages 版 API 前缀带部署 basePath（__BASE_PATH__）；构建期预生成的静态 JSON
