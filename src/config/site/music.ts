@@ -23,7 +23,7 @@ export const SITE_MUSIC = {
   /** 关闭后播放器不在页面渲染，/api/music/* 也会返回 404 */
   enabled: true,
   /** 网易云音乐歌单 ID（纯数字）：在歌单页 URL 的 id 参数中获取，请替换为你的歌单 */
-  playlistId: '3778678',
+  playlistId: '577991289',
   /** 音质：standard / higher / exhigh / lossless / hires（非会员会回落到可用音质） */
   quality: 'exhigh',
 } as const;
