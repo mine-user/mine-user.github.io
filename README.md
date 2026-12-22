@@ -174,16 +174,6 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
 设备标识从 `deviceid.txt` 随机选取；两份数据文件已转成 JSON 内嵌在
 `src/features/music/server/data/`（随代码打包，运行期不读文件）。
 
-**全局解灰与音质**（对齐参考项目，默认值如下）：
-
-| 变量 | 默认 | 说明 |
-|------|------|------|
-| `ENABLE_GENERAL_UNBLOCK` | `true` | 试听 / 无直链 / 会员曲（fee 1、4）调用 `@neteasecloudmusicapienhanced/unblockmusic-utils` 尝试第三方音源解灰 |
-| `ENABLE_FLAC` | `true` | 解灰时优先无损音质（FLAC） |
-| `SELECT_MAX_BR` | `true` | 解灰时选择最高码率音源（开启时优先于 `FOLLOW_SOURCE_ORDER`） |
-| `FOLLOW_SOURCE_ORDER` | `true` | 解灰时严格按音源顺序匹配 |
-| `ENABLE_RANDOM_CN_IP` | `true` | 默认启用随机国内 IP（按 `china_ip_ranges.txt` 权重生成）；设 `false` 使用真实出口 IP |
-
 #### 配置本站
 
 1. 打开 `src/config/site/music.ts`，修改 `SITE_MUSIC`：
@@ -209,10 +199,6 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
    | `NETEASE_COUNTRY_CODE` | 可选 | 手机号登录国家码，默认 `86` |
    | `NETEASE_REAL_IP` | 可选 | 显式指定国内 IP（`X-Real-IP` / `X-Forwarded-For`），优先于 `ENABLE_RANDOM_CN_IP` |
    | `ENABLE_RANDOM_CN_IP` | 可选 | 默认 `true`；按 `china_ip_ranges.txt` 权重生成随机国内 IP，设 `false` 使用真实出口 IP |
-   | `ENABLE_GENERAL_UNBLOCK` | 可选 | 默认 `true`；全局解灰（需已安装 `@neteasecloudmusicapienhanced/unblockmusic-utils`） |
-   | `ENABLE_FLAC` | 可选 | 默认 `true`；解灰优先无损音质 |
-   | `SELECT_MAX_BR` | 可选 | 默认 `true`；解灰选择最高码率音源（优先于 `FOLLOW_SOURCE_ORDER`） |
-   | `FOLLOW_SOURCE_ORDER` | 可选 | 默认 `true`；解灰严格按音源顺序匹配 |
 
    这些值只在服务端使用，不进客户端 bundle，切勿提交真实值。
 
@@ -231,7 +217,7 @@ Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词�
 **常见问题**
 
 - **播放器没有显示**：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是合法的纯数字歌单 ID，并在桌面宽度下查看；歌单为空时播放器会隐藏。
-- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）；若登录报 `8821 需要行为验证码验证`、`8810 网络环境存在安全风险` 或「请切换登录方式或升级版本」，属于网易风控——服务端会自动回退游客态继续拉取公开歌单 / 歌词并尝试解灰，如需完整权益（VIP 曲目）请改用 `NETEASE_COOKIE`；云端 CI（GitHub Actions）尤其推荐用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，开启 `ENABLE_GENERAL_UNBLOCK` 时会尝试第三方音源解灰，仍失败则自动跳过并切到下一首；连续多首失败时会暂停播放。
+- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）；若登录报 `8821 需要行为验证码验证`、`8810 网络环境存在安全风险` 或「请切换登录方式或升级版本」，属于网易风控——服务端会自动回退游客态继续拉取公开歌单 / 歌词，如需完整权益（VIP 曲目）请改用 `NETEASE_COOKIE`；云端 CI（GitHub Actions）尤其推荐用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，无法解析播放链接时会自动跳过并切到下一首；连续多首失败时会暂停播放。
 - **歌词不显示**：部分曲目暂无同步歌词，播放器会提示「这首歌暂时没有同步歌词」。
 
 ---

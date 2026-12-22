@@ -89,8 +89,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // 解灰依赖是 CommonJS 包，交给 Node 运行时按原样加载（withSerwist 会合并 esbuild 条目）
-  serverExternalPackages: ['@neteasecloudmusicapienhanced/unblockmusic-utils'],
   images: {
     // Serve local WebP assets directly; FaaS runtimes cannot reliably persist
     // Next.js's on-demand image optimization cache.

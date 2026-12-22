@@ -17,11 +17,6 @@
  * 默认启用随机国内 IP（ENABLE_RANDOM_CN_IP 默认 true，按 china_ip_ranges.txt 权重生成并进程内固定）；
  * 可用 NETEASE_REAL_IP 显式指定国内 IP（优先），或 ENABLE_RANDOM_CN_IP=false 关闭。
  *
- * 解灰与音质（对齐参考项目）：ENABLE_GENERAL_UNBLOCK（默认 true）对试听 / 无直链 / 会员曲调用
- * @neteasecloudmusicapienhanced/unblockmusic-utils 解灰；ENABLE_FLAC（默认 true）、
- * SELECT_MAX_BR（默认 true，优先于 FOLLOW_SOURCE_ORDER）、FOLLOW_SOURCE_ORDER（默认 true）
- * 控制解灰音质与音源匹配策略。
- *
  * 只在服务端调用：浏览器受页面 CSP `connect-src 'self'` 限制，只请求同源 `/api/music/*`；
  * 拿到的音频直链再交给浏览器直连网易云 CDN（media-src 允许 https:）。
  */
@@ -621,14 +616,8 @@ const QUALITY_BR: Record<MusicQuality, number> = {
   hires: 999000,
 };
 
-interface PlayUrlEntry {
-  url?: string;
-  fee?: number;
-  freeTrialInfo?: unknown;
-}
-
-/** 从 /song/enhance/player/url/v1 或 /song/enhance/player/url 响应中取出目标歌曲条目（含 url / fee / freeTrialInfo） */
-function extractPlayEntry(root: unknown, id: string): PlayUrlEntry | undefined {
+/** 从 /song/enhance/player/url/v1 或 /song/enhance/player/url 响应中取出目标歌曲的播放地址 */
+function extractPlayUrl(root: unknown, id: string): string | undefined {
   const container = unwrap(root);
   const entries: unknown[] = [];
   for (const source of [root, container]) {
@@ -639,107 +628,44 @@ function extractPlayEntry(root: unknown, id: string): PlayUrlEntry | undefined {
     }
   }
 
-  let fallback: PlayUrlEntry | undefined;
+  let fallback: string | undefined;
   for (const entry of entries) {
     if (!isPlainObject(entry)) continue;
     const url = pickStr(entry, ['url']);
+    if (!url) continue;
     const entryId = pickStr(entry, ['id']) ?? (typeof entry.id === 'number' ? String(entry.id) : undefined);
-    const fee = pickNum(entry, ['fee']);
-    const parsed: PlayUrlEntry = {
-      ...(url ? { url } : {}),
-      ...(fee !== undefined ? { fee } : {}),
-      ...('freeTrialInfo' in entry ? { freeTrialInfo: entry.freeTrialInfo } : {}),
-    };
-    if (entryId === id) return parsed;
-    fallback ??= parsed;
+    if (entryId === id) return url;
+    fallback ??= url;
   }
   return fallback;
 }
 
-/** 试听 / 无直链 / 会员曲（fee 1、4）需要走全局解灰 */
-function needsUnblock(entry: PlayUrlEntry | undefined): boolean {
-  if (!entry || !entry.url) return true;
-  if (entry.freeTrialInfo !== null && entry.freeTrialInfo !== undefined) return true;
-  return entry.fee === 1 || entry.fee === 4;
-}
-
-/**
- * 同步解灰相关环境变量（供 @unblockneteasemusic/server 的 provider 读取）：
- *  - ENABLE_FLAC（默认 true）：是否优先无损音质；同时写 DISABLE_FLAC（http 音源用）；
- *  - SELECT_MAX_BR（默认 true）：是否在所有音源里选最高码率（开启时优先于 FOLLOW_SOURCE_ORDER）；
- *  - FOLLOW_SOURCE_ORDER（默认 true）：是否严格按音源顺序匹配。
- * 注意：该库用字符串真值判断（'false' 也会被当成开启），因此关闭时必须删除对应变量。
- */
-function applyUnblockEnv(): void {
-  const enableFlac = envFlag('ENABLE_FLAC', true);
-  process.env.ENABLE_FLAC = enableFlac ? 'true' : 'false';
-  process.env.DISABLE_FLAC = enableFlac ? 'false' : 'true';
-
-  if (envFlag('SELECT_MAX_BR', true)) {
-    process.env.SELECT_MAX_BR = 'true';
-  } else {
-    delete process.env.SELECT_MAX_BR;
-  }
-
-  if (envFlag('FOLLOW_SOURCE_ORDER', true)) {
-    process.env.FOLLOW_SOURCE_ORDER = 'true';
-  } else {
-    delete process.env.FOLLOW_SOURCE_ORDER;
-  }
-}
-
-/** 通过 unblockmusic-utils 尝试第三方音源解灰；关闭或失败时返回 undefined */
-async function unblockPlayUrl(id: string): Promise<string | undefined> {
-  if (!envFlag('ENABLE_GENERAL_UNBLOCK', true)) return undefined;
-  try {
-    applyUnblockEnv();
-    const { matchID } = await import('@neteasecloudmusicapienhanced/unblockmusic-utils');
-    const result = await matchID(id);
-    const url = result?.data?.url;
-    return typeof url === 'string' && url ? url : undefined;
-  } catch (error) {
-    logger.warn('[music] 全局解灰失败', { id, error });
-    return undefined;
-  }
-}
-
-/** 解析单首歌曲的播放直链；开启全局解灰时对试听 / 无直链 / 会员曲尝试第三方音源。 */
+/** 解析单首歌曲的官方播放直链；无可用链接（VIP / 版权受限 / 下架）时抛 NO_PLAY_URL。 */
 export async function getPlayUrl(id: string, quality: MusicQuality = 'exhigh'): Promise<string> {
   if (!MUSIC_ID_RE.test(id)) {
     throw new MusicApiError('BAD_REQUEST', '歌曲 ID 无效');
   }
 
-  let entry: PlayUrlEntry | undefined;
+  let url: string | undefined;
   try {
     const v1 = await requestApi('song/enhance/player/url/v1', {
       ids: `[${id}]`,
       level: quality,
       encodeType: 'flac',
     });
-    entry = extractPlayEntry(v1, id);
+    url = extractPlayUrl(v1, id);
   } catch (error) {
     if (error instanceof MusicApiError && (error.code === 'LOGIN_FAILED' || error.code === 'LOGIN_REQUIRED')) {
       throw error;
     }
   }
-  if (!entry?.url) {
+  if (!url) {
     const legacy = await requestApi('song/enhance/player/url', {
       ids: JSON.stringify([id]),
       br: QUALITY_BR[quality] ?? 128000,
     });
-    const legacyEntry = extractPlayEntry(legacy, id);
-    if (legacyEntry?.url) entry = legacyEntry;
+    url = extractPlayUrl(legacy, id);
   }
-
-  // 全局解灰（ENABLE_GENERAL_UNBLOCK，默认开启）
-  if (needsUnblock(entry)) {
-    const unblocked = await unblockPlayUrl(id);
-    if (unblocked) {
-      entry = { ...(entry ?? {}), url: unblocked, freeTrialInfo: null };
-    }
-  }
-
-  const url = entry?.url;
   if (!url) {
     throw new MusicApiError('NO_PLAY_URL', '暂无播放链接');
   }

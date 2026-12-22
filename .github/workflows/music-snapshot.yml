@@ -10,8 +10,7 @@
 #                      易被网易风控，推荐配置此项
 #   NETEASE_REAL_IP  = 可选，显式指定国内 IP
 # Variables（可选，缺省走代码默认值）：
-#   ENABLE_RANDOM_CN_IP=true、ENABLE_GENERAL_UNBLOCK=true、ENABLE_FLAC=true、
-#   SELECT_MAX_BR=true、FOLLOW_SOURCE_ORDER=true
+#   ENABLE_RANDOM_CN_IP=true
 # 说明：账号登录失败（风控/密码错误）会自动回退游客态继续拉取公开歌单与歌词；
 # 登录 Cookie / 账号密码只在构建期内存中使用，绝不写入产物。
 name: Music snapshot
@@ -61,10 +60,6 @@ jobs:
           NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE || vars.NETEASE_COOKIE }}
           NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP || vars.NETEASE_REAL_IP }}
           ENABLE_RANDOM_CN_IP: ${{ vars.ENABLE_RANDOM_CN_IP || 'true' }}
-          ENABLE_GENERAL_UNBLOCK: ${{ vars.ENABLE_GENERAL_UNBLOCK || 'true' }}
-          ENABLE_FLAC: ${{ vars.ENABLE_FLAC || 'true' }}
-          SELECT_MAX_BR: ${{ vars.SELECT_MAX_BR || 'true' }}
-          FOLLOW_SOURCE_ORDER: ${{ vars.FOLLOW_SOURCE_ORDER || 'true' }}
 
       # 快照内容变化才提交；推送会触发 main.yml 重建部署 Pages。
       # 注意：必须先 git add 再看 --cached diff —— git diff 看不到 untracked
