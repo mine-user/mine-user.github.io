@@ -406,6 +406,7 @@ export const MusicPlayer: React.FC = () => {
     let timer: number | undefined;
     resolvingSrcRef.current.add(currentId);
     const id = currentId;
+    const track = tracks.find((item) => item.id === id);
     void (async () => {
       let resolved = false;
       let rateLimited = false;
@@ -430,8 +431,12 @@ export const MusicPlayer: React.FC = () => {
           setSrcById((prev) => ({ ...prev, [id]: latestUrl }));
           return;
         }
-        setSrcById((prev) => ({ ...prev, [id]: getOuterPlayUrl(id) }));
-        return;
+        // VIP 曲目的公开外链必然 302 到 music.163.com/404（HTML），浏览器会按 CORB
+        // 拦截并报控制台告警，且无法播放；直接落到下方解析失败逻辑跳过该曲。
+        if (track?.fee !== 'vip') {
+          setSrcById((prev) => ({ ...prev, [id]: getOuterPlayUrl(id) }));
+          return;
+        }
       } else {
         try {
           const res = await fetch(playEndpoint(id), { cache: 'no-store' });
@@ -639,8 +644,10 @@ export const MusicPlayer: React.FC = () => {
           return true;
         }
       }
+      // VIP 曲目公开外链必然 302 到 /404（HTML），只会触发 CORB 告警且无法播放，不尝试
       const fallback = getOuterPlayUrl(id);
-      if (src !== fallback && !fallbackTriedRef.current.has(id)) {
+      const track = tracks.find((item) => item.id === id);
+      if (track?.fee !== 'vip' && src !== fallback && !fallbackTriedRef.current.has(id)) {
         fallbackTriedRef.current.add(id);
         pendingPlayRef.current = true;
         setSrcById((prev) => ({ ...prev, [id]: fallback }));
