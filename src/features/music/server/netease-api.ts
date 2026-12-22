@@ -55,6 +55,8 @@ const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 const LOGIN_FAILURE_COOLDOWN_MS = 60 * 1000;
 /** 登录返回这些 code 时属于网易 IP / 环境风控，需要给出专门提示 */
 const RISK_LOGIN_CODES = new Set([460, 8810, 8821, 10003]);
+/** 网易云请求超时（毫秒）：避免云端 CI 网络异常时请求无限挂起 */
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /** 读取布尔型环境变量：未设置取默认值，支持 true/1 与 false/0 */
 function envFlag(name: string, fallback: boolean): boolean {
@@ -69,23 +71,33 @@ function envFlag(name: string, fallback: boolean): boolean {
  *  - ENABLE_RANDOM_CN_IP（默认 true）时使用按权重随机生成的国内 IP（来自 china_ip_ranges.txt）；
  *  - 设为 false 时关闭伪造，使用服务器真实出口 IP。
  */
+/** 校验 IPv4（NETEASE_REAL_IP 只接受合法 IPv4，避免错误配置导致注入失效） */
+function isValidIpv4(value: string): boolean {
+  const parts = value.split('.');
+  if (parts.length !== 4) return false;
+  return parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+}
+
 let resolvedRealIp: string | undefined;
 function getRealIp(): string {
   if (resolvedRealIp !== undefined) return resolvedRealIp;
   const explicit = envStr('NETEASE_REAL_IP');
-  if (explicit) {
+  const useRandom = envFlag('ENABLE_RANDOM_CN_IP', true);
+  if (explicit && isValidIpv4(explicit)) {
     resolvedRealIp = explicit;
-  } else if (envFlag('ENABLE_RANDOM_CN_IP', true)) {
-    resolvedRealIp = generateRandomChineseIp();
   } else {
-    resolvedRealIp = '';
+    if (explicit) {
+      logger.warn('[music] NETEASE_REAL_IP 不是合法 IPv4，已忽略', { value: explicit });
+    }
+    resolvedRealIp = useRandom ? generateRandomChineseIp() : '';
   }
   return resolvedRealIp;
 }
 
-/** 重新生成随机国内 IP（显式 NETEASE_REAL_IP 不受影响），用于遇到风控后换 IP 重试 */
+/** 重新生成随机国内 IP（显式且合法的 NETEASE_REAL_IP 不受影响），用于遇到风控后换 IP 重试 */
 function refreshRealIp(): void {
-  if (envStr('NETEASE_REAL_IP')) return;
+  const explicit = envStr('NETEASE_REAL_IP');
+  if (explicit && isValidIpv4(explicit)) return;
   resolvedRealIp = undefined;
 }
 
@@ -243,9 +255,15 @@ async function postForm(
       headers,
       body,
       cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-  } catch {
-    throw new MusicApiError('UPSTREAM_FAILED', '网易云音乐服务不可达');
+  } catch (error) {
+    const timedOut =
+      error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    throw new MusicApiError(
+      'UPSTREAM_FAILED',
+      timedOut ? '网易云音乐服务请求超时' : '网易云音乐服务不可达',
+    );
   }
   if (!res.ok) {
     throw new MusicApiError('UPSTREAM_FAILED', `上游请求失败：${res.status}`);
@@ -720,7 +738,8 @@ async function resolveOuterUrl(id: string): Promise<string | undefined> {
     const res = await fetch(outer, {
       redirect: 'manual',
       cache: 'no-store',
-      headers: { 'user-agent': EAPI_UA },
+      headers: { 'user-agent': EAPI_UA, ...realIpHeaders() },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     try {
       await res.body?.cancel();

@@ -9,8 +9,8 @@
 #
 # 说明：GitHub Pages 只能托管静态文件，因此构建前移除 src/app/api/
 # —— 该目录全部为 force-dynamic 路由，与 output: 'export' 不兼容。
-# 音乐歌单/歌词/播放地址由前端 JSONP 直连 QQ 在线获取（游客态，不预生成，
-# 见 src/features/music/client-qq-music.ts 与 client-qq-vkey.ts）；
+# 音乐歌单/歌词/播放地址由 music-snapshot.yml 定时快照生成到 public/music-data/，
+# Pages 构建直接打包快照数据（不请求网易云接口）；
 # 捐赠渠道开关由 generate-static-api.ts 构建期写入 out/api/donate/config.json
 # —— 在仓库 Settings → Secrets and variables → Actions 配置下方 env 引用的
 # 同名 Secrets：只输出「是否已配置」的布尔开关，密钥值绝不写入产物
@@ -71,6 +71,10 @@ jobs:
       ALIPAY_APP_ID: ${{ secrets.ALIPAY_APP_ID }}
       ALIPAY_PRIVATE_KEY: ${{ secrets.ALIPAY_PRIVATE_KEY }}
       ALIPAY_PUBLIC_KEY: ${{ secrets.ALIPAY_PUBLIC_KEY }}
+      # —— 网易云国内 IP 注入（与 music-snapshot.yml 保持一致；Secrets 或 Variables 均可）——
+      # 让 Pages 构建链路与服务端保持同样的随机国内 IP 注入策略，避免部署相关请求被网易风控。
+      NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP || vars.NETEASE_REAL_IP }}
+      ENABLE_RANDOM_CN_IP: ${{ secrets.ENABLE_RANDOM_CN_IP || vars.ENABLE_RANDOM_CN_IP || 'true' }}
     steps:
       - name: 获取源码
         uses: actions/checkout@v4
@@ -99,6 +103,10 @@ jobs:
 
       - name: 安装依赖
         run: bun install --frozen-lockfile
+
+      - name: 校验国内 IP 注入
+        run: |
+          bun -e "const { generateRandomChineseIp } = await import('./src/features/music/server/netease-data.ts'); const raw = (process.env.ENABLE_RANDOM_CN_IP || '').trim().toLowerCase(); const on = raw === '' ? true : (raw === 'true' || raw === '1'); const ip = (process.env.NETEASE_REAL_IP || '').trim(); const masked = ip ? ip.split('.').slice(0, 2).join('.') + '.*' : '(未设置，使用随机国内 IP)'; console.log('[ip-check] ENABLE_RANDOM_CN_IP=' + on + (raw === '' ? ' (默认)' : '')); console.log('[ip-check] NETEASE_REAL_IP=' + masked); console.log('[ip-check] 示例随机国内 IP=' + generateRandomChineseIp());"
 
       - name: 移除服务端 API 路由
         run: rm -rf src/app/api

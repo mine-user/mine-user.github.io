@@ -43,6 +43,9 @@ jobs:
     steps:
       - name: 获取源码
         uses: actions/checkout@v4
+        with:
+          # 完整历史：快照提交后需要 fetch + rebase origin/main 再推送（推送被拒时自动重试）
+          fetch-depth: 0
 
       - name: 安装 Bun
         uses: oven-sh/setup-bun@v2
@@ -52,18 +55,28 @@ jobs:
       - name: 安装依赖
         run: bun install --frozen-lockfile
 
+      - name: 校验国内 IP 注入
+        run: |
+          bun -e "const { generateRandomChineseIp } = await import('./src/features/music/server/netease-data.ts'); const raw = (process.env.ENABLE_RANDOM_CN_IP || '').trim().toLowerCase(); const on = raw === '' ? true : (raw === 'true' || raw === '1'); const ip = (process.env.NETEASE_REAL_IP || '').trim(); const masked = ip ? ip.split('.').slice(0, 2).join('.') + '.*' : '(未设置，使用随机国内 IP)'; console.log('[ip-check] ENABLE_RANDOM_CN_IP=' + on + (raw === '' ? ' (默认)' : '')); console.log('[ip-check] NETEASE_REAL_IP=' + masked); console.log('[ip-check] 示例随机国内 IP=' + generateRandomChineseIp());"
+        env:
+          NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP || vars.NETEASE_REAL_IP }}
+          ENABLE_RANDOM_CN_IP: ${{ secrets.ENABLE_RANDOM_CN_IP || vars.ENABLE_RANDOM_CN_IP || 'true' }}
+
       - name: 拉取网易云音乐快照
         run: bun tooling/pages-export/music-snapshot.ts
         env:
           NETEASE_USER: ${{ secrets.NETEASE_USER || vars.NETEASE_USER }}
           NETEASE_PASSWORD: ${{ secrets.NETEASE_PASSWORD || vars.NETEASE_PASSWORD }}
           NETEASE_COOKIE: ${{ secrets.NETEASE_COOKIE || vars.NETEASE_COOKIE }}
+          NETEASE_COUNTRY_CODE: ${{ vars.NETEASE_COUNTRY_CODE }}
           NETEASE_REAL_IP: ${{ secrets.NETEASE_REAL_IP || vars.NETEASE_REAL_IP }}
-          ENABLE_RANDOM_CN_IP: ${{ vars.ENABLE_RANDOM_CN_IP || 'true' }}
+          ENABLE_RANDOM_CN_IP: ${{ secrets.ENABLE_RANDOM_CN_IP || vars.ENABLE_RANDOM_CN_IP || 'true' }}
 
       # 快照内容变化才提交；推送会触发 main.yml 重建部署 Pages。
       # 注意：必须先 git add 再看 --cached diff —— git diff 看不到 untracked
       # 文件，首次生成快照时会被误判为「无变化」而漏提交。
+      # 推送前先 fetch + rebase origin/main：快照运行期间 main 可能被 Auto Release
+      # 的版本号提交推进，直接 push 会被拒绝（non-fast-forward）；失败时最多重试 3 次。
       - name: 有变化才提交推送
         run: |
           git config user.name "github-actions[bot]"
@@ -71,7 +84,21 @@ jobs:
           git add public/music-data
           if git diff --cached --quiet -- public/music-data; then
             echo "快照无变化，跳过提交"
-          else
-            git commit -m "chore(music): refresh NetEase music snapshot"
-            git push
+            exit 0
           fi
+          git commit -m "chore(music): refresh NetEase music snapshot"
+          for i in 1 2 3; do
+            git fetch origin main
+            if git rebase origin/main && git push origin HEAD:main; then
+              echo "推送成功（第 $i 次尝试）"
+              exit 0
+            fi
+            # rebase 冲突或中途失败时清理状态，避免影响下一次重试
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+              git rebase --abort || true
+            fi
+            echo "推送被拒或 rebase 失败（第 $i 次），5 秒后重试..."
+            sleep 5
+          done
+          echo "推送失败：重试 3 次仍未成功"
+          exit 1
