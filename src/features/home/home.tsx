@@ -18,6 +18,7 @@ import { Header } from './header';
 
 import useEventEmitter from '@/hooks/use-event-emitter';import {
   SITE_ANALYTICS_DOMAINS,
+  SITE_ANALYTICS_ENABLED,
   SITE_ANALYTICS_URL,
   SITE_ANALYTICS_WEBSITE_ID,
 } from '@/config/site';
@@ -78,6 +79,8 @@ const Home: React.FC = () => {
   });
 
   useEffect(() => {
+    if (!SITE_ANALYTICS_ENABLED) return;
+
     initUmami({
       url: SITE_ANALYTICS_URL,
       websiteId: SITE_ANALYTICS_WEBSITE_ID,

@@ -1,3 +1,5 @@
+import { SITE_ANALYTICS_ENABLED } from '@/config/site';
+
 type UmamiValue = string | number | boolean;
 
 type UmamiData = Record<string, UmamiValue | null | undefined>;
@@ -86,7 +88,7 @@ function whenUmamiReady(callback: (client: UmamiClient) => void) {
 export function initUmami(options: UmamiOptions) {
   const { url, websiteId } = options;
 
-  if (typeof window === 'undefined') return;
+  if (!SITE_ANALYTICS_ENABLED || typeof window === 'undefined') return;
 
   // 仅在生产环境加载 Umami 统计脚本
   if (process.env.NODE_ENV !== 'production' || !url || !websiteId) return;
@@ -147,12 +149,12 @@ function getCurrentLang(): string {
 
 /** 给当前会话打标签，例如语言、是否主屏应用、设备类型 */
 export function identifyUmami(data: UmamiData) {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
+  if (!SITE_ANALYTICS_ENABLED || process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
   whenUmamiReady((client) => client.identify?.(data));
 }
 
 export function trackEvent(eventName: string, data?: UmamiData) {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
+  if (!SITE_ANALYTICS_ENABLED || process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
 
   whenUmamiReady((client) => {
     client.track(eventName, {
@@ -164,7 +166,7 @@ export function trackEvent(eventName: string, data?: UmamiData) {
 
 /** 上报被 try/catch 拦截的异常；未捕获异常由 data-errors 自动采集 */
 export function captureException(error: unknown, tags?: UmamiData) {
-  if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
+  if (!SITE_ANALYTICS_ENABLED || process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
 
   whenUmamiReady((client) => {
     client.captureException?.(error, tags ? { tags } : undefined);
