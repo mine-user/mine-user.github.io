@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { isBrowserSupported } from '@/lib/browser-support';
-import { SITE_DOMAIN, SITE_HOSTNAME, SITE_WWW_REDIRECT } from '@/config/site';
+import {
+  SITE_BROWSER_UNSUPPORTED_PATH,
+  SITE_DOMAIN,
+  SITE_HOSTNAME,
+  SITE_WWW_REDIRECT,
+} from '@/config/site';
 
 /**
  * 站点级请求处理：
@@ -22,10 +27,15 @@ import { SITE_DOMAIN, SITE_HOSTNAME, SITE_WWW_REDIRECT } from '@/config/site';
 const wwwManagedHosts = new Set([SITE_HOSTNAME, SITE_DOMAIN]);
 
 /**
- * 版本过低提示页（内置为 Route Handler，见 src/app/browser-unsupported/route.ts，零 JS）。
- * 与 src/scripts/browser-check.js 里的跳转路径保持一致，无需配置、直接定死。
+ * 版本过低提示页（内置为 Route Handler，见 src/app/browser-unsupported.html/route.ts，零 JS）。
+ * 规范地址为 /browser-unsupported.html，与 src/scripts/browser-check.js 里的跳转路径保持一致。
  */
-const UNSUPPORTED_PATH = '/browser-unsupported';
+const UNSUPPORTED_PATH = SITE_BROWSER_UNSUPPORTED_PATH;
+
+/** 提示页自身及其带尾斜杠形式都放行，避免旧 UA 在兜底页上重定向死循环 */
+function isUnsupportedPath(pathname: string): boolean {
+  return pathname === UNSUPPORTED_PATH || pathname === `${UNSUPPORTED_PATH}/`;
+}
 
 /**
  * 误判逃生：版本过低页的「继续访问」链接带 ?browser-check-continue=1，
@@ -62,7 +72,7 @@ export function proxy(request: NextRequest) {
   const ua = request.headers.get('user-agent') ?? '';
   if (
     (request.method === 'GET' || request.method === 'HEAD') &&
-    pathname !== UNSUPPORTED_PATH &&
+    !isUnsupportedPath(pathname) &&
     !isBrowserSupported(ua, request.headers.get('sec-ch-ua'))
   ) {
     // 用户已从兜底页确认继续：放行并（首次）种会话 Cookie，不写过期时间

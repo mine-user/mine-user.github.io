@@ -20,6 +20,8 @@ function publicUrl(url: string): string {
  * 直接返回纯 HTML + 内联 CSS，不套 root layout、不注入 Next 运行时脚本，
  * 因此仍满足「零 JS、零框架」——被跳过来的旧内核也能正常解析显示。
  *
+ * 路由目录为 browser-unsupported.html，规范地址 /browser-unsupported.html（Route Handler，无尾斜杠），
+ * 与 SITE_BROWSER_UNSUPPORTED_PATH 一致。
  * 由两处链路跳入（路径需保持一致）：
  *  - src/proxy.ts        服务端按 UA 拦截页面导航
  *  - src/scripts/browser-check.js        客户端语法能力兜底

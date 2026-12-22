@@ -1,30 +1,41 @@
 /**
- * 网易云音乐服务端客户端（项目内直连 music.163.com，无需部署外部 API 服务）。
+ * 网易云音乐服务端客户端（项目内直连，无需部署外部 API 服务）。
  *
- * 鉴权：用网易云账号（NETEASE_USER + NETEASE_PASSWORD，手机号或邮箱）通过 weapi 接口登录，
- * 拿到 Cookie（MUSIC_U / __csrf 等）后在进程内缓存；后续接口请求自动带 Cookie，
- * 遇到未登录错误自动重新登录一次。也可直接配置 NETEASE_COOKIE 跳过登录。
+ * 鉴权：用网易云账号（NETEASE_USER + NETEASE_PASSWORD，手机号或邮箱）通过 eapi 登录接口
+ * 换取 Cookie（MUSIC_U / __csrf 等）并在进程内缓存；后续请求自动带 Cookie，
+ * 遇到未登录错误（301/302）自动重新登录一次。也可直接配置 NETEASE_COOKIE 跳过登录
+ * （密码登录触发网易风控时推荐此方式，如 8821 行为验证、502 切换登录方式）。
  *
- * 加密：请求参数用 weapi（AES-128-CBC 两次 + 无填充 RSA），实现见 ./netease-crypto.ts。
+ * 协议：统一走 eapi（AES-128-ECB + md5 校验），携带桌面客户端设备 Cookie 与 header、NMTID，
+ * 不再发送空 csrf_token——否则网易会把请求判定为旧客户端，返回「请切换登录方式或升级版本」。
+ * 加密实现见 ./netease-crypto.ts。
+ *
  * 只在服务端调用：浏览器受页面 CSP `connect-src 'self'` 限制，只请求同源 `/api/music/*`；
  * 拿到的音频直链再交给浏览器直连网易云 CDN（media-src 允许 https:）。
  */
+import { randomBytes } from 'node:crypto';
+
 import { envStr } from '@/config/env';
 import type { MusicQuality, MusicTrack } from '@/config/site/music';
 
-import { md5Hex, weapiEncrypt } from './netease-crypto';
+import { eapiEncrypt, md5Hex } from './netease-crypto';
 
 /** 歌曲 ID 格式校验：纯数字 */
 export const MUSIC_ID_RE = /^\d{1,20}$/;
 /** 歌单 ID 格式校验：纯数字 */
 export const PLAYLIST_ID_RE = /^\d{1,20}$/;
 
-const MUSIC_DOMAIN = 'https://music.163.com';
-/** 桌面浏览器 UA */
-const UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-/** 网易接口要求的基础 Cookie 字段（缺少时补齐） */
-const DEFAULT_COOKIE: Record<string, string> = { os: 'pc', appver: '2.9.7' };
+/** eapi 网关域名（与 NeteaseCloudMusicApi config.json 的 eapiDomain 一致） */
+const EAPI_DOMAIN = 'https://interfacepc.music.163.com';
+/** eapi 客户端 UA */
+const EAPI_UA = 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)';
+/** 桌面客户端设备信息（对齐 NeteaseCloudMusicApi request.js 的 osMap.pc） */
+const DEVICE = {
+  os: 'pc',
+  appver: '3.1.17.204416',
+  osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
+  channel: 'netease',
+} as const;
 /** 登录态缓存时长（真正失效由接口 301/302 触发重新登录） */
 const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -77,20 +88,6 @@ function parseCookie(cookie: string): Record<string, string> {
   return out;
 }
 
-function serializeCookie(map: Record<string, string>): string {
-  return Object.entries(map)
-    .map(([key, value]) => `${key}=${value}`)
-    .join('; ');
-}
-
-function withDefaultCookies(cookie: string): string {
-  const map = parseCookie(cookie);
-  for (const [key, value] of Object.entries(DEFAULT_COOKIE)) {
-    if (!map[key]) map[key] = value;
-  }
-  return serializeCookie(map);
-}
-
 function getSetCookies(res: Response): string[] {
   const headers = res.headers as Headers & { getSetCookie?: () => string[] };
   if (typeof headers.getSetCookie === 'function') {
@@ -117,9 +114,47 @@ function extractCookiePairs(setCookies: string[]): Record<string, string> {
   return map;
 }
 
+/* ------------------------------ 设备指纹 / NMTID ------------------------------ */
+
+function randomLowerLetters(length: number): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz';
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return out;
+}
+
+/**
+ * 进程级稳定的设备指纹 Cookie：同一实例的请求看起来像同一台老客户端，
+ * 避免每次请求都是全新设备触发风控（字段对齐 NeteaseCloudMusicApi processCookieObject）。
+ */
+const DEVICE_IDENTITY: Record<string, string> = (() => {
+  const nuid = randomBytes(16).toString('hex');
+  const now = Date.now();
+  return {
+    _ntes_nuid: nuid,
+    _ntes_nnid: `${nuid},${now}`,
+    WNMCID: `${randomLowerLetters(6)}.${now}.01.0`,
+    WEVNSM: '1.0.0',
+    __remember_me: 'true',
+    ntes_kaola_ad: '1',
+    deviceId: randomBytes(16).toString('hex').toUpperCase(),
+    os: DEVICE.os,
+    osver: DEVICE.osver,
+    channel: DEVICE.channel,
+    appver: DEVICE.appver,
+  };
+})();
+
+/**
+ * NMTID：由服务端在首个不带 NMTID 的 eapi 响应里下发，拿到后全局复用；
+ * 拿不到时本地生成一个（`00O` + 38 位 hex）兜底。
+ */
+let nmtid = '';
+
 interface Session {
-  cookie: string;
-  csrf: string;
+  cookies: Record<string, string>;
   expiresAt: number;
 }
 
@@ -136,28 +171,51 @@ interface RawResponse {
   setCookies: string[];
 }
 
-/** 发送一次 weapi 表单请求（POST /weapi/<path>） */
-async function weapiPost(
+/**
+ * 发送一次 eapi 请求：POST ${EAPI_DOMAIN}/eapi/<path>，表单参数为加密后的 params。
+ * 设备 header 同时进入 Cookie（与官方客户端一致）与加密载荷（参与签名）。
+ */
+async function eapiPost(
   path: string,
   data: Record<string, unknown>,
-  cookie: string,
+  cookies: Record<string, string>,
 ): Promise<RawResponse> {
-  const payload = { ...data, csrf_token: parseCookie(cookie).__csrf ?? '' };
-  const { params, encSecKey } = weapiEncrypt(payload);
-  const form = new URLSearchParams({ params, encSecKey }).toString();
+  const now = Date.now();
+  const header: Record<string, string> = {
+    osver: DEVICE.osver,
+    deviceId: cookies.deviceId ?? DEVICE_IDENTITY.deviceId,
+    os: DEVICE.os,
+    appver: DEVICE.appver,
+    versioncode: '140',
+    mobilename: '',
+    buildver: String(now).slice(0, 10),
+    resolution: '1920x1080',
+    __csrf: cookies.__csrf ?? '',
+    channel: DEVICE.channel,
+    requestId: `${now}_${String(Math.floor(Math.random() * 1000)).padStart(4, '0')}`,
+    ...(cookies.MUSIC_U ? { MUSIC_U: cookies.MUSIC_U } : {}),
+    ...(cookies.MUSIC_A ? { MUSIC_A: cookies.MUSIC_A } : {}),
+    ...(cookies.NMTID ? { NMTID: cookies.NMTID } : {}),
+  };
+  const cookieHeader = Object.entries(header)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('; ');
+
+  // eapi 签名的 url 固定为 /api/<path> 形式（实际请求地址是 /eapi/<path>）
+  const uri = `/api/${path}`;
+  const { params } = eapiEncrypt(uri, { ...data, header, e_r: false });
 
   let res: Response;
   try {
-    res = await fetch(`${MUSIC_DOMAIN}/weapi/${path}`, {
+    res = await fetch(`${EAPI_DOMAIN}/eapi/${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
-        referer: `${MUSIC_DOMAIN}/`,
-        'user-agent': UA,
-        cookie,
+        cookie: cookieHeader,
+        'user-agent': EAPI_UA,
         accept: 'application/json, text/plain, */*',
       },
-      body: form,
+      body: new URLSearchParams({ params }).toString(),
       cache: 'no-store',
     });
   } catch {
@@ -165,6 +223,15 @@ async function weapiPost(
   }
   if (!res.ok) {
     throw new MusicApiError('UPSTREAM_FAILED', `上游请求失败：${res.status}`);
+  }
+
+  const setCookies = getSetCookies(res);
+  const issued = extractCookiePairs(setCookies);
+  if (issued.NMTID) {
+    nmtid = issued.NMTID;
+  } else if (!nmtid) {
+    // 服务端未下发时本地生成，后续请求复用
+    nmtid = `00O${randomBytes(19).toString('hex')}`;
   }
 
   let parsed: unknown;
@@ -175,17 +242,16 @@ async function weapiPost(
   }
   return {
     body: isPlainObject(parsed) ? parsed : {},
-    setCookies: getSetCookies(res),
+    setCookies,
   };
 }
 
 async function performLogin(): Promise<Session> {
-  // 1) 直接指定 Cookie：跳过账号登录（适合扫码登录后复制 MUSIC_U）
+  // 1) 直接指定 Cookie：跳过账号登录（密码登录触发风控时推荐）
   const staticCookie = envStr('NETEASE_COOKIE');
   if (staticCookie) {
     return {
-      cookie: staticCookie,
-      csrf: parseCookie(staticCookie).__csrf ?? '',
+      cookies: { ...DEVICE_IDENTITY, ...parseCookie(staticCookie) },
       expiresAt: Date.now() + SESSION_TTL_MS,
     };
   }
@@ -194,7 +260,7 @@ async function performLogin(): Promise<Session> {
   const user = envStr('NETEASE_USER');
   const password = envStr('NETEASE_PASSWORD');
   if (!user || !password) {
-    return { cookie: '', csrf: '', expiresAt: Date.now() + SESSION_TTL_MS };
+    return { cookies: { ...DEVICE_IDENTITY }, expiresAt: Date.now() + SESSION_TTL_MS };
   }
 
   // 3) 账号密码登录：邮箱走 /w/login，手机号走 /w/login/cellphone
@@ -217,28 +283,31 @@ async function performLogin(): Promise<Session> {
         secureCaptcha: '',
       };
 
-  const { body, setCookies } = await weapiPost(
+  const { body, setCookies } = await eapiPost(
     isEmail ? 'w/login' : 'w/login/cellphone',
     data,
-    withDefaultCookies(''),
+    { ...DEVICE_IDENTITY, ...(nmtid ? { NMTID: nmtid } : {}) },
   );
   const code = pickNum(body, ['code']);
   if (code !== 200) {
     const msg = pickStr(body, ['msg', 'message']) ?? `登录失败（code ${code ?? 'unknown'}）`;
-    throw new MusicApiError('LOGIN_FAILED', `网易云账号登录失败：${msg}`);
+    throw new MusicApiError(
+      'LOGIN_FAILED',
+      `网易云账号登录失败：${msg}。若触发风控（如 8821 / 请切换登录方式或升级版本），请改用 NETEASE_COOKIE`,
+    );
   }
 
-  const cookieMap = extractCookiePairs(setCookies);
+  const issued = extractCookiePairs(setCookies);
   const bodyCookie = pickStr(body, ['cookie']);
-  if (bodyCookie) Object.assign(cookieMap, parseCookie(bodyCookie));
-  if (!cookieMap.MUSIC_U) {
+  const cookies = {
+    ...DEVICE_IDENTITY,
+    ...issued,
+    ...(bodyCookie ? parseCookie(bodyCookie) : {}),
+  };
+  if (!cookies.MUSIC_U) {
     throw new MusicApiError('LOGIN_FAILED', '网易云登录响应缺少 MUSIC_U');
   }
-  return {
-    cookie: serializeCookie(cookieMap),
-    csrf: cookieMap.__csrf ?? '',
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  };
+  return { cookies, expiresAt: Date.now() + SESSION_TTL_MS };
 }
 
 async function ensureSession(forceLogin = false): Promise<Session> {
@@ -258,19 +327,21 @@ async function ensureSession(forceLogin = false): Promise<Session> {
   }
 }
 
+function buildRequestCookies(current: Session): Record<string, string> {
+  const cookies: Record<string, string> = { ...DEVICE_IDENTITY, ...current.cookies };
+  if (nmtid) cookies.NMTID = nmtid;
+  return cookies;
+}
+
 function mergeSetCookies(setCookies: string[]): void {
   if (!session || setCookies.length === 0) return;
-  const map = parseCookie(session.cookie);
-  Object.assign(map, extractCookiePairs(setCookies));
-  session = {
-    ...session,
-    cookie: serializeCookie(map),
-    csrf: map.__csrf ?? session.csrf,
-  };
+  const issued = extractCookiePairs(setCookies);
+  if (Object.keys(issued).length === 0) return;
+  session = { ...session, cookies: { ...session.cookies, ...issued } };
 }
 
 /**
- * 调用网易云 weapi 接口。
+ * 调用网易云 eapi 接口。
  *  - code 301/302（未登录 / 登录失效）且配置了账号：清会话重新登录后重试一次；
  *  - 其余 code !== 200 视为业务失败。
  */
@@ -280,7 +351,7 @@ async function requestApi(
   retried = false,
 ): Promise<Record<string, unknown>> {
   const current = await ensureSession(retried);
-  const { body, setCookies } = await weapiPost(path, data, withDefaultCookies(current.cookie));
+  const { body, setCookies } = await eapiPost(path, data, buildRequestCookies(current));
   mergeSetCookies(setCookies);
 
   const code = pickNum(body, ['code']);
@@ -371,7 +442,7 @@ export async function getPlaylistTracks(playlistId: string): Promise<MusicTrack[
     throw new MusicApiError('BAD_REQUEST', '歌单 ID 无效');
   }
 
-  const detail = await requestApi('/v6/playlist/detail', { id: playlistId, n: 100000, s: 8 });
+  const detail = await requestApi('v6/playlist/detail', { id: playlistId, n: 100000, s: 8 });
   const playlist = isPlainObject(detail.playlist) ? detail.playlist : undefined;
   if (!playlist) {
     throw new MusicApiError('EMPTY_PLAYLIST', '歌单为空或解析失败');
@@ -390,7 +461,7 @@ export async function getPlaylistTracks(playlistId: string): Promise<MusicTrack[
   for (let offset = 0; offset < ids.length; offset += 500) {
     const chunk = ids.slice(offset, offset + 500);
     const c = JSON.stringify(chunk.map((id) => ({ id: Number(id) })));
-    const songs = await requestApi('/v3/song/detail', { c });
+    const songs = await requestApi('v3/song/detail', { c });
     tracks.push(...extractSongs(songs));
   }
   if (tracks.length === 0) {
@@ -444,7 +515,7 @@ export async function getPlayUrl(id: string, quality: MusicQuality = 'exhigh'): 
 
   let url: string | undefined;
   try {
-    const v1 = await requestApi('/song/enhance/player/url/v1', {
+    const v1 = await requestApi('song/enhance/player/url/v1', {
       ids: `[${id}]`,
       level: quality,
       encodeType: 'flac',
@@ -456,7 +527,7 @@ export async function getPlayUrl(id: string, quality: MusicQuality = 'exhigh'): 
     }
   }
   if (!url) {
-    const legacy = await requestApi('/song/enhance/player/url', {
+    const legacy = await requestApi('song/enhance/player/url', {
       ids: JSON.stringify([id]),
       br: QUALITY_BR[quality] ?? 128000,
     });
@@ -475,7 +546,7 @@ export async function getLyric(id: string): Promise<string> {
   if (!MUSIC_ID_RE.test(id)) {
     throw new MusicApiError('BAD_REQUEST', '歌曲 ID 无效');
   }
-  const data = await requestApi('/song/lyric', {
+  const data = await requestApi('song/lyric', {
     id,
     tv: -1,
     lv: -1,
@@ -483,6 +554,6 @@ export async function getLyric(id: string): Promise<string> {
     kv: -1,
     _nmclfl: 1,
   });
-  const lrc = isPlainObject(data.lrc) ? data.lrc : undefined;
+  const lrc = isPlainObject(data.lrc) ? data.lrc : null;
   return (lrc ? pickStr(lrc, ['lyric']) : undefined) ?? pickStr(data, ['lyric']) ?? '';
 }

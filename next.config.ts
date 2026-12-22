@@ -79,7 +79,7 @@ const nextConfig: NextConfig = {
     rules: {
       // 首帧脚本、字体与 Live2D 资源都以 ?url 引入，由 Turbopack 输出成带内容哈希的资源。
       // 注意：服务端模块里的 ?url 结果是 /server/assets/<name>（编译产物内部路径，直接请求 404），
-      // 要消费它的地方需归一成 /_next/static/media/<name>，见 src/app/browser-unsupported/route.ts。
+      // 要消费它的地方需归一成 /_next/static/media/<name>，见 src/app/browser-unsupported.html/route.ts。
       '*': {
         condition: {
           path: /src\/(?:assets\/fonts|scripts|vendor\/live2d\/assets)\//,

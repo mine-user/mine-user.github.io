@@ -62,12 +62,9 @@ const serwist = new Serwist({
   fallbacks: {
     entries: [
       {
-        // Pages（静态导出）启用 trailingSlash：子路径下离线页需补尾斜杠才与产物一致；
-        // 主站 basePath 为空串时保持原值。
-        url:
-          __BASE_PATH__ === ''
-            ? SITE_PWA.offlineUrl
-            : `${__BASE_PATH__}${SITE_PWA.offlineUrl}/`,
+        // 离线兜底页规范地址带尾斜杠（与 service-worker 预缓存条目保持一致）：
+        // 路由目录为 src/app/offline-fallback.html。
+        url: `${__BASE_PATH__}${SITE_PWA.offlineUrl}/`,
         matcher({ request }) {
           return request.destination === 'document';
         },

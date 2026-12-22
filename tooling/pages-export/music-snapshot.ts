@@ -1,10 +1,10 @@
 /**
  * GitHub Actions 定时快照：歌单 + 播放直链 + 歌词。
  *
- * 项目内直连网易云音乐（weapi），无需部署外部 API 服务。运行前配置服务端环境变量：
+ * 项目内直连网易云音乐（eapi），无需部署外部 API 服务。运行前配置服务端环境变量：
  *  - NETEASE_USER     = 网易云账号（手机号或邮箱）
  *  - NETEASE_PASSWORD = 账号密码
- *  - NETEASE_COOKIE   = 可选，直接指定登录 Cookie（设置后跳过账号登录）
+ *  - NETEASE_COOKIE   = 可选，直接指定登录 Cookie（设置后跳过账号登录；风控时推荐）
  *
  * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
  *

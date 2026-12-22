@@ -34,8 +34,12 @@ export const SITE_PWA = {
    */
   staticExportSwUrl: '/sw.js',
   scope: '/',
-  /** 文档请求离线且无缓存时的兜底页 */
-  offlineUrl: '/offline-fallback',
+  /**
+   * 文档请求离线且无缓存时的兜底页。路由目录为 src/app/offline-fallback.html，
+   * Next 按段名输出到 /offline-fallback.html；预缓存与 fallback 使用带尾斜杠的
+   * 规范地址（见 service-worker/[path]/route.ts 与 sw.ts），避免 404 或 301 重定向。
+   */
+  offlineUrl: '/offline-fallback.html',
   /**
    * 迁移期要注销的旧 SW 路径（按时间顺序：手写 sw.js、上一版 Serwist 目录、
    * 静态导出误注册的 route 地址）与旧手写缓存前缀。改名后旧地址不再提供

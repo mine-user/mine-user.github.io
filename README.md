@@ -54,7 +54,7 @@ bun run start             # next start
 
 ```
 src/
-├── app/                          # App Router 入口（api、serwist、offline-fallback、browser-unsupported 均为路由契约）
+├── app/                          # App Router 入口（api、serwist、offline-fallback.html、browser-unsupported.html 均为路由契约）
 ├── assets/fonts/                 # 随源码打包的字体，构建后输出到 /_next/static/media 并带内容哈希
 ├── components/
 │   ├── ui/                       # 基础 UI 与跨 feature 的通用 props 类型
@@ -144,16 +144,21 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 
 ### 音乐胶囊
 
-音乐胶囊对接网易云音乐在线歌单：项目内直接调用 `music.163.com` 的 weapi 接口（参数加密在
+音乐胶囊对接网易云音乐在线歌单：项目内直接调用网易云接口（eapi 加密，实现见
 `src/features/music/server/netease-crypto.ts`，无需额外部署 API 服务）。曲目列表、播放链接与歌词
 均由服务端按需拉取，音频流由浏览器直连网易云 CDN（不经过本站函数，避免 4.5MB 响应体上限）。
 配置集中在 [`src/config/site/music.ts`](./src/config/site/music.ts)，不需要改播放器组件。
 
 #### 鉴权方式
 
-服务端用网易云账号（`NETEASE_USER` + `NETEASE_PASSWORD`，手机号或邮箱）通过 weapi 登录接口
+服务端用网易云账号（`NETEASE_USER` + `NETEASE_PASSWORD`，手机号或邮箱）通过 eapi 登录接口
 换取 Cookie（`MUSIC_U` / `__csrf` 等），在进程内缓存并自动附加到后续请求；遇到未登录错误
-（code 301/302）自动重新登录一次。也可以直接配置 `NETEASE_COOKIE` 跳过登录。
+（code 301/302）自动重新登录一次。请求统一携带桌面客户端设备 Cookie / header 与 NMTID，
+不发送空 `csrf_token`（空值会被网易判定为旧客户端，返回「请切换登录方式或升级版本」）。
+
+密码登录可能触发网易风控（如 `8821` 行为验证、`502 请切换登录方式或升级版本`），此时推荐
+在浏览器登录后复制 Cookie，配置 `NETEASE_COOKIE`（至少包含 `MUSIC_U=...`，有 `__csrf=...` 一并带上）
+跳过账号登录。
 
 #### 配置本站
 
@@ -176,7 +181,7 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
    |------|------|------|
    | `NETEASE_USER` | 建议 | 网易云账号（手机号或邮箱） |
    | `NETEASE_PASSWORD` | 建议 | 账号密码（明文，内部做 MD5，不落盘） |
-   | `NETEASE_COOKIE` | 可选 | 直接指定登录 Cookie（如 `MUSIC_U=...; __csrf=...`），设置后跳过登录 |
+   | `NETEASE_COOKIE` | 可选 | 直接指定登录 Cookie（如 `MUSIC_U=...; __csrf=...`），设置后跳过账号登录；密码登录被风控时推荐 |
    | `NETEASE_COUNTRY_CODE` | 可选 | 手机号登录国家码，默认 `86` |
 
    这些值只在服务端使用，不进客户端 bundle，切勿提交真实值。
@@ -196,7 +201,7 @@ Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词�
 **常见问题**
 
 - **播放器没有显示**：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是合法的纯数字歌单 ID，并在桌面宽度下查看；歌单为空时播放器会隐藏。
-- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）且账号可正常登录；歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
+- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）且账号可正常登录；若登录报「请切换登录方式或升级版本」或 `8821`，属于网易风控，请改用 `NETEASE_COOKIE`；歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
 - **歌词不显示**：部分曲目暂无同步歌词，播放器会提示「这首歌暂时没有同步歌词」。
 
 ---
@@ -255,8 +260,8 @@ Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词�
 离线能力由 [Serwist](https://serwist.pages.dev/docs/next/turbo) 提供（Next 16 默认 Turbopack，使用 `@serwist/turbopack` 集成）。所有 PWA 配置集中在 `src/config/site` 的 `SITE_PWA`：路径、主题色、图标、注册行为、SW 生命周期与 CSP 白名单都从这里读取，其他文件不再写死这些常量。
 
 - `src/app/sw.ts`：Service Worker 源码，使用 `defaultCache` 提供的 Next.js 推荐运行时策略（HTML/RSC 走 NetworkFirst，带 hash 的静态资源走 CacheFirst/StaleWhileRevalidate）；`/api/*` 被前置规则强制 NetworkOnly，不缓存支付与留言接口。
-- `src/app/service-worker/[path]/route.ts`：`createSerwistRoute` 在构建时用 esbuild 编译 `sw.ts`，注入 `.next/static`（含图标、启动图、字体）与 `/offline-fallback` 的预缓存清单，并从 `/service-worker/sw.js` 提供。目录名可自由改（改完同步 `SITE_PWA.swUrl` 即可，响应头路径由它派生），但 `[path]` 段名不能改：`createSerwistRoute` 固定返回 `{ path }` 并读取 `params.path`。
-- `src/app/offline-fallback/page.tsx`：文档请求离线且无缓存时的兜底页。
+- `src/app/service-worker/[path]/route.ts`：`createSerwistRoute` 在构建时用 esbuild 编译 `sw.ts`，注入 `.next/static`（含图标、启动图、字体）与 `/offline-fallback.html/` 的预缓存清单，并从 `/service-worker/sw.js` 提供。目录名可自由改（改完同步 `SITE_PWA.swUrl` 即可，响应头路径由它派生），但 `[path]` 段名不能改：`createSerwistRoute` 固定返回 `{ path }` 并读取 `params.path`。
+- `src/app/offline-fallback.html/page.tsx`：文档请求离线且无缓存时的兜底页（规范地址带尾斜杠 `/offline-fallback.html/`，与预缓存/fallback 条目一致，避免 404 或 301 重定向）。
 - `src/features/pwa/pwa-registration.tsx`：`PwaRegistration` 先注销浏览器中残留的 `/sw.js`、`/serwist/sw.js` 注册（清单见 `SITE_PWA.legacySwPaths`）并清理 `site-*` 旧缓存，再挂载 `SerwistProvider`；SW 目录改名或脚本删除后，旧 registration 不会继续尝试更新已不存在的地址。
 - `src/app/layout.tsx`：`SerwistProvider` 仅在生产环境注册 SW；关闭 `reloadOnOnline` 与 `cacheOnNavigation`，避免后台恢复/网络恢复时自动刷新造成白屏。
 - `next.config.ts`：用 `withSerwist` 包装配置，把 esbuild 声明为 `serverExternalPackages`；为 `/service-worker/:path*` 设置 `Content-Type`、永不缓存的 `Cache-Control` 与 SW 专用 CSP。SW 的 CSP 除 `default-src 'self'`、`script-src 'self'` 外，还必须显式放行 `connect-src`（统计域名、Vercel 与音乐 CDN），否则 Serwist 在 worker 内 fetch 跨域资源时会被 CSP 回退规则拦截。同名 CSP 头由 SW 专用规则后写覆盖通用页规则，最终只发一条。
@@ -292,7 +297,7 @@ Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词�
 
 DNS 已按线路决定访客走 DCDN 还是直连，两条路径最后都落在同一个 Vercel 部署、同一个主机名上，不存在可跳转的第二个目标。DCDN 的回源头也只有 uri、host、client_ip 等变量，**没有国家字段**。因此 `X-Site-Geo`、`site-region` Cookie、跨域跳转都不存在；分流异常先查 DNS，不要在 `proxy.ts` 里补规则。
 
-> 应用层保留的两类跳转都与地域无关：① 裸域 → www 的 308（按 host 归一化，确定且可缓存）；② UA 过旧时跳 `/browser-unsupported` 的 307（显式 `Cache-Control: no-store`，避免共享缓存把跳转错发给其它 UA 的访客）。被误判的用户可点兜底页「仍要继续访问」逃生。
+> 应用层保留的两类跳转都与地域无关：① 裸域 → www 的 308（按 host 归一化，确定且可缓存）；② UA 过旧时跳 `/browser-unsupported.html` 的 307（显式 `Cache-Control: no-store`，避免共享缓存把跳转错发给其它 UA 的访客）。被误判的用户可点兜底页「仍要继续访问」逃生。
 
 ## 部署
 
@@ -366,14 +371,14 @@ curl -sI https://www.example.com/service-worker/sw.js | grep -ci "^content-secur
 
 # 6. UA 兜底跳转不可被共享缓存
 curl -sI -A "Mozilla/5.0 (Windows NT 6.1) Chrome/90.0 Safari/537.36" https://www.example.com/ | grep -i "^HTTP\|^location\|^cache-control"
-# 期望：307 → /browser-unsupported，且 Cache-Control: no-store
+# 期望：307 → /browser-unsupported.html，且 Cache-Control: no-store
 ```
 
 浏览器侧再确认：
 
 - DevTools → Application → Service Workers：`/service-worker/sw.js` 处于 Activated 状态；
 - DevTools → Application → Cache Storage：出现 Serwist 的预缓存及 `pages*` / `next-*` 缓存；
-- Network 面板：`/service-worker/sw.js` 永远不是 from disk cache；断网刷新首页仍能渲染，未缓存路由显示 `/offline-fallback` 兜底页；
+- Network 面板：`/service-worker/sw.js` 永远不是 from disk cache；断网刷新首页仍能渲染，未缓存路由显示 `/offline-fallback.html/` 兜底页；
 - 境内/境外访问地址栏始终是同一个域名，没有跨域跳转。
 
 ## 常见问题

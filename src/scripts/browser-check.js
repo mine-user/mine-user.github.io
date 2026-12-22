@@ -13,6 +13,7 @@
       /(bot|crawl|spider|slurp|facebookexternalhit|lighthouse|pagespeed|headlesschrome)/i;
 
     var p = window.location && window.location.pathname || '';
+    /* 规范路径 /browser-unsupported.html 及其带尾斜杠形式都跳过，避免死循环 */
     if (p.indexOf('/browser-unsupported') === 0) return;
 
     var ua = window.navigator && window.navigator.userAgent || '';
@@ -20,7 +21,7 @@
 
     function redirect() {
       if (window.location) {
-        window.location.replace('/browser-unsupported?from=runtime-check');
+        window.location.replace('/browser-unsupported.html?from=runtime-check');
       }
     }
 
