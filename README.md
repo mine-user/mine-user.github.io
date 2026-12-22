@@ -150,7 +150,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 |------|------|------|
 | `identity.ts` | `SITE_URL`、`SITE_HOSTNAME`、`SITE_DOMAIN`、`SITE_WWW_REDIRECT`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_USER_AGENT`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡片尺寸与 Apple 启动图设备表（纯数据） |
-| `assets.ts` | `SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物；只被 metadata / manifest / sitemap 引用 |
+| `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物；只被 metadata / manifest / sitemap 引用 |
 | `analytics.ts` | `SITE_ANALYTICS_ENABLED`（当前 `false`）、`SITE_ANALYTICS_URL`、`SITE_ANALYTICS_WEBSITE_ID`、`SITE_ANALYTICS_DOMAINS` | Umami 统计开关与配置 |
 | `donation.ts` | `DONATION_MIN_AMOUNT`、`DONATION_MAX_AMOUNT`、`DONATION_SUBJECT` | 打赏金额档位与订单标题 |
 | `cdn.ts` | `SITE_CDN_CACHE`、`SITE_DCDN_ORIGIN` | CDN 缓存头策略（SW / API）与 DCDN 回源头约定 |
@@ -236,7 +236,7 @@ src/
 ├── types/                        # 第三方模块类型补丁
 └── vendor/                       # 内置应用依赖与 Live2D Core / 模型资源
 music-source/                     # 本地音乐导入源目录（每首歌一个子文件夹：授权音频 / 歌词 / 封面 / 元数据，见目录内 README）
-public/                           # 仅保留 favicon.ico；public/music/ 为生成曲库（已 .gitignore：audio / covers / lyrics + playlist.json / lyrics.json）
+public/music/                     # 生成曲库（已 .gitignore：audio / covers / lyrics + playlist.json / lyrics.json）；favicon 在 src/assets/favicon.ico
 tooling/
 ├── checks/                       # 校验脚本（vendor-contract 等）
 ├── music/                        # import-local.ts（本地音乐导入与清单生成）

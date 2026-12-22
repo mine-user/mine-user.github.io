@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from 'next';
 import {
   SITE_APPLE_SPLASH_SCREENS,
   SITE_AUTHOR_NAME,
-  SITE_BASE_PATH,
   SITE_DESCRIPTION,
   SITE_JOB_TITLE,
   SITE_KEYWORDS,
@@ -18,6 +17,7 @@ import {
 } from '@/config/site';
 import {
   SITE_APPLE_TOUCH_ICONS,
+  SITE_FAVICON_PATH,
   SITE_ICON_192_PATH,
   SITE_SOCIAL_IMAGE,
   splashImagePath,
@@ -93,11 +93,10 @@ export const siteMetadata: Metadata = {
     canonical: '/',
   },
   icons: {
-    // favicon 不能依赖 src/app/favicon.ico 的文件约定：Next 16 静态导出下
-    // 不会注入 <link rel="icon">，且其产物路径不含 basePath（Pages 上 404）。
-    // 改为 public/favicon.ico + 显式声明，路径随 SITE_BASE_PATH 自动适配
-    // 主站（/favicon.ico）与 Pages（/<repo>/favicon.ico）两种部署。
-    icon: `${SITE_BASE_PATH}/favicon.ico`,
+    // favicon 随图标一起从 src/assets/favicon.ico 静态导入（构建产物带内容哈希，
+    // 路径随 SITE_BASE_PATH 输出），这里显式声明以避免依赖 src/app/favicon.ico
+    // 文件约定在静态导出下的注入差异。
+    icon: SITE_FAVICON_PATH,
     apple: SITE_APPLE_TOUCH_ICONS,
   },
   manifest: '/manifest.webmanifest',

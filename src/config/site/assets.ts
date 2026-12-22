@@ -6,13 +6,13 @@
  *
  * 本文件只被 metadata / manifest / sitemap 等构建期模块引用，
  * 不能进入 Service Worker 的依赖图（sw.ts → pwa.ts）：SW 由 esbuild
- * 单独编译，无法处理 png import，故 pwa.ts 保持纯字符串配置。
+ * 单独编译，无法处理图片 import，故 pwa.ts 保持纯字符串配置。
  *
- * favicon 在 public/favicon.ico，由 metadata.icons 以 SITE_BASE_PATH
- * 派生路径显式声明（文件约定的自动 link 在静态导出下不注入），见
- * src/config/seo/metadata.ts。
+ * favicon 与图标一样随源码放在 src/assets，由 metadata.icons 显式声明
+ * 构建后的带哈希 URL，见 src/config/seo/metadata.ts。
  */
 import { SPLASH_IMAGES } from '@/assets/launch';
+import favicon from '@/assets/favicon.ico';
 import appleTouch120 from '@/assets/icons/apple-touch-icon-120x120.png';
 import appleTouch152 from '@/assets/icons/apple-touch-icon-152x152.png';
 import appleTouch167 from '@/assets/icons/apple-touch-icon-167x167.png';
@@ -24,6 +24,9 @@ import screenshotDesktop from '@/assets/social/screenshot-desktop.png';
 import screenshotMobile from '@/assets/social/screenshot-mobile.png';
 
 import { SITE_SOCIAL_IMAGE_SIZE } from './seo';
+
+/** 站点 favicon（src/assets/favicon.ico），静态导入后由构建器输出带哈希路径 */
+export const SITE_FAVICON_PATH = favicon.src;
 
 /** 192×192 图标，同时作为 PWA 最小图标与 JSON-LD 人物头像 */
 export const SITE_ICON_192_PATH = icon192.src;
