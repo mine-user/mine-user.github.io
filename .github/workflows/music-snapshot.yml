@@ -1,6 +1,8 @@
 # 音乐快照：歌单 + 播放直链 + 歌词。
-# GitHub Actions 每 6 小时用网易云登录态在项目内直连网易云音乐（eapi 加密，无需外部 API 服务）
+# GitHub Actions 每 15 分钟用网易云登录态在项目内直连网易云音乐（eapi 加密，无需外部 API 服务）
 # 生成 public/music-data/{playlist,play-urls,lyrics}.json，推送触发 Pages 重建（main.yml）。
+# play-urls.json 是带登录态解析的真实 CDN 直链（有效期约 26~28 分钟，会员曲可播放），
+# 因此每 15 分钟刷新一次保持新鲜；提交信息带 [skip release] 跳过 Auto Release 发版。
 #
 # 前置配置：仓库 Settings → Secrets and variables → Actions 添加（Secrets 或 Variables 均可，
 # 同名时 Secrets 优先）：
@@ -17,7 +19,7 @@ name: Music snapshot
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -86,7 +88,7 @@ jobs:
             echo "快照无变化，跳过提交"
             exit 0
           fi
-          git commit -m "chore(music): refresh NetEase music snapshot"
+          git commit -m "chore(music): refresh NetEase music snapshot [skip release]"
           for i in 1 2 3; do
             git fetch origin main
             if git rebase origin/main && git push origin HEAD:main; then

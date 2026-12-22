@@ -35,16 +35,20 @@ const playEndpoint = (id: string) =>
 const lyricEndpoint = (id: string) =>
   `/api/music/lyric?id=${encodeURIComponent(id)}`;
 
-// 播放直链快照（GitHub Actions 每 6h 刷新，见 music-snapshot.yml）：
+// 播放直链快照（GitHub Actions 每 15 分钟刷新，见 music-snapshot.yml）：
 // 模块级缓存，避免每首歌重复拉取；加载失败记为 null 不再重试（下次整页导航时重新尝试）。
 let playUrlsSnapshot: Record<string, string> | null | undefined;
-const loadPlayUrlsSnapshot = async (): Promise<Record<string, string> | null> => {
-  if (playUrlsSnapshot !== undefined) return playUrlsSnapshot;
+/** 加载播放直链快照；force=true 时强制绕过缓存重新拉取（用于直链过期/播放失败时获取最新快照） */
+const loadPlayUrlsSnapshot = async (force = false): Promise<Record<string, string> | null> => {
+  if (!force && playUrlsSnapshot !== undefined) return playUrlsSnapshot;
   try {
-    const res = await fetch(`${SITE_BASE_PATH}/music-data/play-urls.json`, { cache: 'no-store' });
+    // 带时间戳查询参数绕过 DCDN / 浏览器缓存，确保拿到最新快照
+    const res = await fetch(`${SITE_BASE_PATH}/music-data/play-urls.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
     playUrlsSnapshot = res.ok ? ((await res.json()) as Record<string, string>) : null;
   } catch {
-    playUrlsSnapshot = null;
+    playUrlsSnapshot = playUrlsSnapshot ?? null;
   }
   return playUrlsSnapshot;
 };
@@ -296,6 +300,8 @@ export const MusicPlayer: React.FC = () => {
   const failedSrcRef = useRef(new Set<string>());
   /** 已尝试过公开外链兜底的曲目，避免同一首歌无限重试 */
   const fallbackTriedRef = useRef(new Set<string>());
+  /** 已强制刷新过快照直链的曲目，避免同一首歌无限重试 */
+  const snapshotRefreshTriedRef = useRef(new Set<string>());
 
   const [isDesktop, setIsDesktop] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -404,17 +410,24 @@ export const MusicPlayer: React.FC = () => {
       let resolved = false;
       let rateLimited = false;
       let retryAfterSec = 0;
-      // Pages：播放直链只用定时快照（GitHub Actions 每 6h 刷新）；
-      // 未命中（快照过期 / 未配置）直接按解析失败处理。
+      // Pages：播放直链优先用定时快照（GitHub Actions 每 15 分钟刷新）；
+      // 未命中（快照过期 / 未配置）时强制刷新一次最新快照，仍失败则改用公开外链。
       if (STATIC_API_PREFIX) {
         const snapshot = await loadPlayUrlsSnapshot();
         const snapshotUrl = snapshot?.[id];
         resolvingSrcRef.current.delete(id);
         if (cancelled) return;
-        // 快照直链带约 26~28 分钟的过期时间戳，过期后请求 CDN 会失败（net::ERR_FAILED）；
-        // 过期或缺失时改用公开外链，每次播放由网易实时 302 到新鲜 CDN 直链。
+        // 快照直链带约 26~28 分钟的过期时间戳（工作流每 15 分钟刷新）；仍新鲜则直接使用。
         if (snapshotUrl && isPlayUrlFresh(snapshotUrl)) {
           setSrcById((prev) => ({ ...prev, [id]: snapshotUrl }));
+          return;
+        }
+        // 过期或缺失：强制重新拉取一次最新快照（绕过缓存），拿到新鲜直链则重试
+        const latest = await loadPlayUrlsSnapshot(true);
+        const latestUrl = latest?.[id];
+        if (cancelled) return;
+        if (latestUrl && isPlayUrlFresh(latestUrl)) {
+          setSrcById((prev) => ({ ...prev, [id]: latestUrl }));
           return;
         }
         setSrcById((prev) => ({ ...prev, [id]: getOuterPlayUrl(id) }));
@@ -607,44 +620,66 @@ export const MusicPlayer: React.FC = () => {
     // 如果没有 currentSrc 或 tracks 为空，直接返回
     if (!currentSrc || tracks.length === 0) return;
 
-    // 直链失效（快照过期 / CDN 拒绝）时，先用公开外链兜底重试一次
-    if (currentId) {
-      const fallback = getOuterPlayUrl(currentId);
-      if (currentSrc !== fallback && !fallbackTriedRef.current.has(currentId)) {
-        fallbackTriedRef.current.add(currentId);
+    const id = currentId;
+    const src = currentSrc;
+
+    // 直链失效（过期 / CDN 拒绝）时的重试顺序：
+    //  1) 强制重新拉取最新快照，拿到不同的新鲜直链则重试（会员曲依赖这一步）；
+    //  2) 仍失败则用公开外链兜底重试一次（免费曲可用）；
+    //  3) 都失败才清除直链并自动切换下一首。
+    const tryFallback = async (): Promise<boolean> => {
+      if (!id) return false;
+      if (!snapshotRefreshTriedRef.current.has(id)) {
+        snapshotRefreshTriedRef.current.add(id);
+        const latest = await loadPlayUrlsSnapshot(true);
+        const next = latest?.[id];
+        if (next && next !== src && isPlayUrlFresh(next)) {
+          pendingPlayRef.current = true;
+          setSrcById((prev) => ({ ...prev, [id]: next }));
+          return true;
+        }
+      }
+      const fallback = getOuterPlayUrl(id);
+      if (src !== fallback && !fallbackTriedRef.current.has(id)) {
+        fallbackTriedRef.current.add(id);
         pendingPlayRef.current = true;
-        setSrcById((prev) => ({ ...prev, [currentId]: fallback }));
+        setSrcById((prev) => ({ ...prev, [id]: fallback }));
+        return true;
+      }
+      return false;
+    };
+
+    void (async () => {
+      if (await tryFallback()) return;
+
+      setPlaying(false);
+
+      // 清除本曲已失效的直链与失败标记，使其可被重新解析
+      if (id) {
+        setSrcById((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        failedSrcRef.current.delete(id);
+      }
+
+      consecutiveFailuresRef.current += 1;
+      if (consecutiveFailuresRef.current > tracks.length) {
+        setNotice('连续播放失败，请检查网络或曲目链接');
         return;
       }
-    }
 
-    setPlaying(false);
-
-    // 清除本曲已失效的直链与失败标记，使其可被重新解析
-    if (currentId) {
-      setSrcById((prev) => {
-        const next = { ...prev };
-        delete next[currentId];
-        return next;
-      });
-      failedSrcRef.current.delete(currentId);
-    }
-
-    consecutiveFailuresRef.current += 1;
-    if (consecutiveFailuresRef.current > tracks.length) {
-      setNotice('连续播放失败，请检查网络或曲目链接');
-      return;
-    }
-
-    // 优先切到未失败的免费曲，提高命中率；找不到再切任意未失败曲目
-    let next = pickNextTrack(index, 'free');
-    if (next < 0) next = pickNextTrack(index, 'any');
-    if (next >= 0) {
-      setNotice('播放失败，自动切换下一首');
-      switchTrack(next, true);
-      return;
-    }
-    setNotice('无可播放曲目');
+      // 优先切到未失败的免费曲，提高命中率；找不到再切任意未失败曲目
+      let next = pickNextTrack(index, 'free');
+      if (next < 0) next = pickNextTrack(index, 'any');
+      if (next >= 0) {
+        setNotice('播放失败，自动切换下一首');
+        switchTrack(next, true);
+        return;
+      }
+      setNotice('无可播放曲目');
+    })();
   }, [currentSrc, currentId, index, tracks, switchTrack, pickNextTrack]);
 
   const toggle = useCallback(() => {
@@ -917,6 +952,10 @@ export const MusicPlayer: React.FC = () => {
         }}
         onCanPlay={() => {
           consecutiveFailuresRef.current = 0;
+          if (currentId) {
+            fallbackTriedRef.current.delete(currentId);
+            snapshotRefreshTriedRef.current.delete(currentId);
+          }
         }}
         onEnded={() => {
           setPlaying(false);

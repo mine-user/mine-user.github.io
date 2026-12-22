@@ -210,8 +210,11 @@ GitHub Actions Secrets 的 `NETEASE_COOKIE` 即可跳过账号密码登录。
 - `GET /api/music/lyric?id=...` — LRC 歌词，边缘缓存 24 小时
 
 Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词读取 `public/music-data/*.json`
-定时快照（`tooling/pages-export/music-snapshot.ts`，由 `music-snapshot.yml` 每 6 小时使用
-`NETEASE_COOKIE`（或 `NETEASE_USER` / `NETEASE_PASSWORD`）刷新）。
+定时快照（`tooling/pages-export/music-snapshot.ts`）：`play-urls.json` 用登录态 Cookie 解析真实
+CDN 直链（有效期约 26~28 分钟，会员曲可正常播放），解析失败回退公开外链
+`music.163.com/song/media/outer/url?id=<id>.mp3`（免费曲可用）；因此 `music-snapshot.yml` 每 15 分钟
+刷新一次（使用 `NETEASE_COOKIE` 或 `NETEASE_USER` / `NETEASE_PASSWORD`，需为 VIP 账号），提交带
+`[skip release]` 跳过 Auto Release 发版；前端会在快照直链过期 / 播放失败时强制重新拉取快照并重试。
 
 **常见问题**
 

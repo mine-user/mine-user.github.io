@@ -7,11 +7,13 @@
  *  - NETEASE_COOKIE   = 可选，登录 Cookie（浏览器登录后复制；密码登录被风控时使用）
  *  - NETEASE_REAL_IP  = 可选，显式指定国内 IP（ENABLE_RANDOM_CN_IP 默认 true，会自动随机生成）
  *
- * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
+ * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 15 分钟）。
  *
  * 快照范围（Pages 前端 music-data/ 同源读取）：
  *  - playlist.json  歌单曲目列表；
- *  - play-urls.json 播放直链（有时效，按 id 映射）；
+ *  - play-urls.json 播放直链（按 id 映射）：用登录态（VIP Cookie）解析的真实 CDN 直链，
+ *                   有效期约 26~28 分钟，由 workflow 每 15 分钟刷新保持新鲜，会员曲可正常播放；
+ *                   解析失败时回退公开外链 outer/url（免费曲可用）；
  *  - lyrics.json    歌词（按 id 映射 LRC 原文）。
  *
  * 凭据安全：账号密码 / Cookie 只在构建期内存中使用，绝不写入任何产物。
@@ -31,6 +33,10 @@ import {
 const OUT_DIR = path.resolve(import.meta.dirname, '../../public/music-data');
 const REQUEST_DELAY_MS = 300;
 
+/** 网易云公开外链：每次播放 302 到新鲜 CDN 直链（免费曲可用，不可用曲 302 到 /404），长期有效 */
+const outerUrl = (id: string) =>
+  `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function writeJson(fileName: string, data: unknown): Promise<void> {
@@ -41,8 +47,8 @@ async function writeJson(fileName: string, data: unknown): Promise<void> {
 }
 
 /**
- * 读取现有 JSON 映射作为 baseline。本次解析失败的条目（VIP / 下架 / 上游临时异常）
- * 保留旧值，避免一次失败把仍可用的直链或歌词冲掉。
+ * 读取现有 JSON 映射作为 baseline。本次拉取失败的条目保留旧值，
+ * 避免一次失败把仍可用的歌词冲掉。
  */
 async function loadExistingMap(fileName: string): Promise<Record<string, string>> {
   try {
@@ -79,18 +85,20 @@ async function main(): Promise<void> {
     tracks.filter((track) => track.fee !== 'vip').length
   } / VIP ${tracks.filter((track) => track.fee === 'vip').length}）`);
 
-  // 播放直链与歌词：全量快照，以旧文件为 baseline 合并
-  const urls = { ...(await loadExistingMap('play-urls.json')) };
+  // 播放直链：优先用登录态解析真实 CDN 直链（会员曲可播放；直链有效期约 26~28 分钟，
+  // 由 workflow 每 15 分钟刷新保持新鲜）；解析失败时回退公开外链 outer/url。
+  // 歌词以旧文件为 baseline 合并，只补拉缺失的曲目。
+  const urls: Record<string, string> = {};
   const lyrics = { ...(await loadExistingMap('lyrics.json')) };
-  let failed = 0;
+  let urlFallback = 0;
   for (const [index, track] of tracks.entries()) {
     try {
       const url = await getPlayUrl(track.id, SITE_MUSIC.quality);
-      if (url) urls[track.id] = url;
-      else failed += 1;
+      urls[track.id] = url || outerUrl(track.id);
     } catch (error) {
-      failed += 1;
-      console.warn(`[music-snapshot] ${track.id} 播放直链解析失败`, error);
+      urlFallback += 1;
+      urls[track.id] = outerUrl(track.id);
+      console.warn(`[music-snapshot] ${track.id} 播放直链解析失败，回退公开外链`, error);
     }
     if (!lyrics[track.id]) {
       try {
@@ -107,7 +115,7 @@ async function main(): Promise<void> {
   }
   await writeJson('play-urls.json', urls);
   await writeJson('lyrics.json', lyrics);
-  console.log(`[music-snapshot] 直链：成功 ${Object.keys(urls).length} / 失败 ${failed}`);
+  console.log(`[music-snapshot] 播放直链：${Object.keys(urls).length} 首（回退外链 ${urlFallback} 首）`);
   console.log(`[music-snapshot] 歌词：共 ${Object.keys(lyrics).length} 首`);
 }
 

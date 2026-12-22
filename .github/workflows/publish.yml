@@ -15,7 +15,7 @@
 # 死循环防护（两道，别删）：
 #   本工作流会往 main 推提交。GITHUB_TOKEN 产生的事件不会再生成工作流运行，但这层保护
 #   换成 PAT 就失效；所以提交信息固定带 `[skip ci]`，并用 gate 作业跳过 HEAD 标题含
-#   [skip ci] 的运行。两道一起用才与 token 类型无关。
+#   [skip ci] 或 [skip release]（音乐快照自动提交）的运行。两道一起用才与 token 类型无关。
 #
 # 版本规则：沿用你的 patch 满 50 进位 minor、minor 满 50 进位 major；
 #   先剥掉 -prerelease / +build 后缀再比数值（否则 [ 1-0 -lt 50 ] 会报 integer expression
@@ -69,8 +69,8 @@ jobs:
         run: |
           set -euo pipefail
           subject=$(git log -1 --format=%s)
-          if printf '%s' "$subject" | grep -q '\[skip ci\]'; then
-            echo "跳过：HEAD 是版本号自动提交「$subject」"
+          if printf '%s' "$subject" | grep -qE '\[skip (ci|release)\]'; then
+            echo "跳过：HEAD 是自动提交（版本号 / 音乐快照）「$subject」"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
