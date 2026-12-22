@@ -11,7 +11,7 @@
 - **联系表单**：react-hook-form + zod 校验，POST JSON Webhook 通知（自动适配飞书 / 钉钉 / 企微机器人，其余按通用 JSON 发送），带 IP 限流与蜜罐反滥用
 - **打赏**：微信支付 APIv3、支付宝 RSA2 聚合单码；弹窗只生成收款码，`/pay` 收银台识别微信 / 支付宝环境与已开通渠道；无状态订单令牌、回调验签并 Webhook 通知站长
 - **PWA**：可安装、离线兜底页与静态资源预缓存（Serwist），适配 iOS 主屏幕与桌面 WCO
-- **音乐胶囊**：右下角悬浮播放器，只播放本地曲库（`public/music/` 音频 / 封面 / 歌词，由 `bun run music:import` 导入生成清单），不请求任何三方音乐平台，支持同步 LRC 歌词
+- **音乐胶囊**：右下角悬浮播放器，只播放本地曲库（`public/music/` 是 `bun run music:import` 从 `music-source/` 生成的目录，已 `.gitignore`；`dev`/`build` 前自动生成），不请求任何三方音乐平台，支持同步 LRC 歌词
 - **统计**：Umami 自建统计（`SITE_ANALYTICS_ENABLED` 开关，当前关闭）；Vercel 部署时额外注入 Vercel Analytics / Speed Insights
 - **SEO**：Metadata API、`robots.ts`、`sitemap.ts`、OG 分享图、JSON-LD 结构化数据、QQ 分享 Microdata
 - **兼容兜底**：UA 过旧 307 跳转 `/browser-unsupported.html`（零 JS 提示页）；裸域 308 归一化到 www；CSP 与 DCDN 真实 IP 校验
@@ -118,7 +118,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ### 本地音乐
 
-音乐胶囊改为纯本地曲库，不再读取任何三方音乐平台，也没有对应环境变量。把拥有版权或已授权再分发的音频、封面、歌词按**每首歌一个子文件夹**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），运行 `bun run music:import` 复制到 `public/music/` 并生成清单与歌词映射；详见「音乐胶囊」章节。
+音乐胶囊改为纯本地曲库，不再读取任何三方音乐平台，也没有对应环境变量。把拥有版权或已授权再分发的音频、封面、歌词按**每首歌一个子文件夹**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`）；`public/music/` 是生成目录（已 `.gitignore`，不随仓库提交），`bun run dev` / `bun run build` 前会自动执行 `bun run music:import` 生成清单与歌词映射，也可手动运行；详见「音乐胶囊」章节。
 
 ### 构建 / 部署变量（CI 或平台自动注入）
 
@@ -180,13 +180,13 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ### 音乐胶囊（本地曲库）
 
-- 曲库目录：`public/music/`（随仓库发布，本地播放，不请求任何三方平台）：
+- 曲库目录：`public/music/`（由 `bun run music:import` 从 `music-source/` 生成，已 `.gitignore`、不随仓库提交；`dev`/`build` 前自动生成，本地播放，不请求任何三方平台）：
   - `audio/` 音频（`.mp3` / `.m4a` / `.aac` / `.ogg` / `.wav` / `.flac`），文件名（不含扩展名）即曲目 ID；
   - `audio/<id>.json` 可选元数据 `{ "title", "artist", "album" }`；
   - `covers/` 同名封面（`.jpg` / `.jpeg` / `.png` / `.webp`）；
   - `lyrics/` 同名歌词 `<id>.lrc`；
   - `playlist.json` 曲目清单、`lyrics.json` 歌词映射（均由导入脚本生成，不要手改）。
-- 导入器（`tooling/music/import-local.ts`）：把有授权的音频 / 歌词 / 封面 / 元数据按每首歌一个子文件夹放入 `music-source/<歌曲>/` 后运行 `bun run music:import`，脚本复制到 `public/music/` 并生成清单；只扫描现有曲库可运行 `bun tooling/music/import-local.ts --scan`。脚本**不做任何网络请求**，也不抓取任何三方音乐平台音频。
+- 导入器（`tooling/music/import-local.ts`）：把有授权的音频 / 歌词 / 封面 / 元数据按每首歌一个子文件夹放入 `music-source/<歌曲>/` 后运行 `bun run music:import`，脚本生成 `public/music/`（已 `.gitignore`，不随仓库提交；`dev`/`build` 前也会自动执行）；只扫描现有曲库可运行 `bun tooling/music/import-local.ts --scan`。脚本**不做任何网络请求**，也不抓取任何三方音乐平台音频。
 - 播放器（`src/features/music/music-player.tsx`）：读取 `/music/playlist.json`（带 `SITE_BASE_PATH` 前缀）并用本地 `<audio>` 播放；歌词按 `lyrics.json` 的 `id -> LRC` 映射解析；本地文件缺失或格式不支持时提示并自动切换下一首。
 - Service Worker：音频请求（`destination === 'audio'`）完全不经过 SW，交给浏览器原生缓存与 Range 请求处理。
 - 常见问题：
@@ -236,7 +236,7 @@ src/
 ├── types/                        # 第三方模块类型补丁
 └── vendor/                       # 内置应用依赖与 Live2D Core / 模型资源
 music-source/                     # 本地音乐导入源目录（每首歌一个子文件夹：授权音频 / 歌词 / 封面 / 元数据，见目录内 README）
-public/music/                     # 本地曲库（audio / covers / lyrics + 生成的 playlist.json / lyrics.json）
+public/                           # 仅保留 favicon.ico；public/music/ 为生成曲库（已 .gitignore：audio / covers / lyrics + playlist.json / lyrics.json）
 tooling/
 ├── checks/                       # 校验脚本（vendor-contract 等）
 ├── music/                        # import-local.ts（本地音乐导入与清单生成）
@@ -314,7 +314,7 @@ curl -s https://www.example.com/music/playlist.json | head -c 200
 - **改了配置不生效**：`src/config/site/` 在构建期求值，需要重新部署；境内还要等 DCDN 缓存过期或手动刷新。
 - **Umami 没有数据**：`SITE_ANALYTICS_ENABLED` 当前为 `false`（刻意关闭）；改成 `true` 并重新部署后才会加载统计脚本。
 - **音乐胶囊不显示 / 没声音**：
-  - 不显示：确认 `SITE_MUSIC.enabled` 为 `true`、桌面宽度（≥640px），且 `public/music/playlist.json` 非空（先执行 `bun run music:import` 导入有授权的本地音频）。
+  - 不显示：确认 `SITE_MUSIC.enabled` 为 `true`、桌面宽度（≥640px），且 `public/music/playlist.json` 非空（把有授权的歌曲放入 `music-source/<歌曲>/` 后执行 `bun run music:import`；`dev`/`build` 前会自动执行）。
   - 没声音 / 自动切歌：检查 `public/music/audio/` 下音频是否存在、格式是否被浏览器支持（推荐 mp3/m4a）；本地文件缺失会提示并自动跳过。
 - **Pages 与主站行为差异**：Pages 没有 `/api/*` 动态路由（打赏下单不可用，仅静态化捐赠渠道开关）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 时由浏览器直连飞书机器人 Webhook，未配置则禁用；音乐在两处都播放本地 `public/music/` 曲库。
 - **Pages 版留言提交失败**：先看弹窗里的提示（已映射飞书错误码：`19001` 地址无效、`19021` 签名校验失败、`19022` IP 白名单拦截、`19024` 关键词不匹配）；再检查 Actions 的 Pages 构建是否注入了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（构建期求值，改完变量需重新运行 `main.yml`）；若返回 `NETWORK_ERROR`，确认浏览器未被广告拦截器或 CSP 拦住 `https://open.feishu.cn`。

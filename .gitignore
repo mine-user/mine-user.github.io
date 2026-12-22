@@ -27,3 +27,6 @@ next-env.d.ts
 
 # local uploads
 .uploads/
+
+# generated local music library (bun run music:import)
+/public/music/

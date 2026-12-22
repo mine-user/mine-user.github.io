@@ -15,8 +15,8 @@
     "postcss": "$postcss"
   },
   "scripts": {
-    "dev": "bun run --bun next dev",
-    "build": "bun run --bun next build",
+    "dev": "bun run music:import && bun run --bun next dev",
+    "build": "bun run music:import && bun run --bun next build",
     "start": "bun run --bun next start",
     "type:check": "bun run --bun tsc --noEmit",
     "lint": "bun run --bun eslint .",

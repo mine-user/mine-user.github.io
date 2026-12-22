@@ -19,17 +19,89 @@ const COLOR_TOKEN = "color";
 const VAR_TOKEN = "var";
 const VAR_FUNCTION_TOKEN = "var(";
 const SPLIT_TOKEN = "${}";
-// Token patterns are applied one by one at the current cursor position
-// (sticky `y` flag) instead of one large alternation regex, avoiding
-// polynomial backtracking on malformed input.
-const CSS_VAR_PREFIX = /var\s*\(\s*--[\w-]+/iy;
-const HEX_COLOR = /#[\da-f]{3,8}/iy;
-const COLOR_FUNCTION = /(?:rgba?|hsla?)\([^)]*\)/iy;
-const NUMBER_TOKEN_VALUE = /-?(?:\d+(?:\.\d+)?|\.\d+)(?![a-z]*\()/iy;
-function matchAt(pattern, input, index) {
-    pattern.lastIndex = index;
-    const match = pattern.exec(input);
-    return match ? match[0] : null;
+// Token matching is done with linear character scans instead of regular
+// expressions, avoiding polynomial backtracking on malformed input.
+function isWhitespace(char) {
+    return char === " " || char === "\t" || char === "\n" || char === "\r" || char === "\f" || char === "\v";
+}
+function isWordOrDash(char) {
+    return (char >= "a" && char <= "z") || (char >= "A" && char <= "Z") || (char >= "0" && char <= "9") || char === "_" || char === "-";
+}
+function isLetter(char) {
+    return (char >= "a" && char <= "z") || (char >= "A" && char <= "Z");
+}
+function isHexDigit(char) {
+    return (char >= "0" && char <= "9") || (char >= "a" && char <= "f") || (char >= "A" && char <= "F");
+}
+function isDigit(char) {
+    return char >= "0" && char <= "9";
+}
+function matchCssVarPrefix(input, index) {
+    if (input.slice(index, index + 3).toLowerCase() !== "var")
+        return false;
+    let i = index + 3;
+    while (i < input.length && isWhitespace(input.charAt(i)))
+        i += 1;
+    if (input.charAt(i) !== "(")
+        return false;
+    i += 1;
+    while (i < input.length && isWhitespace(input.charAt(i)))
+        i += 1;
+    if (input.charAt(i) !== "-" || input.charAt(i + 1) !== "-")
+        return false;
+    return isWordOrDash(input.charAt(i + 2));
+}
+function matchHexColor(input, index) {
+    let i = index + 1;
+    while (i < input.length && i - (index + 1) < 8 && isHexDigit(input.charAt(i)))
+        i += 1;
+    if (i - (index + 1) < 3)
+        return null;
+    return input.slice(index, i);
+}
+function matchColorFunction(input, index, lastCloseParen) {
+    if (lastCloseParen < index)
+        return null;
+    const head = input.slice(index, index + 5).toLowerCase();
+    let openLen = 4;
+    if (!head.startsWith("rgb(") && !head.startsWith("hsl(")) {
+        if (!head.startsWith("rgba(") && !head.startsWith("hsla("))
+            return null;
+        openLen = 5;
+    }
+    const close = input.indexOf(")", index + openLen);
+    if (close === -1)
+        return null;
+    return input.slice(index, close + 1);
+}
+function matchNumberToken(input, index) {
+    let i = index;
+    if (input.charAt(i) === "-")
+        i += 1;
+    if (isDigit(input.charAt(i))) {
+        while (i < input.length && isDigit(input.charAt(i)))
+            i += 1;
+        if (input.charAt(i) === "." && isDigit(input.charAt(i + 1))) {
+            i += 1;
+            while (i < input.length && isDigit(input.charAt(i)))
+                i += 1;
+        }
+    }
+    else if (input.charAt(i) === "." && isDigit(input.charAt(i + 1))) {
+        i += 1;
+        while (i < input.length && isDigit(input.charAt(i)))
+            i += 1;
+    }
+    else {
+        return null;
+    }
+    // Original negative lookahead: (?![a-z]*\() with /i.
+    let look = i;
+    while (look < input.length && isLetter(input.charAt(look)))
+        look += 1;
+    if (input.charAt(look) === "(")
+        return null;
+    return input.slice(index, i);
 }
 function findMatchingParen(input, openIndex) {
     let depth = 0;
@@ -52,13 +124,14 @@ function findMatchingParen(input, openIndex) {
  * global regular expression.
  */
 function replaceComplexTokens(input, replacer) {
+    const lastCloseParen = input.lastIndexOf(")");
     let output = "";
     let index = 0;
     while (index < input.length) {
         const char = input.charAt(index);
         let token = null;
         if (char === "v" || char === "V") {
-            if (matchAt(CSS_VAR_PREFIX, input, index)) {
+            if (matchCssVarPrefix(input, index)) {
                 const open = input.indexOf("(", index);
                 const close = open >= 0 ? findMatchingParen(input, open) : -1;
                 if (close !== -1)
@@ -66,13 +139,13 @@ function replaceComplexTokens(input, replacer) {
             }
         }
         else if (char === "#") {
-            token = matchAt(HEX_COLOR, input, index);
+            token = matchHexColor(input, index);
         }
         else if (char === "r" || char === "R" || char === "h" || char === "H") {
-            token = matchAt(COLOR_FUNCTION, input, index);
+            token = matchColorFunction(input, index, lastCloseParen);
         }
-        else if (char === "-" || char === "." || (char >= "0" && char <= "9")) {
-            token = matchAt(NUMBER_TOKEN_VALUE, input, index);
+        else if (char === "-" || char === "." || isDigit(char)) {
+            token = matchNumberToken(input, index);
         }
         if (token !== null) {
             output += replacer(token);
