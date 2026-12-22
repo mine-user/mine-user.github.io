@@ -1,6 +1,7 @@
 # 音乐快照：歌单 + 播放直链 + 歌词。
 # GitHub Actions 每 15 分钟用网易云登录态在项目内直连网易云音乐（eapi 加密，无需外部 API 服务）
-# 生成 public/music-data/{playlist,play-urls,lyrics}.json，推送触发 Pages 重建（main.yml）。
+# 生成 public/music-data/{playlist,play-urls,lyrics}.json；快照提交后用 workflow_dispatch 主动触发
+# main.yml 重建 Pages（GITHUB_TOKEN 推送的提交不会自动触发其他 workflow）。
 # play-urls.json 是带登录态解析的真实 CDN 直链（有效期约 26~28 分钟，会员曲可播放），
 # 因此每 15 分钟刷新一次保持新鲜；提交信息带 [skip release] 跳过 Auto Release 发版。
 #
@@ -24,6 +25,8 @@ on:
 
 permissions:
   contents: write
+  # 快照提交后用 workflow_dispatch 触发 main.yml 重建 Pages（GITHUB_TOKEN 推送不会触发其他 workflow）
+  actions: write
 
 # 同一时间只跑一个快照，避免并发提交冲突
 concurrency:
@@ -80,12 +83,14 @@ jobs:
       # 推送前先 fetch + rebase origin/main：快照运行期间 main 可能被 Auto Release
       # 的版本号提交推进，直接 push 会被拒绝（non-fast-forward）；失败时最多重试 3 次。
       - name: 有变化才提交推送
+        id: push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/music-data
           if git diff --cached --quiet -- public/music-data; then
             echo "快照无变化，跳过提交"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git commit -m "chore(music): refresh NetEase music snapshot [skip release]"
@@ -93,6 +98,7 @@ jobs:
             git fetch origin main
             if git rebase origin/main && git push origin HEAD:main; then
               echo "推送成功（第 $i 次尝试）"
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             # rebase 冲突或中途失败时清理状态，避免影响下一次重试
@@ -102,5 +108,12 @@ jobs:
             echo "推送被拒或 rebase 失败（第 $i 次），5 秒后重试..."
             sleep 5
           done
-          echo "推送失败：重试 3 次仍未成功"
+          echo "推送失败：重试 3 次仍未成功（远端可能被并发推进；下次运行会按「计算新版本号」自动补号继续）"
           exit 1
+
+      # GITHUB_TOKEN 推送的提交不会触发其他 workflow，因此快照推送后显式触发 main.yml 重建 Pages
+      - name: 触发 Pages 重新部署
+        if: steps.push.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run main.yml --ref main
