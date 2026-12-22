@@ -102,7 +102,7 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 | `cdn.ts` | `SITE_CDN_CACHE` | CDN 缓存策略 |
 | `pwa.ts` | `SITE_PWA` | SW 路径、主题色、注册行为、CSP 白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS` | 浏览器最低版本 |
-| `music.ts` | `SITE_MUSIC` | QQ 音乐在线歌单配置 |
+| `music.ts` | `SITE_MUSIC` | 网易云音乐在线歌单配置 |
 
 **公开信息进文件，密钥进环境变量**。`src/config/site` 会被客户端组件引用，切勿写入任何密钥。图片只允许在 `assets.ts` 里 import：该文件不进客户端 bundle，也不进 `sw.ts` 的依赖链（`pwa.ts` 必须保持零静态资源）。
 
@@ -144,11 +144,18 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
 
 ### 音乐胶囊
 
-音乐胶囊对接 QQ 音乐在线歌单：曲目列表、播放链接与歌词均由服务端按需从 QQ 官方接口拉取，
-音频流由浏览器直连 QQ CDN（不经过本站函数，避免 4.5MB 响应体上限）。配置集中在
-[`src/config/site/music.ts`](./src/config/site/music.ts)，不需要改播放器组件。
+音乐胶囊对接网易云音乐在线歌单：项目内直接调用 `music.163.com` 的 weapi 接口（参数加密在
+`src/features/music/server/netease-crypto.ts`，无需额外部署 API 服务）。曲目列表、播放链接与歌词
+均由服务端按需拉取，音频流由浏览器直连网易云 CDN（不经过本站函数，避免 4.5MB 响应体上限）。
+配置集中在 [`src/config/site/music.ts`](./src/config/site/music.ts)，不需要改播放器组件。
 
-#### 配置歌单
+#### 鉴权方式
+
+服务端用网易云账号（`NETEASE_USER` + `NETEASE_PASSWORD`，手机号或邮箱）通过 weapi 登录接口
+换取 Cookie（`MUSIC_U` / `__csrf` 等），在进程内缓存并自动附加到后续请求；遇到未登录错误
+（code 301/302）自动重新登录一次。也可以直接配置 `NETEASE_COOKIE` 跳过登录。
+
+#### 配置本站
 
 1. 打开 `src/config/site/music.ts`，修改 `SITE_MUSIC`：
 
@@ -156,28 +163,40 @@ LICENSE                           # 代码开源协议（BSD-3-Clause）
    export const SITE_MUSIC = {
      // 关闭后播放器不渲染，/api/music/* 也会返回 404
      enabled: true,
-     // QQ 音乐歌单 ID（纯数字）：在歌单页 URL 的 disstid 参数中获取
-     playlistId: '7011264340',
-     // 音质：128 / 320 / m4a 免费；ape / flac 需配置 QQ_MUSIC_COOKIE（VIP 账号）
-     quality: '128',
+     // 网易云音乐歌单 ID（纯数字）：歌单页 URL 的 id 参数，替换为你的歌单
+     playlistId: '24381616',
+     // 音质：standard / higher / exhigh / lossless / hires（受账号会员权益限制）
+     quality: 'exhigh',
    } as const;
    ```
 
-2. （可选）在 `.env.local` 或部署平台环境变量里配置 `QQ_MUSIC_COOKIE`，解锁高音质与 VIP 曲目。
-   Cookie 只在服务端使用，不进客户端 bundle。
+2. 在 `.env.local` 或部署平台环境变量里配置网易云账号：
+
+   | 变量 | 必填 | 说明 |
+   |------|------|------|
+   | `NETEASE_USER` | 建议 | 网易云账号（手机号或邮箱） |
+   | `NETEASE_PASSWORD` | 建议 | 账号密码（明文，内部做 MD5，不落盘） |
+   | `NETEASE_COOKIE` | 可选 | 直接指定登录 Cookie（如 `MUSIC_U=...; __csrf=...`），设置后跳过登录 |
+   | `NETEASE_COUNTRY_CODE` | 可选 | 手机号登录国家码，默认 `86` |
+
+   这些值只在服务端使用，不进客户端 bundle，切勿提交真实值。
 
 3. 保存后运行 `bun run dev`，在桌面宽度页面检查播放器、播放、封面和歌词。
 
 同源接口（浏览器受页面 CSP `connect-src 'self'` 限制，只能请求这些同源地址）：
 
-- `GET /api/music/playlist` — 歌单曲目（songmid / 标题 / 歌手 / 封面），边缘缓存 1 小时
-- `GET /api/music/play?songmid=...` — 解析播放直链，按客户端限流（每分钟 30 次），边缘缓存 30 分钟
-- `GET /api/music/lyric?songmid=...` — LRC 歌词（上游 base64 解码），边缘缓存 24 小时
+- `GET /api/music/playlist` — 歌单曲目（id / 标题 / 歌手 / 封面），边缘缓存 1 小时
+- `GET /api/music/play?id=...` — 解析播放直链，按客户端限流（每分钟 30 次），边缘缓存 30 分钟
+- `GET /api/music/lyric?id=...` — LRC 歌词，边缘缓存 24 小时
+
+Pages 静态托管版不运行服务端函数，歌单 / 播放直链 / 歌词读取 `public/music-data/*.json`
+定时快照（`tooling/pages-export/music-snapshot.ts`，由 `music-snapshot.yml` 每 6 小时使用
+`NETEASE_USER` / `NETEASE_PASSWORD` 刷新）。
 
 **常见问题**
 
 - **播放器没有显示**：确认 `SITE_MUSIC.enabled` 为 `true`、`playlistId` 是合法的纯数字歌单 ID，并在桌面宽度下查看；歌单为空时播放器会隐藏。
-- **歌曲加载失败**：歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
+- **歌曲加载失败**：确认已配置 `NETEASE_USER` / `NETEASE_PASSWORD`（或 `NETEASE_COOKIE`）且账号可正常登录；歌单可能包含 VIP 或已下架曲目，播放器会自动跳过无法解析播放链接的曲目并切到下一首；连续多首失败时会暂停播放。
 - **歌词不显示**：部分曲目暂无同步歌词，播放器会提示「这首歌暂时没有同步歌词」。
 
 ---

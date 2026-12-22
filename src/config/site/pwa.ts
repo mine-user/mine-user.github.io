@@ -78,10 +78,6 @@ export const SITE_PWA = {
     script: [
       SITE_ANALYTICS_URL,
       'https://va.vercel-scripts.com',
-      // 音乐组件的浏览器端 JSONP（Pages 版歌词在线获取 client-qq-music.ts、
-      // 播放兜底 client-qq-vkey.ts）。c.y.qq.com 的歌单/歌词接口对非 y.qq.com
-      // Referer 返回 invalid referer，已弃用不再放行。
-      'https://u.y.qq.com',
     ],
     frame: [],
     connectShared: [
@@ -90,11 +86,8 @@ export const SITE_PWA = {
       'https://va.vercel-scripts.com',
     ],
     connectSwOnly: [
-      'https://*.stream.qqmusic.qq.com',
-      'https://*.music.tc.qq.com',
-      'https://*.tc.qq.com',  
-      'https://y.gtimg.cn',
-      'https://*.gtimg.cn',
+      // 网易云音乐 CDN（音频直链与封面图床）
+      'https://*.126.net',
     ],
   },
 } as const;

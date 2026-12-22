@@ -1,29 +1,26 @@
 /**
- * GitHub Actions 定时快照：歌单 + 播放直链（vkey）。
+ * GitHub Actions 定时快照：歌单 + 播放直链 + 歌词。
  *
- * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，
- * cron 每 6 小时），QQ_MUSIC_COOKIE 由仓库 Secrets 经 workflow env 注入。
+ * 项目内直连网易云音乐（weapi），无需部署外部 API 服务。运行前配置服务端环境变量：
+ *  - NETEASE_USER     = 网易云账号（手机号或邮箱）
+ *  - NETEASE_PASSWORD = 账号密码
+ *  - NETEASE_COOKIE   = 可选，直接指定登录 Cookie（设置后跳过账号登录）
+ *
+ * 运行方式：bun tooling/pages-export/music-snapshot.ts（见 music-snapshot.yml，cron 每 6 小时）。
  *
  * 快照范围（Pages 前端 music-data/ 同源读取）：
- *  - playlist.json  歌单曲目列表（游客 JSONP 已被 QQ 的 Referer/模块校验
- *                   阻断 —— c.y.qq.com 返回 invalid referer、musicu.fcg 的
- *                   GetDissInfo 返回 500003，实测见 docs，必须服务端拉取）；
- *  - play-urls.json 全量播放直链（vkey 有时效约数小时；免费曲的浏览器端
- *                   游客解析也已失效 —— musicu.fcg 对无签名/非授信环境返回
- *                   104009/1000，实测见 docs —— 因此免费+VIP 一并快照）。
- *  歌词不在快照内：musicu.fcg 的 PlayLyricInfo 实测对 github.io Referer
- *  宽松，前端 JSONP 实时获取（src/features/music/client-qq-music.ts）。
+ *  - playlist.json  歌单曲目列表；
+ *  - play-urls.json 播放直链（有时效，按 id 映射）；
+ *  - lyrics.json    歌词（按 id 映射 LRC 原文）。
  *
- * Cookie 安全：QQ_MUSIC_COOKIE 只存 GitHub Secrets，解析出的直链是短时效
- * 签名链接，Cookie 本体绝不写入任何产物。
- *
- * 风险控制：逐首间隔 300ms，全量 592 首 ≈ 5 分钟。
+ * 凭据安全：账号密码 / Cookie 只在构建期内存中使用，绝不写入任何产物。
+ * 风险控制：逐首间隔 300ms。
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SITE_MUSIC } from '../../src/config/site/music';
-import { getPlayUrl, getPlaylistTracks } from '../../src/features/music/server/qq-music-api';
+import { getLyric, getPlayUrl, getPlaylistTracks } from '../../src/features/music/server/netease-api';
 
 const OUT_DIR = path.resolve(import.meta.dirname, '../../public/music-data');
 const REQUEST_DELAY_MS = 300;
@@ -38,13 +35,12 @@ async function writeJson(fileName: string, data: unknown): Promise<void> {
 }
 
 /**
- * 读取现有 play-urls.json 作为 baseline。本次解析失败的曲目（多为 VIP 曲，
- * 通常因 QQ_MUSIC_COOKIE 未配置/过期/非 VIP 账号）保留旧值，避免 Cookie 临时
- * 失效时把仍可用的 VIP 直链冲掉，导致 Pages 上 VIP 曲全部断播。
+ * 读取现有 JSON 映射作为 baseline。本次解析失败的条目（VIP / 下架 / 上游临时异常）
+ * 保留旧值，避免一次失败把仍可用的直链或歌词冲掉。
  */
-async function loadExistingPlayUrls(): Promise<Record<string, string>> {
+async function loadExistingMap(fileName: string): Promise<Record<string, string>> {
   try {
-    const raw = await readFile(path.join(OUT_DIR, 'play-urls.json'), 'utf8');
+    const raw = await readFile(path.join(OUT_DIR, fileName), 'utf8');
     const data = JSON.parse(raw) as unknown;
     if (data && typeof data === 'object' && !Array.isArray(data)) {
       const out: Record<string, string> = {};
@@ -60,9 +56,9 @@ async function loadExistingPlayUrls(): Promise<Record<string, string>> {
 }
 
 async function main(): Promise<void> {
-  const cookie = process.env.QQ_MUSIC_COOKIE?.trim() ?? '';
-  if (!cookie) {
-    console.log('[music-snapshot] 未配置 QQ_MUSIC_COOKIE，跳过快照（Pages 音乐将不可用：歌单/播放均无游客态获取路径，见文件头说明）');
+  const hasAccount = Boolean(process.env.NETEASE_USER?.trim() && process.env.NETEASE_PASSWORD?.trim());
+  if (!hasAccount && !process.env.NETEASE_COOKIE?.trim()) {
+    console.log('[music-snapshot] 未配置 NETEASE_USER / NETEASE_PASSWORD（或 NETEASE_COOKIE），跳过快照');
     return;
   }
   if (!SITE_MUSIC.enabled || !SITE_MUSIC.playlistId) {
@@ -77,26 +73,26 @@ async function main(): Promise<void> {
     tracks.filter((track) => track.fee !== 'vip').length
   } / VIP ${tracks.filter((track) => track.fee === 'vip').length}）`);
 
-  // 播放直链：全量快照（免费曲的游客 JSONP 解析也已失效，见文件头说明）。
-  // 以旧快照为 baseline 合并：本次解析成功的覆盖，失败的保留旧值（见
-  // loadExistingPlayUrls 注释），防止 QQ_MUSIC_COOKIE 临时失效时 VIP 直链被清空。
-  const urls: Record<string, string> = { ...(await loadExistingPlayUrls()) };
+  // 播放直链与歌词：全量快照，以旧文件为 baseline 合并
+  const urls = { ...(await loadExistingMap('play-urls.json')) };
+  const lyrics = { ...(await loadExistingMap('lyrics.json')) };
   let failed = 0;
-  let vipTotal = 0;
-  let vipOk = 0;
   for (const [index, track] of tracks.entries()) {
-    if (track.fee === 'vip') vipTotal += 1;
     try {
-      const url = await getPlayUrl(track.songmid, SITE_MUSIC.quality);
-      if (url) {
-        urls[track.songmid] = url;
-        if (track.fee === 'vip') vipOk += 1;
-      } else {
-        failed += 1;
-      }
+      const url = await getPlayUrl(track.id, SITE_MUSIC.quality);
+      if (url) urls[track.id] = url;
+      else failed += 1;
     } catch (error) {
       failed += 1;
-      console.warn(`[music-snapshot] ${track.songmid} 解析失败`, error);
+      console.warn(`[music-snapshot] ${track.id} 播放直链解析失败`, error);
+    }
+    if (!lyrics[track.id]) {
+      try {
+        const lyric = await getLyric(track.id);
+        if (lyric) lyrics[track.id] = lyric;
+      } catch (error) {
+        console.warn(`[music-snapshot] ${track.id} 歌词拉取失败`, error);
+      }
     }
     if ((index + 1) % 50 === 0) {
       console.log(`[music-snapshot] 进度 ${index + 1}/${tracks.length}`);
@@ -104,17 +100,9 @@ async function main(): Promise<void> {
     await sleep(REQUEST_DELAY_MS);
   }
   await writeJson('play-urls.json', urls);
+  await writeJson('lyrics.json', lyrics);
   console.log(`[music-snapshot] 直链：成功 ${Object.keys(urls).length} / 失败 ${failed}`);
-  if (vipTotal > 0) {
-    console.log(`[music-snapshot] VIP 曲：成功 ${vipOk}/${vipTotal}`);
-    if (vipOk === 0) {
-      console.warn(
-        '[music-snapshot] ⚠️ VIP 曲全部解析失败。Pages 环境下 VIP 曲播放依赖 QQ_MUSIC_COOKIE：'
-        + '请在 GitHub → Settings → Environments → music-snapshot → Secrets 配置 VIP 账号的完整 Cookie，'
-        + '否则 VIP 曲在 GitHub Pages 上无法播放（免费曲不受影响）。',
-      );
-    }
-  }
+  console.log(`[music-snapshot] 歌词：共 ${Object.keys(lyrics).length} 首`);
 }
 
 main().catch((error) => {

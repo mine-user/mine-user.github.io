@@ -12,8 +12,7 @@
  * 需要服务端（自建后端并以 NEXT_PUBLIC_API_BASE_URL 指向，见
  * docs/github-pages-deploy.md），否则 Pages 上支付请求 404。
  *
- * 音乐歌单/歌词不再预生成：前端改为 JSONP 直连 QQ 在线获取
- * （src/features/music/client-qq-music.ts，游客态即可）。
+ * 音乐歌单/歌词/播放地址由 music-snapshot.yml 定时快照生成，不在本脚本预生成。
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

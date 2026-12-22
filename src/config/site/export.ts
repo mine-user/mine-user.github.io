@@ -30,8 +30,8 @@ export const SITE_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 /**
  * Pages 版部署前缀。静态 API 仅剩捐赠渠道开关（generate-static-api.ts
  * 构建期写 out/api/donate/config.json，渠道开关取仓库 Secrets 的存在性）；
- * 音乐歌单/歌词/播放地址不预生成，前端 JSONP 直连 QQ 在线获取
- * （client-qq-music.ts / client-qq-vkey.ts，游客态）。
+ * 音乐歌单/歌词/播放地址在 Pages 版读取构建期定时快照（public/music-data/*.json，
+ * 由 music-snapshot.yml 通过网易云 API 服务生成）。
  * 主站 / 本地为空串（保持同源动态路由）。支付下单、留言等需要密钥与
  * 服务端状态的能力无法静态自建（见 docs/github-pages-deploy.md）。
  *

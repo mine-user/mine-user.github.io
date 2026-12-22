@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server';
 import { SITE_MUSIC } from '@/config/site';
 import {
   getPlayUrl,
-  QQMusicApiError,
-  SONGMID_RE,
-} from '@/features/music/server/qq-music-api';
+  MUSIC_ID_RE,
+  MusicApiError,
+} from '@/features/music/server/netease-api';
 import { jsonError, rateLimited } from '@/lib/http/api-response';
 import { resolveClientId } from '@/lib/http/client-ip';
 import { musicPlayRateLimiter } from '@/lib/http/rate-limit';
@@ -13,19 +13,19 @@ import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-/** 解析单首歌曲的播放直链。按客户端限流，防止同源接口被当作打 QQ 上游的放大器。 */
+/** 解析单首歌曲的播放直链。按客户端限流，防止同源接口被当作打上游的放大器。 */
 export async function GET(request: Request) {
-  const songmid = new URL(request.url).searchParams.get('songmid')?.trim();
-  if (!songmid || !SONGMID_RE.test(songmid)) {
-    return jsonError(400, 'BAD_REQUEST', '缺少或非法的 songmid');
+  const id = new URL(request.url).searchParams.get('id')?.trim();
+  if (!id || !MUSIC_ID_RE.test(id)) {
+    return jsonError(400, 'BAD_REQUEST', '缺少或非法的歌曲 id');
   }
 
-  const clientId = resolveClientId(request.headers) ?? `songmid:${songmid.slice(0, 12)}`;
+  const clientId = resolveClientId(request.headers) ?? `music:${id.slice(0, 12)}`;
   const rateLimit = musicPlayRateLimiter.check(clientId);
   if (!rateLimit.allowed) return rateLimited(rateLimit, '解析过于频繁，请稍后再试');
 
   try {
-    const url = await getPlayUrl(songmid, SITE_MUSIC.quality);
+    const url = await getPlayUrl(id, SITE_MUSIC.quality);
     return NextResponse.json(
       { url },
       {
@@ -35,10 +35,10 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    if (error instanceof QQMusicApiError) {
-      // 「该曲在当前地区/账号下无可播放音源」是正常业务结果，不是网关故障：
+    if (error instanceof MusicApiError) {
+      // 「该曲在当前账号下无可播放音源」是正常业务结果，不是网关故障：
       // 返回 200 + url:null，避免控制台把自动跳过刷成一片 502。
-      // 负结果禁止缓存，否则切换 Cookie / 地区后仍会在 CDN 上被压住。
+      // 负结果禁止缓存，否则切换账号 / 音质后仍会在 CDN 上被压住。
       if (error.code === 'NO_PLAY_URL') {
         return NextResponse.json(
           { url: null },
