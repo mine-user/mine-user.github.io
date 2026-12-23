@@ -447,11 +447,6 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
     window.location.href = DONATION_AGGREGATE_PAY_URL;
   };
 
-  const openInBrowser = () => {
-    trackEvent('donate-pay', { env: 'desktop-newtab' });
-    window.open(DONATION_AGGREGATE_PAY_URL, '_blank', 'noopener,noreferrer');
-  };
-
   const qrDataUrl = qr?.url === DONATION_AGGREGATE_PAY_URL ? qr.dataUrl : '';
   const qrFailed = qr?.url === DONATION_AGGREGATE_PAY_URL ? qr.failed : false;
 
@@ -495,7 +490,7 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
                   <div className="flex size-44 flex-col items-center justify-center gap-2 rounded-lg bg-white/10 px-3 text-center">
                     <IconCircleAlert className="size-6 text-[#ff8a8a]" />
                     <span className="text-xs text-white/60">
-                      二维码生成失败，请点击下方按钮在新窗口打开
+                      二维码生成失败，请刷新后重试
                     </span>
                   </div>
                 ) : (
@@ -505,10 +500,10 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
                 )}
                 <p className="flex items-center gap-1.5 text-sm text-white/60">
                   <IconQrCode className="size-4" />
-                  打开微信或支付宝扫一扫
+                  请使用手机微信或支付宝扫一扫
                 </p>
                 <p className="text-xs text-white/35">
-                  收款方：张文涛-工作室 · 金额可在付款时填写
+                  电脑端仅支持手机扫码支付 · 金额可在付款时填写
                 </p>
               </div>
             ) : (
@@ -531,15 +526,7 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
             >
               关闭
             </Button>
-            {env === 'desktop' ? (
-              <Button
-                type="button"
-                onClick={openInBrowser}
-                className="bg-[#0295e5] text-white shadow-[0_8px_24px_-8px_rgba(2_149_229_0.5)] hover:bg-[#0295e5]/90"
-              >
-                在浏览器打开
-              </Button>
-            ) : (
+            {env !== 'desktop' && (
               <Button
                 type="button"
                 onClick={goPay}
