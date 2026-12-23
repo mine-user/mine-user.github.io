@@ -9,7 +9,7 @@
 
 - **首页形象**：Live2D 看板形象（WebGL 检测 + SDK 动态加载）、视差背景、打字机式签名、全局自定义光标、首屏加载进度圈
 - **联系表单**：react-hook-form + zod 校验，POST JSON Webhook 通知（自动适配飞书 / 钉钉 / 企微机器人，其余按通用 JSON 发送），带 IP 限流与蜜罐反滥用
-- **打赏**：微信支付 APIv3、支付宝 RSA2 聚合单码；弹窗只生成收款码，`/pay` 收银台识别微信 / 支付宝环境与已开通渠道；无状态订单令牌、回调验签并 Webhook 通知站长
+- **打赏**：主站走微信支付 APIv3、支付宝 RSA2 聚合单码（`/pay` 收银台 + 回调验签 + Webhook 通知）；GitHub Pages 版改用聚合收款码（电脑端二维码、移动端识别环境跳转，纯静态）
 - **PWA**：可安装、离线兜底页与静态资源预缓存（Serwist），适配 iOS 主屏幕与桌面 WCO
 - **音乐胶囊**：右下角悬浮播放器，只播放本地曲库（`public/music/` 是 `bun run music:import` 从 `music-source/` 生成的目录，已 `.gitignore`；`dev`/`build` 前自动生成），不请求任何三方音乐平台，支持同步 LRC 歌词
 - **统计**：Umami 自建统计（`SITE_ANALYTICS_ENABLED` 开关，当前关闭）；Vercel 部署时额外注入 Vercel Analytics / Speed Insights
@@ -26,7 +26,7 @@
 | UI 组件 | Radix UI · lucide-react |
 | 表单 | react-hook-form · @hookform/resolvers · zod |
 | 通知 | 通用 HTTP Webhook · 飞书 / 钉钉 / 企微机器人协议适配 |
-| 打赏 | qrcode · 微信支付 APIv3 / 支付宝 RSA2 |
+| 打赏 | qrcode · 微信支付 APIv3 / 支付宝 RSA2 · Pages 聚合收款码 |
 | PWA | Serwist（`@serwist/turbopack`） |
 | 运行时 | Bun 1.4.x（`vercel.json` 的 `bunVersion` 锁定；CI 固定 1.4.5，不再依赖 Node.js） |
 | 部署 | Vercel 单源站 + 火山引擎 DCDN 境内加速 · GitHub Pages 静态导出 · GitHub Actions 自动发版 |
@@ -127,7 +127,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 | 变量 | 注入方 | 说明 |
 |------|--------|------|
 | `NEXT_STATIC_EXPORT` | GitHub Actions（`main.yml` 设为 `1`） | 开启静态导出：`output: 'export'` + `trailingSlash` + `basePath` |
-| `NEXT_PUBLIC_SITE_DEPLOY` | GitHub Actions（设为 `pages`） | 部署形态信号（客户端可见）；`pages` 时静态化捐赠渠道配置并启用 Pages 版留言直连 Webhook |
+| `NEXT_PUBLIC_SITE_DEPLOY` | GitHub Actions（设为 `pages`） | 部署形态信号（客户端可见）；`pages` 时打赏改用聚合收款码、启用 Pages 版留言直连 Webhook |
 | `NEXT_PUBLIC_BASE_PATH` | GitHub Actions（自定义域名设为空串） | 站点子路径前缀；未设置且处于静态导出时按 `GITHUB_REPOSITORY` 仓库名推导 |
 | `BUILD_ID` | GitHub Actions（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
 | `GITHUB_REPOSITORY` | GitHub Actions 内置 | 静态导出且未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
@@ -138,7 +138,6 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 | 工作流 | 位置 | 名称 | 用途 |
 |--------|------|------|------|
-| `main.yml`（Pages 部署） | Environment `pages-build` → Secrets | `WECHAT_MCH_ID`、`WECHAT_APP_ID`、`WECHAT_API_V3_KEY`、`WECHAT_CERT_SERIAL_NO`、`WECHAT_PRIVATE_KEY`、`WECHAT_PUBLIC_KEY_ID`、`WECHAT_PUBLIC_KEY`、`WECHAT_APP_SECRET`、`ALIPAY_APP_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY` | 构建期生成 `out/api/donate/config.json`（只输出渠道是否开通的布尔开关，密钥值不写入产物） |
 | `main.yml`（Pages 部署） | Environment `pages-build` → Secrets / Variables | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | Pages 版留言直连飞书机器人；**构建后内联进公开 JS，不是保密值** |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN`（`NPM_TOKEN` 复用） | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages 并创建 GitHub Release |
 
@@ -152,7 +151,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡片尺寸与 Apple 启动图设备表（纯数据） |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物；只被 metadata / manifest / sitemap 引用 |
 | `analytics.ts` | `SITE_ANALYTICS_ENABLED`（当前 `false`）、`SITE_ANALYTICS_URL`、`SITE_ANALYTICS_WEBSITE_ID`、`SITE_ANALYTICS_DOMAINS` | Umami 统计开关与配置 |
-| `donation.ts` | `DONATION_MIN_AMOUNT`、`DONATION_MAX_AMOUNT`、`DONATION_SUBJECT` | 打赏金额档位与订单标题 |
+| `donation.ts` | `DONATION_MIN_AMOUNT`、`DONATION_MAX_AMOUNT`、`DONATION_SUBJECT`、`DONATION_AGGREGATE_PAY_URL` | 打赏金额档位、订单标题与 Pages 版聚合收款码内容 |
 | `cdn.ts` | `SITE_CDN_CACHE`、`SITE_DCDN_ORIGIN` | CDN 缓存头策略（SW / API）与 DCDN 回源头约定 |
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | Pages 版留言直连 Webhook（`NEXT_PUBLIC_CONTACT_WEBHOOK_*` 客户端可见）与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`swUrl` / `staticExportSwUrl`）、`scope`、`offlineUrl`、迁移期旧 SW 清理清单、生命周期、`analyticsHostnames`、CSP 跨域白名单（`csp.script / frame / connectShared / connectSwOnly`） |
@@ -173,10 +172,8 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ### 打赏
 
-- 首页弹窗只校验金额并生成聚合收款码；手机端直接进入 `/pay` 收银台。
-- 收银台读取 `/api/donate/config` 后识别渠道：微信内置浏览器锁定微信 JSAPI、支付宝内锁定支付宝手机网站支付，其他浏览器展示已开通渠道。
-- 接口：`/api/donate/config`、`/api/donate/create`、`/api/donate/status`、`/api/donate/intent`、`/api/donate/cancel`、`/api/donate/notify`、`/api/donate/wechat/*`（微信网页授权）。
-- 启停渠道只需调整环境变量并重新部署；所有渠道都未开通时提示「打赏渠道暂未开通」。
+- **主站 / 本地**：首页弹窗校验金额并生成官方聚合收款码；手机端进入 `/pay` 收银台。收银台读取 `/api/donate/config` 后识别渠道：微信内置浏览器锁定微信 JSAPI、支付宝内锁定支付宝手机网站支付，其他浏览器展示已开通渠道。接口：`/api/donate/config`、`/api/donate/create`、`/api/donate/status`、`/api/donate/intent`、`/api/donate/cancel`、`/api/donate/notify`、`/api/donate/wechat/*`（微信网页授权）。启停渠道只需调整环境变量并重新部署；所有渠道都未开通时提示「打赏渠道暂未开通」。
+- **GitHub Pages**：改用站长上传的聚合收款码（`DONATION_AGGREGATE_PAY_URL`），电脑端生成二维码、移动端按 UA 识别微信/支付宝并跳转，纯静态、零后端；到账由付款 App 提示，本站不做站内确认。
 
 ### 音乐胶囊（本地曲库）
 
@@ -240,7 +237,6 @@ public/music/                     # 生成曲库（已 .gitignore：audio / cove
 tooling/
 ├── checks/                       # 校验脚本（vendor-contract 等）
 ├── music/                        # import-local.ts（本地音乐导入与清单生成）
-├── pages-export/                 # generate-static-api.ts（Pages 捐赠渠道开关）
 ├── postcss/                      # PostCSS 插件
 └── vendor/                       # 内置依赖同步与检查脚本
 .github/workflows/                # main.yml（Pages 部署）、publish.yml（自动发版）
@@ -252,7 +248,7 @@ next.config.ts · vercel.json · package.json · .env.local.example
 ### 架构总览：Vercel 单源站 + 火山 DCDN 境内加速 + GitHub Pages 静态版
 
 - **Vercel 单源站**：完整 Next.js 应用（含 `/api/*` 动态路由），全站只构建、部署一次。境内访客由 DNS 中国内地线路进入火山引擎 DCDN，DCDN 回源 Vercel；境外访客直连 Vercel。
-- **GitHub Pages 静态导出**（`main.yml`）：`output: 'export'` 构建，无 `/api` 动态路由；打赏下单等需要服务端的能力不可用（仅静态化捐赠渠道开关 `out/api/donate/config.json`）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 后由浏览器直连飞书机器人 Webhook（未配置则禁用）；音乐播放本地 `public/music/` 曲库。
+- **GitHub Pages 静态导出**（`main.yml`）：`output: 'export'` 构建，无 `/api` 动态路由；打赏改用站长上传的聚合收款码（电脑端生成二维码、移动端识别环境跳转，纯静态、零后端）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 后由浏览器直连飞书机器人 Webhook（未配置则禁用）；音乐播放本地 `public/music/` 曲库。
 - **自动发版**（`publish.yml`）：每次 push 到 `main` 自动递增版本、发布到 GitHub Packages（`@mine-user/personal-site-nextjs`）并创建 GitHub Release。
 
 ### Vercel 配置要点
@@ -264,8 +260,8 @@ next.config.ts · vercel.json · package.json · .env.local.example
 ### GitHub Pages 部署（`.github/workflows/main.yml`）
 
 - 触发：push `main` / `workflow_dispatch`；`environment: pages-build`。
-- 步骤：`bun install --frozen-lockfile` → `rm -rf src/app/api` → `bun run build`（环境变量 `NEXT_STATIC_EXPORT=1`、`NEXT_PUBLIC_SITE_DEPLOY=pages`、`NEXT_PUBLIC_BASE_PATH=''`、`NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`、`BUILD_ID=github.sha`）→ `bun tooling/pages-export/generate-static-api.ts`（写入 `out/api/donate/config.json`）→ 复制 `out/service-worker/sw.js` 及 `.map` 到 `out/` 根目录 → `touch out/.nojekyll` → 上传并部署 Pages。
-- 前置条件：仓库 Settings → Pages → Source 选择「GitHub Actions」；在 `pages-build` environment（或仓库）配置 11 个捐赠 Secrets；如需 Pages 版留言，再配置 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（飞书机器人地址）与可选的 `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`。
+- 步骤：`bun install --frozen-lockfile` → `rm -rf src/app/api` → `bun run build`（环境变量 `NEXT_STATIC_EXPORT=1`、`NEXT_PUBLIC_SITE_DEPLOY=pages`、`NEXT_PUBLIC_BASE_PATH=''`、`NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`、`BUILD_ID=github.sha`）→ 复制 `out/service-worker/sw.js` 及 `.map` 到 `out/` 根目录 → `touch out/.nojekyll` → 上传并部署 Pages。
+- 前置条件：仓库 Settings → Pages → Source 选择「GitHub Actions」；Pages 版打赏用聚合收款码，无需配置支付密钥；如需 Pages 版留言，配置 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（飞书机器人地址）与可选的 `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`。
 
 ### 自动发版（`.github/workflows/publish.yml`）
 
@@ -316,7 +312,7 @@ curl -s https://www.example.com/music/playlist.json | head -c 200
 - **音乐胶囊不显示 / 没声音**：
   - 不显示：确认 `SITE_MUSIC.enabled` 为 `true`、桌面宽度（≥640px），且 `public/music/playlist.json` 非空（把有授权的歌曲放入 `music-source/<歌曲>/` 后执行 `bun run music:import`；`dev`/`build` 前会自动执行）。
   - 没声音 / 自动切歌：检查 `public/music/audio/` 下音频是否存在、格式是否被浏览器支持（推荐 mp3/m4a）；本地文件缺失会提示并自动跳过。
-- **Pages 与主站行为差异**：Pages 没有 `/api/*` 动态路由（打赏下单不可用，仅静态化捐赠渠道开关）；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 时由浏览器直连飞书机器人 Webhook，未配置则禁用；音乐在两处都播放本地 `public/music/` 曲库。
+- **Pages 与主站行为差异**：Pages 没有 `/api/*` 动态路由，打赏改用聚合收款码（电脑端二维码、移动端识别环境跳转，无站内自动到账确认）；主站保留官方微信/支付宝收银台与自动确认；留言在配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 时由浏览器直连飞书机器人 Webhook，未配置则禁用；音乐在两处都播放本地 `public/music/` 曲库。
 - **Pages 版留言提交失败**：先看弹窗里的提示（已映射飞书错误码：`19001` 地址无效、`19021` 签名校验失败、`19022` IP 白名单拦截、`19024` 关键词不匹配）；再检查 Actions 的 Pages 构建是否注入了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（构建期求值，改完变量需重新运行 `main.yml`）；若返回 `NETWORK_ERROR`，确认浏览器未被广告拦截器或 CSP 拦住 `https://open.feishu.cn`。
 
 ### CDN 缓存与分流

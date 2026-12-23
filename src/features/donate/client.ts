@@ -22,8 +22,7 @@ export class DonateError extends Error {
 async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    // 同源请求：Pages 版的 config 走构建期预生成 JSON（STATIC_API_PREFIX），
-    // 动态端点已由 assertDynamicApi 在入口短路，正常不会走到这里 404/405。
+    // 主站走同源动态端点；Pages 版打赏已改用聚合收款码，不再请求静态配置。
     response = await fetch(input, init);
   } catch {
     throw new DonateError('网络异常，请稍后重试', 0);
@@ -55,10 +54,11 @@ function assertDynamicApi(): void {
   }
 }
 
-/** 捐赠渠道开关：Pages 版请求构建期预生成的静态 JSON（项目自建） */
-const DONATE_CONFIG_ENDPOINT = STATIC_API_PREFIX
-  ? `${STATIC_API_PREFIX}/donate/config.json`
-  : '/api/donate/config';
+/**
+ * 捐赠渠道开关：主站同源动态端点。Pages 版打赏已改用聚合收款码，
+ * 不再依赖构建期预生成的静态 JSON（该步骤已移除）。
+ */
+const DONATE_CONFIG_ENDPOINT = '/api/donate/config';
 
 export async function fetchDonateConfig(): Promise<DonateConfig> {
   return requestJson<DonateConfig>(DONATE_CONFIG_ENDPOINT);

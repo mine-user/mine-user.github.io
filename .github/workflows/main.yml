@@ -9,14 +9,10 @@
 #
 # 说明：GitHub Pages 只能托管静态文件，因此构建前移除 src/app/api/
 # —— 该目录全部为 force-dynamic 路由，与 output: 'export' 不兼容。
-# 本地音乐曲库（public/music/）随构建产物一起打包，不请求任何三方音乐平台；
-# 捐赠渠道开关由 generate-static-api.ts 构建期写入 out/api/donate/config.json
-# —— 在仓库 Settings → Secrets and variables → Actions 配置下方 env 引用的
-# 同名 Secrets：只输出「是否已配置」的布尔开关，密钥值绝不写入产物
-# （Pages 产物公开可下载）。支付下单/订单状态需要服务端运行时
-# （GitHub Secrets 仅构建期可用），Pages 上不可用；留言在配置了
-# NEXT_PUBLIC_CONTACT_WEBHOOK_URL 后由浏览器直连飞书机器人 Webhook，详见 README。
-# 本地 / Vercel 构建不受此步骤影响。
+# Pages 版打赏改用站长上传的聚合收款码（纯静态，无需服务端与支付密钥）；
+# 留言在配置了 NEXT_PUBLIC_CONTACT_WEBHOOK_URL 后由浏览器直连飞书机器人
+# Webhook，详见 README；本地音乐曲库（public/music/）随构建产物打包。
+# 本地 / Vercel 构建不受此步骤影响（主站保留官方收银台）。
 name: Deploy Next.js to GitHub Pages
 # 所有 action 固定到完整 commit SHA（本仓库策略），且均为 Node.js 24 运行时（避免 Node 20 弃用告警）。
 
@@ -39,10 +35,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # 捐赠渠道开关密钥建议迁移到同名 Environment secrets（Settings → Environments
-    # → pages-build → Environment secrets，11 个密钥与下方 env 同名）：
-    # environment 作用域只对本 job 开放，比 repo secrets 暴露面更小；
-    # 引用语法不变（environment 层优先于 repo 层）。
+    # Pages 部署环境（Settings → Environments → pages-build）。
+    # Pages 版打赏使用聚合收款码，无需在 Actions 配置任何支付密钥。
     # 注意：不要给该 environment 配 required reviewers，否则每次部署需人工批准。
     environment: pages-build
     env:
@@ -64,20 +58,6 @@ jobs:
       NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET }}
       # 用提交号作为 BUILD_ID（next.config.ts 已支持），便于把线上版本与提交对应
       BUILD_ID: ${{ github.sha }}
-      # —— 捐赠渠道开关：generate-static-api.ts 只输出「是否已配置」的布尔
-      #    开关到 config.json，密钥值不会进入任何产物；请先在仓库
-      #    Settings → Secrets and variables → Actions 配置同名 Secrets ——
-      WECHAT_MCH_ID: ${{ secrets.WECHAT_MCH_ID }}
-      WECHAT_APP_ID: ${{ secrets.WECHAT_APP_ID }}
-      WECHAT_API_V3_KEY: ${{ secrets.WECHAT_API_V3_KEY }}
-      WECHAT_CERT_SERIAL_NO: ${{ secrets.WECHAT_CERT_SERIAL_NO }}
-      WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
-      WECHAT_PUBLIC_KEY_ID: ${{ secrets.WECHAT_PUBLIC_KEY_ID }}
-      WECHAT_PUBLIC_KEY: ${{ secrets.WECHAT_PUBLIC_KEY }}
-      WECHAT_APP_SECRET: ${{ secrets.WECHAT_APP_SECRET }}
-      ALIPAY_APP_ID: ${{ secrets.ALIPAY_APP_ID }}
-      ALIPAY_PRIVATE_KEY: ${{ secrets.ALIPAY_PRIVATE_KEY }}
-      ALIPAY_PUBLIC_KEY: ${{ secrets.ALIPAY_PUBLIC_KEY }}
     steps:
       - name: 获取源码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,11 +92,6 @@ jobs:
 
       - name: 构建（Next.js 静态导出）
         run: bun run build
-
-      # 项目自建静态 API：构建期复用服务端模块，把捐赠渠道开关
-      # 写成 out/api 下的同源 JSON（见 tooling/pages-export/generate-static-api.ts）
-      - name: 生成静态 API 数据
-        run: bun tooling/pages-export/generate-static-api.ts
 
       # 静态托管无法下发 Service-Worker-Allowed：SW 必须位于作用域根目录，
       # scope 才能覆盖整站。Serwist route 的产物复制到 out 根（注册端按 basePath 感知）。

@@ -28,12 +28,11 @@ export const IS_PAGES_DEPLOY = SITE_DEPLOY === 'pages';
 export const SITE_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 /**
- * Pages 版部署前缀。静态 API 仅剩捐赠渠道开关（generate-static-api.ts
- * 构建期写 out/api/donate/config.json，渠道开关取仓库 Secrets 的存在性）；
+ * Pages 版部署前缀（历史遗留：静态托管上没有动态 API）。
+ * Pages 版打赏已改用聚合收款码（纯静态，见 donation.ts），不再依赖静态 API；
  * 音乐为本地曲库（public/music/，导入脚本生成清单），不依赖任何服务端接口。
- * 主站 / 本地为空串（保持同源动态路由）。支付下单等需要密钥与服务端状态的
- * 能力无法静态自建；留言可配置 NEXT_PUBLIC_CONTACT_WEBHOOK_URL 由浏览器
- * 直连飞书机器人 Webhook（见 contact.ts），未配置时 Pages 版禁用。
+ * 主站 / 本地为空串（保持同源动态路由）。留言可配置
+ * NEXT_PUBLIC_CONTACT_WEBHOOK_URL 由浏览器直连飞书机器人 Webhook。
  *
  * 信号用 IS_PAGES_DEPLOY（NEXT_PUBLIC_SITE_DEPLOY 内联，客户端可见）而非
  * SITE_BASE_PATH 非空：自定义域名部署后 basePath 为空串，旧判据会让
