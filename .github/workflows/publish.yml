@@ -23,11 +23,16 @@
 #
 # 前置条件：
 #   1) Settings → Actions → General → Workflow permissions = Read and write，
-#      否则发包/推提交都报 403 Resource not accessible by integration。
-#   2) main 若开了分支保护，需放行 GITHUB_TOKEN 推送；否则包已发出而回写失败（下次自愈补号）。
+#      否则发包/建 Release 都报 403 Resource not accessible by integration。
+#   2) 必须配置 secret RELEASE_PAT（回写版本号用）。原因：本仓库规则集（Settings → Rules）
+#      不允许 GITHUB_TOKEN 直推 main，而规则集的 bypass 名单只接受「已安装到该仓库/组织的
+#      GitHub App」—— GitHub Actions 属内置 App，UI 列表里没有、API 也拒绝（会报
+#      "Actor GitHub Actions integration must be part of the ruleset source or owner organization"）。
+#      所以回写改用 PAT 推送：classic PAT 需 repo + workflow scope（fine-grained 需该仓库
+#      Contents: write），且 PAT 所属账号要在规则集 bypass 名单内。
 #   3) 所有 action 固定到完整 commit SHA（本仓库策略），且都属 runs.using: node24 那代：
 #      actions/checkout v7.0.1 / oven-sh/setup-bun v2.2.0 / actions/cache v6.1.0。
-#   4) 全程用内置 GITHUB_TOKEN，不需要建任何 secret。给「工作流之外」装包才需要 classic PAT
+#   4) 发包与建 Release 仍用内置 GITHUB_TOKEN。给「工作流之外」装包才需要 classic PAT
 #      （GPR 不支持 fine-grained PAT）。
 #   5) 与 main.yml 共存：同一次用户 push 会既部署 Pages 又发一个 npm 版本；本工作流自己的
 #      版本号提交带 [skip ci]，不会重复触发 Pages 部署。
@@ -130,6 +135,20 @@ jobs:
           # 经 $GITHUB_ENV 传给后续步骤：job 级 env 不接受 runner 上下文
           echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/npmrc" >> "$GITHUB_ENV"
 
+      # 放在发包之前：GPR 版本号一旦发出不可回退，缺 PAT 时若先发包再失败在回写，
+      # 就会白烧一个版本号（已实际发生过多次）。
+      - name: 校验回写推送凭据
+        env:
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_PAT" ]; then
+            echo "secrets.RELEASE_PAT 未配置：规则集不允许 GITHUB_TOKEN 直推 main，版本号回写必须用 PAT。"
+            echo "创建 classic PAT（repo + workflow）或 fine-grained PAT（该仓库 Contents: write），"
+            echo "加入 Settings → Secrets and variables → Actions → New repository secret，命名 RELEASE_PAT。"
+            exit 1
+          fi
+
       - name: 计算新版本号
         id: ver
         env:
@@ -200,6 +219,7 @@ jobs:
         id: push
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
         run: |
           set -euo pipefail
           BRANCH="${GITHUB_REF_NAME:?push 事件应有分支名}"
@@ -214,6 +234,12 @@ jobs:
             exit 0
           fi
           git commit -m "chore(release): v$NEW_VERSION [skip ci]"
+          # checkout 用 GITHUB_TOKEN 写了 http.<host>.extraheader，它会盖掉 URL 里的 PAT 凭据，
+          # 推送仍会以 github-actions[bot] 身份被规则集拒绝 —— 先清掉，再把 origin 换成 PAT 鉴权。
+          for key in $(git config --local --name-only --get-regexp '^http\..*\.extraheader$' || true); do
+            git config --local --unset-all "$key" || true
+          done
+          git remote set-url origin "https://x-access-token:${RELEASE_PAT}@github.com/${GITHUB_REPOSITORY}.git"
           # 运行期间远端可能被 Music snapshot 等工作流推进（快照提交），直接 push 会被拒；
           # 先 fetch + rebase 到最新远端再推送，失败重试 3 次。
           for i in 1 2 3; do
@@ -287,5 +313,5 @@ jobs:
           echo "403 Resource not accessible by integration → Settings → Actions → General → Workflow permissions 改成 Read and write"
           echo "401 → GITHUB_TOKEN 只对触发 workflow 的仓库有效，PKG_SCOPE 必须等于 owner（@mine-user）"
           echo "type:check / lint 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
-          echo "包已发但回写被拒（分支保护）→ 下一次运行会自动补一号，不会卡死；根治是放行 workflow token"
+          echo "包已发但回写被拒 → 规则集不允许 GITHUB_TOKEN 直推 main；确认 secrets.RELEASE_PAT 已配置、且该 PAT 账号在规则集 bypass 名单内（下次运行会自动补一号）"
           echo "gh release create 报 tag 已存在 → 本步骤已先 view 判存在；若仍冲突，说明 tag 指向旧提交，删该 tag 后重跑"

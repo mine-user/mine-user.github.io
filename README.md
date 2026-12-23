@@ -140,6 +140,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 |--------|------|------|------|
 | `main.yml`（Pages 部署） | Environment `pages-build` → Secrets / Variables | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | Pages 版留言直连飞书机器人；**构建后内联进公开 JS，不是保密值** |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN`（`NPM_TOKEN` 复用） | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages 并创建 GitHub Release |
+| `publish.yml`（自动发版） | Repository secrets | `RELEASE_PAT`（必需） | 回写版本号提交用。仓库规则集不允许 `GITHUB_TOKEN` 直推 `main`，且规则集 bypass 不接受内置的 GitHub Actions App，只能用 PAT（所属账号需在规则集 bypass 名单内） |
 
 ## 站点配置（`src/config/site/`）
 
@@ -268,8 +269,8 @@ next.config.ts · vercel.json · package.json · .env.local.example
 - 触发：push `main` / `workflow_dispatch`（可选 `increment`：patch / minor / major）；`concurrency: main-release`。
 - gate 作业跳过 HEAD 标题含 `[skip ci]` 或 `[skip release]` 的提交（版本号自动提交）。
 - 版本规则：patch / minor 满 50 进位；计算新版本号时若 GitHub Packages 已存在则继续 +1（自愈）。
-- 步骤：`bun install --frozen-lockfile` → `type:check` → `lint` → 写入 `npm.pkg.github.com` 凭证 → 计算版本 → 改写发布元数据（`name` → `@mine-user/personal-site-nextjs`，删除 `private`）→ `npm publish` → 回写版本号并推分支（`chore(release): vX.Y.Z [skip ci]`，推送前 `fetch + rebase origin/main` 并重试 3 次）→ `gh release create`。
-- 前置条件：Settings → Actions → General → Workflow permissions = Read and write；`main` 若开分支保护需放行 `GITHUB_TOKEN` 推送。
+- 步骤：`bun install --frozen-lockfile` → `type:check` → `lint` → 写入 `npm.pkg.github.com` 凭证 → 校验 `RELEASE_PAT` → 计算版本 → 改写发布元数据（`name` → `@mine-user/personal-site-nextjs`，删除 `private`）→ `npm publish` → 回写版本号并推分支（`chore(release): vX.Y.Z [skip ci]`，用 `RELEASE_PAT` 推送，推送前 `fetch + rebase origin/main` 并重试 3 次）→ `gh release create`。
+- 前置条件：Settings → Actions → General → Workflow permissions = Read and write；配置 secret `RELEASE_PAT`（classic PAT 需 `repo` + `workflow`，或 fine-grained 的 Contents: write），且该账号在仓库规则集 bypass 名单内 —— 规则集不允许 `GITHUB_TOKEN` 直推 `main`，bypass 也不能加内置的 GitHub Actions App。缺 `RELEASE_PAT` 时会在**发包前**失败，不会白烧一个不可回退的 GPR 版本号。
 
 ### 火山 DCDN 与 DNS 智能解析
 
