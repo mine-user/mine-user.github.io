@@ -95,6 +95,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # Release 正文要按「上一个 tag 起」列提交，需要历史与 tag
+          # 不要把 GITHUB_TOKEN 凭据留在仓库里：v7 用 includeIf 引入 $RUNNER_TEMP 下的
+          # 凭据文件，它在 push 时会盖掉 URL 里的 RELEASE_PAT，回写仍以 github-actions[bot]
+          # 身份被规则集拒绝（bypass 不接受内置 GitHub Actions App）。
+          persist-credentials: false
 
       - name: 安装 Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -147,6 +151,37 @@ jobs:
             echo "创建 classic PAT（repo + workflow）或 fine-grained PAT（该仓库 Contents: write），"
             echo "加入 Settings → Secrets and variables → Actions → New repository secret，命名 RELEASE_PAT。"
             exit 1
+          fi
+          # PAT 所属账号必须在仓库规则集 bypass 名单里（always），否则回写推送必被拒。
+          # 先验明身份再发包，避免再白烧一个不可回退的 GPR 版本号。
+          USER_JSON=$(curl -sS -H "Authorization: Bearer $RELEASE_PAT" https://api.github.com/user)
+          PAT_ID=$(printf '%s' "$USER_JSON" | jq -r '.id // empty')
+          PAT_LOGIN=$(printf '%s' "$USER_JSON" | jq -r '.login // empty')
+          if [ -z "$PAT_ID" ]; then
+            echo "RELEASE_PAT 无效或已过期：$USER_JSON"
+            exit 1
+          fi
+          echo "RELEASE_PAT 身份：$PAT_LOGIN（id=$PAT_ID）"
+          RULESETS=$(curl -sS -H "Authorization: Bearer $RELEASE_PAT" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/rulesets" | jq -r 'if type == "array" then .[].id else empty end')
+          if [ -z "$RULESETS" ]; then
+            echo "读不到仓库规则集（RELEASE_PAT 可能缺 administration 读权限），跳过 bypass 校验。"
+          else
+            BYPASS_OK=false
+            for RS in $RULESETS; do
+              if curl -sS -H "Authorization: Bearer $RELEASE_PAT" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/rulesets/$RS" \
+                | jq -e --argjson id "$PAT_ID" \
+                  'any(.bypass_actors[]?; .actor_type == "User" and .actor_id == $id and .bypass_mode == "always")' >/dev/null; then
+                BYPASS_OK=true
+              fi
+            done
+            if [ "$BYPASS_OK" != true ]; then
+              echo "RELEASE_PAT 账号（$PAT_LOGIN，id=$PAT_ID）不在规则集 bypass 名单（always）里，回写推送会被拒。"
+              echo "已在发包前中止，避免白烧 GPR 版本号。"
+              exit 1
+            fi
+            echo "规则集 bypass 校验通过"
           fi
 
       - name: 计算新版本号
@@ -234,11 +269,20 @@ jobs:
             exit 0
           fi
           git commit -m "chore(release): v$NEW_VERSION [skip ci]"
-          # checkout 用 GITHUB_TOKEN 写了 http.<host>.extraheader，它会盖掉 URL 里的 PAT 凭据，
-          # 推送仍会以 github-actions[bot] 身份被规则集拒绝 —— 先清掉，再把 origin 换成 PAT 鉴权。
-          for key in $(git config --local --name-only --get-regexp '^http\..*\.extraheader$' || true); do
+          # checkout 若留下 GITHUB_TOKEN 凭据，它会盖掉 URL 里的 RELEASE_PAT，推送仍以
+          # github-actions[bot] 身份被规则集拒绝。v7 走 includeIf 引入 $RUNNER_TEMP 下的
+          # 凭据文件（旧版写 http.<host>.extraheader），两种都清掉，再把 origin 换成 PAT。
+          # 注意：--get-regexp 匹配的是规范化后的小写 key（includeIf → includeif）
+          for key in $(git config --local --name-only --get-regexp '^(http\..*\.extraheader|includeif\..*\.path)$' || true); do
             git config --local --unset-all "$key" || true
           done
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config || true
+          if git config --local --get-regexp 'extraheader|includeif' >/dev/null 2>&1; then
+            echo "仍残留 checkout 注入的凭据配置："
+            git config --local --get-regexp 'extraheader|includeif' | sed 's/AUTHORIZATION:.*/AUTHORIZATION: ***/'
+          else
+            echo "已清空 checkout 注入的凭据配置"
+          fi
           git remote set-url origin "https://x-access-token:${RELEASE_PAT}@github.com/${GITHUB_REPOSITORY}.git"
           # 运行期间远端可能被 Music snapshot 等工作流推进（快照提交），直接 push 会被拒；
           # 先 fetch + rebase 到最新远端再推送，失败重试 3 次。
