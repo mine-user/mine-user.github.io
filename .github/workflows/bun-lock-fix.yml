@@ -1,0 +1,30 @@
+name: bun-lock-fix
+
+on:
+  push:
+    paths:
+      - .github/workflows/bun-lock-fix.yml
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Drop duplicate @next entries
+        run: node tooling/fix-bun-lock.mjs
+      - name: Verify frozen install
+        run: bun install --frozen-lockfile
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q tooling/fix-bun-lock.mjs .github/workflows/bun-lock-fix.yml
+          git add -A
+          git commit -m "fix(deps): 去掉 bun.lock 里 @next/* 的重复 16.4.6 条目"
+          git push origin HEAD:fix/bun-lock
