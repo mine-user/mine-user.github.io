@@ -1,6 +1,20 @@
 export { default as Dashboard } from './Dashboard';
 export { AnalyticsTracker } from './AnalyticsTracker';
+export { DeploymentBadge } from './DeploymentBadge';
 export { useAnalyticsTracking, useAnalyticsEvent } from './lib/useAnalytics';
+export { useAnalyticsDeployment } from './lib/useAnalyticsDeployment';
+export {
+  getAnalyticsDeployment,
+  probeAnalyticsDeployment,
+  resetAnalyticsDeployment,
+} from './lib/deployment';
+export type {
+  AnalyticsBuild,
+  AnalyticsDegradeReason,
+  AnalyticsDeployment,
+  AnalyticsHealth,
+  AnalyticsSource,
+} from './lib/deployment';
 export {
   trackPageView,
   trackEvent,
