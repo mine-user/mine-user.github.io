@@ -27,16 +27,22 @@ const RESTORE_INIT_TIMEOUT_MS = 8000;
 /** context 丢失后的恢复超时：浏览器迟迟不给 restored 事件时同样退回静态形象 */
 const CONTEXT_LOST_FALLBACK_MS = 5000;
 
-/** load 迟迟不来（某个资源卡住）时也要把形象放出来 */
-const ARM_START_FALLBACK_MS = 2500;
+/** load 迟迟不来（某个资源卡住）时的兜底：宁可晚一点起，也不要卡在首屏测量窗口里 */
+const ARM_START_FALLBACK_MS = 12000;
 
-/** 主线程一直忙时，空闲回调最多再等 2 秒 */
-const ARM_IDLE_TIMEOUT_MS = 2000;
+/** 主线程一直忙时，空闲回调最多再等 5 秒 */
+const ARM_IDLE_TIMEOUT_MS = 5000;
 
 /**
- * 形象是渐进增强，不进首屏关键路径：
- * load（或 2.5s 兜底）→ 两帧 rAF 等首屏绘制落地 → requestIdleCallback 再开始取资源。
- * 这样 cubism core 脚本与 pixi + Live2D 的 chunk 都不和水合、首帧抢带宽与主线程。
+ * 形象是渐进增强，既不进首屏关键路径，也不在首屏洪峰里起跑：
+ *
+ *   - 正常：load → 两帧 rAF（等首屏绘制落地）→ requestIdleCallback 真正空闲才取资源；
+ *   - 用户一有交互就立即开始（说明首屏已经可用，不必再等空闲）；
+ *   - 只有 load 迟迟不来（某个资源卡住）才由 12s 兜底强起。
+ *
+ * 早先这里有一条 2.5s 的硬兜底，等于在 hydration 刚结束、主线程最忙的时候
+ * 强行拉 pixi + Live2D 进场。PageSpeed「缩短 JavaScript 执行用时」里那条
+ * 317 KB / 1.2s 脚本评估时间的 chunk 就是它，整段都落在测量窗口内。
  */
 const useArmAvatar = (): boolean => {
   const [armed, setArmed] = useState(false);
@@ -74,10 +80,21 @@ const useArmAvatar = (): boolean => {
     } else {
       window.addEventListener('load', onLoad, { once: true });
     }
+
+    // 用户一动就说明首屏已经可用：不必再等整页空闲，也不必等 load 兜底
+    const onIntent = () => arm();
+    const INTENT_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const;
+    for (const type of INTENT_EVENTS) {
+      window.addEventListener(type, onIntent, { once: true, passive: true });
+    }
+
     startTimer = window.setTimeout(arm, ARM_START_FALLBACK_MS);
 
     return () => {
       window.removeEventListener('load', onLoad);
+      for (const type of INTENT_EVENTS) {
+        window.removeEventListener(type, onIntent);
+      }
       window.cancelAnimationFrame(rafA);
       window.cancelAnimationFrame(rafB);
       if (idleHandle) window.cancelIdleCallback(idleHandle);
