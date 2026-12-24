@@ -1,7 +1,6 @@
 'use client';
 
-import appHeightUrl from '@/scripts/app-height.min.js?url';
-import browserCheckUrl from '@/scripts/browser-check.js?url';
+import { APP_HEIGHT_SCRIPT, BROWSER_CHECK_SCRIPT } from '@/scripts/inline-scripts.gen';
 
 /**
  * 旧 HTML 引用已删除 chunk 时的自愈脚本（内联，不产生额外请求）。
@@ -66,6 +65,11 @@ try{
  * React 会把它和这里的第一个 <script> 逐个对位比较，导致后续节点整体错位并抛出
  * hydration mismatch。客户端不渲染这些节点后，React 会把它们当作 <head> 单例里
  * 的额外节点直接跳过，脚本本身已由浏览器在解析期执行，行为不受影响。
+ *
+ * 三个脚本全部内联，<head> 里不再有同步外链：PageSpeed 的「渲染阻塞请求」
+ * 之前除了样式表，还挂着 app-height.min.js（2.7 KiB）与 browser-check.js
+ * （2.2 KiB）两条，每次首访都多两轮往返。脚本内容由 tooling/build-scripts.ts
+ * 压缩后生成 src/scripts/inline-scripts.gen.ts，源码与注释留在 src/scripts/ 里。
  */
 export function HeadScripts() {
   if (typeof window !== 'undefined') return null;
@@ -76,18 +80,14 @@ export function HeadScripts() {
       <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
       {/* 内核语法能力检测：360 等浏览器会伪造高版本 Chrome UA，服务端按 UA 放行后
           旧内核解析 ES2022 产物会抛 SyntaxError 导致页面白屏，
-          这里在一切脚本之前实测语法能力，不达标立即跳转到版本过低页 */}
-      {/* eslint-disable-next-line @next/next/no-sync-scripts --
-          必须同步：不达标浏览器应在新语法代码执行前被重定向 */}
-      <script src={browserCheckUrl} />
+          这里在一切脚本之前实测语法能力，不达标立即跳转到版本过低页。
+          必须同步：不达标浏览器应在新语法代码执行前被重定向。 */}
+      <script dangerouslySetInnerHTML={{ __html: BROWSER_CHECK_SCRIPT }} />
       {/* 视口稳定性：实测 --app-height 并同步 html min-height，修复 iOS 主屏 PWA
           底部黑边；同时标记 ios-standalone。实测值会等样式表就绪后再写入，
           避免在解析期强制排版（Firefox 会因此报无样式内容闪烁）。
-          这里引的是构建期产物 app-height.min.js（19.6 KB → 5.1 KB / gzip 2 KB），
-          源码与注释保留在 src/scripts/app-height.js，改完跑 bun run scripts:build。 */}
-      {/* eslint-disable-next-line @next/next/no-sync-scripts --
-          必须同步：ios-standalone class 要在首帧绘制前就位，避免状态栏补偿闪一下 */}
-      <script src={appHeightUrl} />
+          必须同步：ios-standalone class 要在首帧绘制前就位，避免状态栏补偿闪一下。 */}
+      <script dangerouslySetInnerHTML={{ __html: APP_HEIGHT_SCRIPT }} />
     </>
   );
 }
