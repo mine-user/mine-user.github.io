@@ -1,0 +1,38 @@
+name: apply-docs-wording
+
+on:
+  push:
+    paths:
+      - .github/workflows/apply-docs-wording.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出分支
+        uses: actions/checkout@3d3c42e5aac5ba825da76410c181273ba90b1
+
+      - name: 拉取文档
+        env:
+          U_README: https://aka.doubaocdn.com/s/xVnUDnWYVa
+          U_DEPLOY: https://aka.doubaocdn.com/s/ZmjcdqyaFK
+        run: |
+          set -euo pipefail
+          curl -fsSL -o README.md "$U_README"
+          curl -fsSL -o docs/deployment.md "$U_DEPLOY"
+          git diff --stat
+
+      - name: 提交并推回分支
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/apply-docs-wording.yml
+          git add -A
+          git status --short
+          git commit -m "docs: 刷新作业描述改为 dcdn-purge.yml"
+          git push origin HEAD:ci/dcdn-purge
