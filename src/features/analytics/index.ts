@@ -4,8 +4,13 @@ export { useAnalyticsTracking, useAnalyticsEvent } from './lib/useAnalytics';
 export {
   trackPageView,
   trackEvent,
+  captureError,
+  trackWebVital,
+  addAnnotation,
+  removeAnnotation,
   getData,
   getMetricSummary,
+  getComparison,
   getTimeSeries,
   getRealtimeSeries,
   getTopPages,
@@ -21,6 +26,9 @@ export {
   getEvents,
   getSessions,
   getWeekdayHeatmap,
+  getVitalsSummary,
+  getErrorSummary,
+  getAnnotations,
   getCurrentVisitors,
   clearData,
 } from './lib/storage';
