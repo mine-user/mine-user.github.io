@@ -50,8 +50,14 @@ bun run tooling/vendor/sync-radix.ts       # 升级时临时装回 Radix 包后�
   36 包闭包；只复制 Pixi ESM、根类型声明和 CJS 运行可达文件，不复制 sourcemap、测试与压缩重复产物。
 - 11 个 Pixi 包各自生成 `index.mjs` / `index.d.ts` / `index.d.mts` 薄壳；ESM、CJS `require`、
   `import('@pixi/...')` 类型查询和 `global.d.ts` 都改写成相对路径。
-- `eventemitter3`、`earcut`、`url` 保留 CJS 实现并生成 ESM 适配入口；`object-inspect` 的上游
+- `eventemitter3`、`earcut` 保留 CJS 实现并生成 ESM 适配入口；`object-inspect` 的上游
   `browser: false` 映射改成本地空模块，避免把 Node `util` 带进客户端。
+- `url` 的 ESM 入口是**本项目改写**：`src/vendor/pixi/url/index.mjs` 用原生 `URL` 实现
+  `parse` / `format` / `resolve`（源码在 `tooling/vendor/shims/browser-url.mjs`）。Pixi 整个
+  闭包里只有 `determineCrossOrigin()` 用到 `parse` 取 hostname / port / protocol，原样内置
+  会连带进 `qs` / `punycode` 与 `side-channel` / `object-inspect` / `get-intrinsic` 等内省闭包，
+  在客户端全是死代码。上游 `url.js` 仍逐字节保留在同目录，只是不再被引用；对应地，重同步
+  不再展开 `url` 的 dependencies，`qs` / `punycode` 及其闭包下一次同步会一并消失。
 - `@types/earcut` 与 `@types/offscreencanvas` 也随仓库分发；React 仍作为框架依赖保留。
 
 ```bash
