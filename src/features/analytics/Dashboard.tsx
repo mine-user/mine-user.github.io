@@ -37,13 +37,10 @@ export default function AnalyticsDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // PWA / 文档级滚动：进入 analytics 时临时放开全局锁死的布局，离开时还原。
-  // 需要同时处理 overflow + height + flex，否则 body 被 --app-height 锁死、
-  // main 的 flex:1 会让内容不撑开，滚动条不出现。
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
 
-    // 备份原始 inline 样式
     const backup = {
       htmlOverflow: html.style.overflow,
       htmlHeight: html.style.height,
@@ -54,18 +51,14 @@ export default function AnalyticsDashboard() {
       bodyUserSelect: body.style.userSelect,
     };
 
-    // 放开滚动：高度自适应内容，不再锁定为视口高度
     html.style.overflow = 'auto';
     html.style.height = 'auto';
     body.style.overflow = 'auto';
     body.style.height = 'auto';
     body.style.minHeight = 'auto';
     body.style.flex = 'none';
-
-    // 仪表盘数据允许选中（全局默认 user-select: none）
     body.style.userSelect = 'text';
 
-    // 页面进入时回到顶部
     window.scrollTo(0, 0);
 
     return () => {
@@ -98,16 +91,15 @@ export default function AnalyticsDashboard() {
 
   return (
     <div
-      className="analytics-root min-h-screen w-full bg-gray-100 text-gray-900"
+      className="analytics-root min-h-screen w-full bg-[#15161a] text-gray-100"
       style={{
-        // PWA 安全区适配：顶部状态栏 / 底部 home indicator
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         userSelect: 'text',
       }}
     >
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-6 py-4 sticky top-0 z-10 shadow-sm">
+      <header className="bg-[#1e2025] border-b border-white/10 px-6 py-4 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
@@ -116,18 +108,18 @@ export default function AnalyticsDashboard() {
               </svg>
             </div>
             <h1 className="text-xl font-semibold">Mine Analytics</h1>
-            <span className="text-sm text-gray-400 hidden sm:inline">zhang-wentao.tech</span>
+            <span className="text-sm text-gray-500 hidden sm:inline">zhang-wentao.tech</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setRefreshKey((k) => k + 1)}
-              className="px-3 py-1.5 text-sm rounded-md bg-gray-100 hover:bg-gray-200 transition-colors"
+              className="px-3 py-1.5 text-sm rounded-md bg-white/10 hover:bg-white/15 transition-colors"
             >
               刷新
             </button>
             <button
               onClick={handleClear}
-              className="px-3 py-1.5 text-sm rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+              className="px-3 py-1.5 text-sm rounded-md bg-red-500/15 text-red-400 hover:bg-red-500/25 transition-colors"
             >
               清除数据
             </button>
@@ -135,11 +127,10 @@ export default function AnalyticsDashboard() {
         </div>
       </header>
 
-      {/* 内容区：用 div 代替 <main>，避免全局 main{flex:1} 样式干扰 */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {/* Date Range Picker */}
         <div className="flex items-center justify-between mb-6">
-          <div className="flex gap-1 bg-white rounded-lg p-1 border border-gray-200">
+          <div className="flex gap-1 bg-[#1e2025] rounded-lg p-1 border border-white/10">
             {RANGES.map((r) => (
               <button
                 key={r.days}
@@ -147,7 +138,7 @@ export default function AnalyticsDashboard() {
                 className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
                   rangeDays === r.days
                     ? 'bg-blue-500 text-white'
-                    : 'text-gray-500 hover:bg-gray-100'
+                    : 'text-gray-400 hover:bg-white/5'
                 }`}
               >
                 {r.label}
@@ -166,16 +157,16 @@ export default function AnalyticsDashboard() {
         </div>
 
         {/* Chart */}
-        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 mb-6">
+        <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-medium">流量趋势</h2>
-            <div className="flex items-center gap-4 text-sm text-gray-500">
+            <div className="flex items-center gap-4 text-sm text-gray-400">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 bg-blue-500 rounded-sm"></span>
                 访客
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-blue-300 rounded-sm"></span>
+                <span className="w-3 h-3 bg-blue-400/50 rounded-sm"></span>
                 页面浏览
               </span>
             </div>
@@ -185,7 +176,7 @@ export default function AnalyticsDashboard() {
               <div key={point.date} className="flex-1 min-w-[1.5rem] flex flex-col items-center gap-1 group">
                 <div className="w-full flex flex-col justify-end h-48 sm:h-56 gap-0.5">
                   <div
-                    className="w-full bg-blue-300 rounded-t transition-all group-hover:opacity-80"
+                    className="w-full bg-blue-400/40 rounded-t transition-all group-hover:opacity-80"
                     style={{ height: `${(point.pageViews / maxPageViews) * 60}%` }}
                     title={`${point.date}: ${point.pageViews} 次浏览`}
                   />
@@ -196,7 +187,7 @@ export default function AnalyticsDashboard() {
                   />
                 </div>
                 {i % Math.ceil(timeSeries.length / 10) === 0 && (
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-gray-500">
                     {new Date(point.date).getDate()}/{new Date(point.date).getMonth() + 1}
                   </span>
                 )}
@@ -208,23 +199,23 @@ export default function AnalyticsDashboard() {
         {/* Bottom Grid */}
         <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
           {/* Top Pages */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">热门页面</h2>
             <div className="space-y-3">
               {topPages.length === 0 && (
-                <p className="text-sm text-gray-400 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
               )}
               {topPages.map((page) => (
                 <div key={page.path} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600 truncate max-w-[55%]">{page.path}</span>
+                  <span className="text-gray-300 truncate max-w-[55%]">{page.path}</span>
                   <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-16 sm:w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="w-16 sm:w-24 h-2 bg-white/10 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-blue-500 rounded-full"
                         style={{ width: `${(page.pageViews / (topPages[0]?.pageViews || 1)) * 100}%` }}
                       />
                     </div>
-                    <span className="text-gray-500 w-10 sm:w-12 text-right">{formatNumber(page.pageViews)}</span>
+                    <span className="text-gray-400 w-10 sm:w-12 text-right">{formatNumber(page.pageViews)}</span>
                   </div>
                 </div>
               ))}
@@ -232,23 +223,23 @@ export default function AnalyticsDashboard() {
           </div>
 
           {/* Top Referrers */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">来源网站</h2>
             <div className="space-y-3">
               {topReferrers.length === 0 && (
-                <p className="text-sm text-gray-400 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
               )}
               {topReferrers.map((ref) => (
                 <div key={ref.referrer} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600 truncate max-w-[55%]">{ref.referrer}</span>
+                  <span className="text-gray-300 truncate max-w-[55%]">{ref.referrer}</span>
                   <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-16 sm:w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="w-16 sm:w-24 h-2 bg-white/10 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-green-500 rounded-full"
                         style={{ width: `${(ref.visitors / (topReferrers[0]?.visitors || 1)) * 100}%` }}
                       />
                     </div>
-                    <span className="text-gray-500 w-10 sm:w-12 text-right">{formatNumber(ref.visitors)}</span>
+                    <span className="text-gray-400 w-10 sm:w-12 text-right">{formatNumber(ref.visitors)}</span>
                   </div>
                 </div>
               ))}
@@ -258,35 +249,35 @@ export default function AnalyticsDashboard() {
 
         {/* Devices & Browsers */}
         <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">设备类型</h2>
             <div className="space-y-3">
               {devices.map((d) => (
                 <div key={d.type} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">{d.type === 'desktop' ? '桌面' : d.type === 'mobile' ? '移动' : '平板'}</span>
-                  <span className="text-gray-500">{d.count}</span>
+                  <span className="text-gray-300">{d.type === 'desktop' ? '桌面' : d.type === 'mobile' ? '移动' : '平板'}</span>
+                  <span className="text-gray-400">{d.count}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
+          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">浏览器</h2>
             <div className="space-y-3">
               {browsers.length === 0 && (
-                <p className="text-sm text-gray-400 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
               )}
               {browsers.map((b) => (
                 <div key={b.browser} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">{b.browser}</span>
-                  <span className="text-gray-500">{b.count}</span>
+                  <span className="text-gray-300">{b.browser}</span>
+                  <span className="text-gray-400">{b.count}</span>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <p className="text-xs text-gray-400 text-center mt-8 pb-6">
+        <p className="text-xs text-gray-500 text-center mt-8 pb-6">
           数据存储在本地浏览器 · 类 Umami 隐私优先统计 · {new Date().toLocaleDateString('zh-CN')}
         </p>
       </div>
@@ -296,8 +287,8 @@ export default function AnalyticsDashboard() {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4">
-      <p className="text-xs text-gray-400 mb-1">{label}</p>
+    <div className="bg-[#1e2025] rounded-xl border border-white/10 p-3 sm:p-4">
+      <p className="text-xs text-gray-500 mb-1">{label}</p>
       <p className="text-xl sm:text-2xl font-semibold">{value}</p>
     </div>
   );
