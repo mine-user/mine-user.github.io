@@ -7,6 +7,16 @@
  * CSS 动画在首帧就开始跑，可见时间与 FCP 同步，不再为水合排队。
  */
 
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes intro-fade-down {
   from {
     opacity: 0;
@@ -17,6 +27,12 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* 只改透明度：元素自带 transform 工具类（如 sm:translate-y-1）时用这个，
+   否则动画的 fill-mode 会把最终的 transform: none 一直压到工具类上。 */
+.intro-fade {
+  animation: intro-fade 240ms ease-out both;
 }
 
 .intro-fade-down {
@@ -30,6 +46,7 @@
 .intro-delay-4 { animation-delay: 220ms; }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro-fade,
   .intro-fade-down {
     animation: none;
   }
