@@ -2,21 +2,23 @@
 """抖音美好体（Douyin Sans）子集切分：把一份 790 KB 的 woff2 拆成「站点文案」+「其余字形」两片。
 
 为什么拆：
-  首屏关键路径里最大的资源就是这个字体（传输 792 KB，CSS 注释里原本写着「未做子集删减」）。
-  站点文案其实只用到几百个字，却每次首屏都要把整份字体下完。按 unicode-range 拆两片后，
+  首屏关键路径里最大的资源就是这个字体（传输 792 KB，原来 CSS 注释里自己写着「未做子集删减」）。
+  站点文案只用到几百个字，却每次首屏都要把整份字体下完。按 unicode-range 拆两片后，
   浏览器只下载与当前页面文字相交的那一片：
-    - 文案片（≈48 KB）：site 源码里出现过的字符，首屏必下；
-    - 其余片（≈760 KB）：剩下全部字形，只有页面真出现生僻字或用户数据（本地曲库歌名、
-      访客留言）时才按需拉取。
-  两片加起来仍是原字体大小，但首屏从 792 KB 降到 ≈48 KB。
+    - 文案片（实测 ≈133 KB）：src/ 源码里出现过的字符，首屏必下；
+    - 其余片（实测 ≈674 KB）：剩下全部字形，只有页面真出现生僻字或用户数据
+      （本地曲库歌名、访客留言）时才按需拉取。
+  两片加起来比原字体略大（≈807 KB，拆分会重复一部分表），但首屏从 792 KB 降到 ≈133 KB。
 
 产物（相对仓库根）：
   src/assets/fonts/douyin-sans-copy.woff2   文案片
   src/assets/fonts/douyin-sans-rest.woff2   其余片
   src/styles/index.css                     两条 @font-face 的 unicode-range（--update-css 时改写）
 
-字符来源：默认扫描 `src/` 下的源码与 JSON（UI 文案都在这里），外加常用标点、数字、
-空白与「〇一二三四五六七八九十」。改了文案后重跑本脚本即可，新增的字会自动进文案片。
+字符来源：默认扫描 `src/` 下的源码与 JSON，外加常用标点、数字、空白与「〇一二三四五六七八九十」。
+改了文案后重跑本脚本即可，新增的字会自动进文案片。
+  已知余量：扫描会把代码注释里的字也收进去（注释不渲染，运行时不会因为 range 大而多下载，
+  只是文案片文件本身大一点）。想再瘦身就改成扫描构建产物 out/**/*.html。
 
 用法：
   pip install "fonttools==4.69.1" brotli
@@ -32,7 +34,7 @@
   - 工具版本固定 4.69.1：子集产物是二进制，版本不同字节就不同，diff 会无谓变大。
   - unicode-range 一律按「生成出来的字体 cmap」写。范围声明了但字形不在文件里，浏览器
     会画 .notdef 方块，不会回退到系统字体。
-  - 空白必须留在文案片：否则 U+20 落进其余片，任何带空格的文字都会触发 760 KB 下载。
+  - 空白必须留在文案片：否则 U+20 落进其余片，任何带空格的文字都会触发 674 KB 下载。
 """
 
 from __future__ import annotations
@@ -219,7 +221,7 @@ def main() -> None:
     rest_size = os.path.getsize(REST_WOFF2)
     print(f"copy: {len(copy_codes)} glyphs → {copy_size} B")
     print(f"rest: {len(rest_codes)} glyphs → {rest_size} B")
-    print(f"original: {os.path.getsize(SRC_TTF)} B(ttf) → 首屏只下 {copy_size} B")
+    print(f"ttf: {os.path.getsize(SRC_TTF)} B → 首屏只下 {copy_size} B")
 
     if args.update_css:
         overlap = cmap(COPY_WOFF2) & cmap(REST_WOFF2)
