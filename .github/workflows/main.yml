@@ -139,7 +139,7 @@ jobs:
           subject-path: ${{ runner.temp }}/pages-site.tar.gz
 
       - name: 上传站点产物（带证明，可下载校验）
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ runner.temp }}/pages-site.tar.gz
           # 单文件原样上传：再 zip 一层会改变字节，下载物就与证明里的摘要对不上
