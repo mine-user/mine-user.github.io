@@ -49,7 +49,13 @@ export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
         <Separator className="footer-line mb-0.5 h-[3px] rounded bg-transparent max-sm:my-1" />
         <div className="footer-text font-playful flex gap-1 space-x-1 text-[13px] select-none max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:pb-0 max-sm:text-center [&_a]:cursor-pointer [&_a]:font-bold [&_a]:text-[color:var(--text-footer-link-color)] [&_a]:transition-colors [&_a]:duration-300 [&_p]:text-[color:var(--text-footer-color)] [&_p]:transition-colors [&_p]:duration-300">
           <p className="max-sm:max-w-full max-sm:text-center">
-            Copyright &copy; {SITE_COPYRIGHT_START} - {new Date().getFullYear()}
+            Copyright{' '}
+            {/* 版权符号不进品牌字体：Douyin Sans 按 unicode-range 切成两片，
+                「文案片」的 U+00A9 覆盖为空，写成 &copy; 会让浏览器为了一个字符
+                去下 712.77 KiB 的「其余片」——那片正好压在首屏关键路径上。
+                改用系统字体只渲染这一个符号，其余文字继续用品牌字体。 */}
+            <span className="[font-family:system-ui,sans-serif]">&copy;</span>{' '}
+            {SITE_COPYRIGHT_START} - {new Date().getFullYear()}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Link href="/" className="mx-1">
