@@ -90,11 +90,81 @@ bun run dev                        # http://localhost:3000
 | 目标 | 形态 | 关键点 |
 | --- | --- | --- |
 | GitHub Pages | 对外形态：静态导出（`main.yml`） | 删掉 `src/app/api` 后 `output: 'export'`；打赏用聚合收款码，留言由浏览器直连 Webhook |
-| 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路指向 Pages**（自定义域名证书由 GitHub 托管） |
+| 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路指向 Pages**（自定义域名证书由 GitHub 托管）；完整配置见下文 [DCDN 配置](#dcdn-配置境内加速) |
 | Vercel | 只做 PR 预览 | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时）；不再是生产源站 |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
+
+## DCDN 配置（境内加速）
+
+境内访客走火山引擎全站加速（DCDN）回源 GitHub Pages，境外直连 Pages。以下是配通这条链路的完整步骤，全部在 DNS 与 DCDN 控制台完成，不需要改代码。
+
+| 项 | 值 |
+| --- | --- |
+| 加速域名 | DCDN 分配的加速域名，形如 `www.zhang-wentao.tech.c.vedcdnlb.com` |
+| 源站 | 域名 `mine-user.github.io` |
+| 回源协议 / 端口 | HTTPS / 443 |
+| 回源 Host 与 SNI | `www.zhang-wentao.tech` |
+
+### 1. 添加加速域名
+
+控制台「全站加速 → 域名管理 → 添加域名」，加速域名填 `www.zhang-wentao.tech`，源站按上表配置。回源 Host 与 SNI 必须是站点域名 —— Pages 按 Host 选站点，写成 `mine-user.github.io` 会 301 到仓库域名。
+
+### 2. DNS 分线路解析
+
+同一个主机名按线路解析，这是「境内加速、境外直连」的全部实现：
+
+| 线路 | 类型 | 值 |
+| --- | --- | --- |
+| 中国内地 | CNAME | DCDN 加速域名 |
+| 默认 / 境外 | CNAME | `mine-user.github.io` |
+
+**默认线路必须指回 Pages**：站点自定义域名的证书由 GitHub 签发，境内线路指回 DCDN 会形成验证回环，证书续期直接失败。
+
+### 3. 证书
+
+在 DCDN 侧为该域名上传或申请证书（免费证书即可），并开启 HTTPS。回源已是 HTTPS，源站证书由 GitHub 托管，无需额外配置。
+
+### 4. 缓存规则
+
+按优先级四条，前两条是这套架构的关键：
+
+| 顺序 | 匹配 | 缓存策略 |
+| --- | --- | --- |
+| 1 | `/service-worker/sw.js`、`/sw.js` | **不缓存**，否则 Service Worker 更新推不下去 |
+| 2 | 全部 HTML（`/`、`/*/`、`/*.html`） | **不缓存**（做不到就 TTL ≤ 60 秒） |
+| 3 | `/_next/static/*` | 忽略源站 TTL，`max-age=31536000` + `immutable` |
+| 4 | `robots.txt`、`sitemap.xml`、`manifest.webmanifest` | 短 TTL，≤ 1 小时 |
+
+HTML 不缓存的原因：Pages 每次部署替换整站，旧 HTML 里的 `_next/static` 哈希在新版里已经不存在，HTML 一旦被缓存住，重访就会出现「发版后 404 + 资源 preload 了却没用到」。
+
+> Pages 本身不能自定义响应头（`output: 'export'` 会丢弃 `next.config` 的 `headers()`），所以缓存控制只能在 DCDN 侧做。
+
+### 5. 发版后自动刷新
+
+`main.yml` 的 `purge` 作业在 Pages 部署成功后，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL。
+
+- 配 Actions Secrets：`VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）。**不配则自动跳过**，部署照常成功。
+- 手工补刷：控制台「刷新预热」提交，或本地执行（先 `--dry-run` 看清单）：
+
+```bash
+VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
+  --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run
+```
+
+### 6. 验证
+
+```bash
+# HTML 不缓存：期望 no-cache / max-age=0（或 60 秒以内的短 TTL）
+curl -sI https://www.zhang-wentao.tech/ | grep -i cache-control
+# 静态资源长缓存：期望 max-age=31536000
+curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -i cache-control
+# Service Worker 不缓存
+curl -sI https://www.zhang-wentao.tech/service-worker/sw.js | grep -i cache-control
+# 境内确实命中 DCDN：期望出现 volc-dcdn
+curl -sI https://www.zhang-wentao.tech/ | grep -iE "^(server|x-cache)"
+```
 
 ## 目录结构
 
