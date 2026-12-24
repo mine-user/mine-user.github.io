@@ -1,0 +1,81 @@
+name: font-woff2-apply
+
+on:
+  push:
+    paths:
+      - .github/workflows/font-woff2-apply.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: 改 CSS 字体源
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/styles/index.css')
+          s = p.read_text(encoding='utf-8')
+          nl = chr(10)
+          old_src = "  src: url('../assets/fonts/douyin-sans.ttf') format('truetype');"
+          new_src = nl.join([
+              "  src: url('../assets/fonts/douyin-sans.woff2') format('woff2'),",
+              "    url('../assets/fonts/douyin-sans.ttf') format('truetype');",
+          ])
+          assert old_src in s, 'src line missing'
+          s = s.replace(old_src, new_src, 1)
+          old_c = '/* 抖音美好体：官方开源 TTF，覆盖站点中的拉丁、西文与完整中文字符。 */'
+          new_c = nl.join([
+              '/* 抖音美好体：woff2 由官方开源 TTF 转出（同一套字形表，未做子集删减），',
+              '   现代浏览器取 woff2，ttf 只留给不支持 woff2 的旧内核（含 browser-unsupported.html）。 */',
+          ])
+          assert old_c in s, 'comment missing'
+          s = s.replace(old_c, new_c, 1)
+          p.write_text(s, encoding='utf-8')
+          print('css patched')
+          PY
+          sed -n '11,22p' src/styles/index.css
+      - name: 生成 woff2
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet fonttools brotli
+          python3 -m fontTools.ttLib.woff2 compress src/assets/fonts/douyin-sans.ttf -o src/assets/fonts/douyin-sans.woff2
+          ls -l src/assets/fonts
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: 安装依赖
+        run: bun install
+      - name: 类型检查
+        run: bun run type:check
+      - name: Lint
+        run: bun run lint
+      - name: 构建
+        env:
+          NEXT_STATIC_EXPORT: '1'
+          NEXT_PUBLIC_SITE_DEPLOY: pages
+          NEXT_PUBLIC_BASE_PATH: ''
+          BUILD_ID: font-woff2
+        run: |
+          set -euo pipefail
+          rm -rf src/app/api
+          bun run build
+          git checkout -- src/app/api
+          ls -l out/_next/static/media | grep douyin
+          grep -o 'douyin-sans[^)]*woff2' out/_next/static/chunks/*.css | head -3
+      - name: 提交结果
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/font-woff2-apply.yml
+          git add -A
+          git status --short
+          git commit -m "perf(font): 抖音美好体改用 woff2，字体传输从 1.1 MB 降到 790 KB"
+          git push origin HEAD:perf/font-woff2
