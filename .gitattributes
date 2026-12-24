@@ -1,0 +1,34 @@
+# 统一行尾与二进制判定：仓库源码已是 LF，这里只是锁住，避免 Windows 编辑器写回 CRLF
+* text=auto eol=lf
+
+# 媒体与字体按二进制处理，避免 diff 与行尾转换损坏
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.icns binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.m4v binary
+*.mp3 binary
+*.m4a binary
+*.wav binary
+*.ogg binary
+*.flac binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.7z binary
+*.pdf binary
+*.psd binary
+*.live2d binary
+*.moc3 binary
+
+# 锁文件：不计入语言统计，但保留 diff 以便审依赖变更
+bun.lock linguist-generated=true

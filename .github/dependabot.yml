@@ -1,0 +1,44 @@
+version: 2
+
+updates:
+  # 运行时依赖：仓库所有脚本都基于 bun，bun.lock 交给 Dependabot 直接维护
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    groups:
+      # 次版本与补丁合成一个 PR，避免每周好几条依赖 PR 打断节奏
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # 主版本（Next 17 / React 20 一类）会连带改构建、静态导出与 SW，手动升级更稳
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+
+  # 工作流里所有 action 都固定在完整 commit SHA，靠这里跟进上游版本与安全修复
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+      include: "scope"
+    groups:
+      actions:
+        patterns: ["*"]

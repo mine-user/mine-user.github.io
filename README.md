@@ -322,7 +322,10 @@ curl -s https://www.example.com/music/playlist.json | head -c 200
 
 ## 许可协议
 
-- **站点代码**：BSD-3-Clause License，详见 [LICENSE](LICENSE)
-- **站点内容**：文字、图片、设计素材等采用 CC BY-NC 4.0，详见 [licenses/CONTENT-LICENSE.txt](licenses/CONTENT-LICENSE.txt)
+本项目代码与内容使用不同协议，第三方副本另有其上游许可。
 
-代码与内容使用不同协议。二次使用、转载或商用前请分别查看对应协议条款。
+- **站点代码**：GNU AGPL-3.0（`AGPL-3.0-only`），Copyright (c) 2026 张文涛，详见 [LICENSE](LICENSE)
+- **站点内容**：文字、图片、设计素材、插画等采用 CC BY-NC 4.0，详见 [licenses/CONTENT-LICENSE.txt](licenses/CONTENT-LICENSE.txt)
+- **第三方副本**：`src/vendor/**`、`src/features/avatar/live2d/**` 保留各自上游许可（MIT / 0BSD / Live2D 自有条款），不因本仓库协议而变更，逐包清单见 [src/vendor/PROVENANCE.md](src/vendor/PROVENANCE.md)
+
+AGPL 的实际含义：你可以自由阅读、修改、自用，也可以自己部署；但**如果你修改后把它作为网络服务对外提供**，你必须同样以 AGPL 开放你的修改。内容与代码分开授权，转载或商用前请分别查看对应条款。

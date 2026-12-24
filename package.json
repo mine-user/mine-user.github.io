@@ -2,7 +2,7 @@
   "name": "personal-site-nextjs",
   "version": "0.1.10",
   "private": true,
-  "license": "BSD-3-Clause",
+  "license": "AGPL-3.0-only",
   "browserslist": [
     "chrome >= 125",
     "edge >= 125",
