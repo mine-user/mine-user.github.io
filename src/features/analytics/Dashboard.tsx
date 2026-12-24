@@ -571,7 +571,7 @@ export default function AnalyticsDashboard() {
                 ))}
               </div>
               <p className="text-xs text-gray-500 mt-6">
-                埋点方式: <code className="bg-white/5 px-1 rounded">trackEvent('事件名', {`{`} key: value {`}`})</code>
+                埋点方式: <code className="bg-white/5 px-1 rounded">{"trackEvent('事件名', { key: value })"}</code>
               </p>
             </div>
           )}
