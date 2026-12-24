@@ -6,32 +6,58 @@ import { PAGE_RESTORE_EVENT, SITE_CONTENT_READY_EVENT } from '@/lib/app-events';
 import { cn } from '@/lib/utils';
 
 /** 加载圈至少停留的时间，避免秒开时只闪一下反而显得突兀 */
-const MIN_VISIBLE_MS = 600;
+const MIN_VISIBLE_MS = 300;
 /** 兜底时间：字体或图片异常时不至于一直卡在加载页 */
 const MAX_WAIT_MS = 10_000;
 /** 与样式中的淡出时长保持一致 */
 const FADE_OUT_MS = 450;
 
 /**
- * 自动化环境判定：webdriver、预览参数、无头截图 UA 一律给 <html> 打 preload-skip 标记。
+ * 首帧内联脚本，做两件事：
  *
- * 内联而不是外链：这段只有几行，做成 `?url` 资产会多出一次渲染阻塞请求
+ * 1. 自动化环境判定：webdriver、预览参数、无头截图 UA 一律给 <html> 打 preload-skip 标记。
+ * 2. 揭遮罩：字体就绪 + 首屏图片解码完成后（至少 300 ms，最多 3 s）给 <html>
+ *    打 preload-revealed，由 CSS 淡出遮罩。
+ *
+ * 第 2 条是本轮 LCP 优化的关键：之前揭遮罩要等 Home 的 useEffect 派发 contentReady，
+ * 也就是必须等 React 水合。字体几百毫秒就好了，用户却要盯着加载圈等到 JS 跑完，
+ * 首屏内容一直盖在遮罩下，PageSpeed 里就成了 2,240 ms 的「元素渲染延迟」。
+ * 改成内联脚本后，遮罩时长只取决于字体与首屏图片，与 JS chunk 无关。
+ *
+ * 内联而不是外链：这段很小，做成 `?url` 资产会多出一次渲染阻塞请求
  * （Lighthouse 里就是「请求正在屏蔽网页的初始渲染」），而且遮罩会先闪一帧再隐藏。
- * 判定本体在全局 CSS 里（`html.preload-skip #site-preloader`），组件卸载后依然有效。
  */
-const PRELOAD_SKIP_SCRIPT =
-  "(function(){try{" +
+const PRELOAD_SCRIPT =
+  '(function(){try{' +
   "var nav=window.navigator||{};" +
   "var ua=nav.userAgent||'';" +
   "var q=window.location.search||'';" +
+  'var root=document.documentElement;' +
   "if(nav.webdriver||/[?&]preview=1(?:&|$)/.test(q)||" +
   "/HeadlessChrome|Vercel-Screenshot|IGA-Screenshot/i.test(ua))" +
-  "document.documentElement.classList.add('preload-skip');" +
-  "}catch(e){}})();";
+  "root.classList.add('preload-skip');" +
+  'var done=false;' +
+  'var reveal=function(){if(done)return;done=true;' +
+  "root.classList.add('preload-revealed');};" +
+  'var delay=function(ms){return new Promise(function(r){setTimeout(r,ms);});};' +
+  'var fonts=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();' +
+  'var images=new Promise(function(r){' +
+  'var run=function(){var list=document.images||[];var pending=[];' +
+  'for(var i=0;i<list.length;i++){var img=list[i];' +
+  "if(img.loading!=='lazy'&&typeof img.decode==='function'){" +
+  'pending.push(img.decode().catch(function(){}));}}' +
+  'Promise.all(pending).then(function(){r();},function(){r();});};' +
+  "if(document.readyState==='loading'){" +
+  "document.addEventListener('DOMContentLoaded',run,{once:true});" +
+  '}else{run();}});' +
+  'Promise.race([Promise.all([delay(300),fonts,images]),delay(3000)])' +
+  '.then(reveal,reveal);' +
+  "window.addEventListener('pageshow',function(e){if(e&&e.persisted)reveal();});" +
+  '}catch(e){}})();';
 
 type Phase = 'loading' | 'leaving' | 'done';
 
-/** 首屏加载页：等待字体、首屏图片与虚拟形象就绪后淡出。 */
+/** 首屏加载页：等待字体与首屏图片就绪后淡出。 */
 export const SitePreloader = () => {
   const [phase, setPhase] = useState<Phase>('loading');
 
@@ -69,6 +95,8 @@ export const SitePreloader = () => {
     // 慢网时会把加载页拖到兜底时间。字体、首屏图片与主体就绪后即可交还页面。
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
     let handleContentReady: (() => void) | undefined;
+    // 遮罩的可见时长已经由内联脚本（PRELOAD_SCRIPT）接管；这里保留 contentReady
+    // 只作为水合后的幂等收尾（卸掉遮罩节点），不再决定用户何时看到页面。
     const contentReady = document.querySelector('.home-stack')
       ? document.documentElement.dataset.siteContentReady === 'true'
         ? Promise.resolve()
@@ -112,7 +140,7 @@ export const SitePreloader = () => {
       </noscript>
       {/* 自动化环境直接隐藏遮罩。内联同步执行：外链会多一个渲染阻塞请求，
           异步则遮罩先闪一帧再隐藏；跳过规则在全局 CSS 里，组件卸载后也不失效 */}
-      <script dangerouslySetInnerHTML={{ __html: PRELOAD_SKIP_SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: PRELOAD_SCRIPT }} />
       {/* 纯 CSS 兜底：JS chunk 404 时 React 不会 hydrate，遮罩不能永远盖住 SSR 内容 */}
       <style>
         {'@keyframes site-preloader-failsafe{to{opacity:0;visibility:hidden}}#site-preloader{animation:site-preloader-failsafe 0s linear 12s forwards}'}

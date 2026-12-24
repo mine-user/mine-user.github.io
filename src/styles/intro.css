@@ -1,0 +1,63 @@
+/*
+ * 首屏入场动画：必须用 CSS 关键帧，不能交给 JS 动画库。
+ *
+ * motion 的 initial={{ opacity: 0 }} 会以 style="opacity:0" 写进静态 HTML，
+ * 元素要等 JS 水合后才变可见。PageSpeed 报的「元素渲染延迟 2,240 ms」就是这么来的：
+ * 首屏最大的文本块（页脚版权行）在水合完成前一直是透明的。
+ * CSS 动画在首帧就开始跑，可见时间与 FCP 同步，不再为水合排队。
+ */
+
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes intro-fade-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 只改透明度：元素自带 transform 工具类（如 sm:translate-y-1）时用这个，
+   否则动画的 fill-mode 会把最终的 transform: none 一直压到工具类上。 */
+.intro-fade {
+  animation: intro-fade 240ms ease-out both;
+}
+
+.intro-fade-down {
+  animation: intro-fade-down 240ms ease-out both;
+}
+
+/* 阶梯延迟：保留原来的先后顺序（名字 → 链接 → 页脚），总时长压到 300 ms 以内 */
+.intro-delay-1 { animation-delay: 40ms; }
+.intro-delay-2 { animation-delay: 100ms; }
+.intro-delay-3 { animation-delay: 160ms; }
+.intro-delay-4 { animation-delay: 220ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-fade,
+  .intro-fade-down {
+    animation: none;
+  }
+}
+
+/*
+ * 首屏遮罩的摘除由首帧内联脚本给 <html> 打上 preload-revealed 完成，不等 React 水合。
+ * 之前要等 Home 的 useEffect 派发 contentReady 事件，等于把遮罩时长绑在水合上：
+ * 字体早就绪了，用户还得盯着加载圈等 JS 跑完。
+ */
+html.preload-revealed #site-preloader {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -1,8 +1,6 @@
 import React from 'react';
 
 import type { IconComponent } from '@/components/icons';
-import { AnimatePresence } from '@/vendor/motion/react/index.mjs';
-import * as m from '@/vendor/motion/react-m/index.mjs';
 
 import { buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -17,114 +15,120 @@ type ILinksProps = BasicsProps & {
   onDonateClick: () => void;
 };
 
+/** 与 .intro-fade 配合：首个 100 ms，之后每个 +40 ms */
+const STAGGER_BASE_MS = 100;
+const STAGGER_STEP_MS = 40;
+
+const itemStyle = (index: number): React.CSSProperties => ({
+  animationDelay: `${STAGGER_BASE_MS + index * STAGGER_STEP_MS}ms`,
+});
+
 type ITriggerProps = {
   Icon: IconComponent;
   label: string;
   iconClassName?: string;
+  style?: React.CSSProperties;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 };
 
-const itemVariants = {
-  hidden: { opacity: 0, y: -10 },
-  visible: { opacity: 1, y: 0 },
-};
-
-const ActionTrigger: React.FC<ITriggerProps> = ({ Icon, label, iconClassName, onClick }) => (
-  <m.button
+const ActionTrigger: React.FC<ITriggerProps> = ({ Icon, label, iconClassName, style, onClick }) => (
+  <button
     type="button"
-    variants={itemVariants}
     aria-label={label}
     aria-haspopup="dialog"
+    style={style}
     className={cn(
       buttonVariants({ variant: 'ghost' }),
-      'group hover:!bg-accent/20 cursor-pointer text-base font-bold text-[#ecf6ff]/85 hover:text-white max-sm:px-2',
+      'intro-fade group hover:!bg-accent/20 cursor-pointer text-base font-bold text-[#ecf6ff]/85 hover:text-white max-sm:px-2',
     )}
     onClick={onClick}
   >
     <Icon className={iconClassName ?? 'size-4 fill-[#ecf6ff] stroke-[#ecf6ff]/85'} />
     {label}
-  </m.button>
+  </button>
 );
 
+/**
+ * 首屏入口按铮：入场改为逐项 CSS 推进（原先用 motion variants，
+ * staggerChildren 0.1 + delayChildren 0.6，元素要等水合才可见）。
+ */
 export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick, onDonateClick }) => (
-  <AnimatePresence>
-    <m.div
-      className={cn(
-        'flex flex-wrap justify-center gap-x-4 gap-y-1 max-sm:w-full max-sm:max-w-[22rem] max-sm:px-2 max-sm:gap-x-1',
-        className,
-      )}
-      style={style}
-      variants={{
-        hidden: { opacity: 0 },
-        visible: { opacity: 1, transition: { duration: 0.2, staggerChildren: 0.1, delayChildren: 0.6 } },
-      }}
-      initial="hidden"
-      animate="visible"
-    >
-      {LINKS.map(({ id, Icon, href, label }, i) => {
-        if (id === 'contact') {
-          return (
-            <ActionTrigger
-              key={i}
-              Icon={Icon}
-              label={label}
-              onClick={onContactClick}
-            />
-          );
-        }
-
-        if (id === 'donate') {
-          return (
-            <ActionTrigger
-              key={i}
-              Icon={Icon}
-              label={label}
-              iconClassName="size-4 text-[#ecf6ff]/85"
-              onClick={onDonateClick}
-            />
-          );
-        }
-
-        const className = cn(
-          buttonVariants({ variant: 'ghost' }),
-          'group cursor-pointer text-base font-bold text-[#ecf6ff]/85 hover:!bg-accent/20 hover:text-white max-sm:px-2',
+  <div
+    className={cn(
+      'flex flex-wrap justify-center gap-x-4 gap-y-1 max-sm:w-full max-sm:max-w-[22rem] max-sm:px-2 max-sm:gap-x-1',
+      className,
+    )}
+    style={style}
+  >
+    {LINKS.map(({ id, Icon, href, label }, i) => {
+      if (id === 'contact') {
+        return (
+          <ActionTrigger
+            key={i}
+            Icon={Icon}
+            label={label}
+            style={itemStyle(i)}
+            onClick={onContactClick}
+          />
         );
-        const icon = <Icon className="size-4 fill-[#ecf6ff] stroke-[#ecf6ff]/85" />;
+      }
 
-        if (!href) {
-          return (
-            <Tooltip key={i}>
-              <TooltipTrigger asChild>
+      if (id === 'donate') {
+        return (
+          <ActionTrigger
+            key={i}
+            Icon={Icon}
+            label={label}
+            iconClassName="size-4 text-[#ecf6ff]/85"
+            style={itemStyle(i)}
+            onClick={onDonateClick}
+          />
+        );
+      }
+
+      const itemClass = cn(
+        buttonVariants({ variant: 'ghost' }),
+        'intro-fade group cursor-pointer text-base font-bold text-[#ecf6ff]/85 hover:!bg-accent/20 hover:text-white max-sm:px-2',
+      );
+      const icon = <Icon className="size-4 fill-[#ecf6ff] stroke-[#ecf6ff]/85" />;
+
+      if (!href) {
+        // 禁用态单独包一层：入场动画的最终帧是 opacity:1，
+        // 直接挂在带 opacity-45 的元素上会把禁用样式冲掉。
+        return (
+          <Tooltip key={i}>
+            <TooltipTrigger asChild>
+              <div style={itemStyle(i)} className="intro-fade">
                 <span
                   aria-disabled="true"
                   className={cn(
-                    className,
+                    itemClass,
                     'cursor-not-allowed opacity-45 hover:!bg-transparent',
                   )}
                 >
                   {icon}
                   {label}
                 </span>
-              </TooltipTrigger>
-              <TooltipContent sideOffset={16}>链接尚未配置</TooltipContent>
-            </Tooltip>
-          );
-        }
-
-        return (
-          <m.a
-            key={i}
-            href={href}
-            target="_blank"
-            className={className}
-            rel="noreferrer"
-            variants={{ hidden: { opacity: 0, y: -10 }, visible: { opacity: 1, y: 0 } }}
-          >
-            {icon}
-            {label}
-          </m.a>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent sideOffset={16}>链接尚未配置</TooltipContent>
+          </Tooltip>
         );
-      })}
-    </m.div>
-  </AnimatePresence>
+      }
+
+      return (
+        <a
+          key={i}
+          href={href}
+          target="_blank"
+          style={itemStyle(i)}
+          className={itemClass}
+          rel="noreferrer"
+        >
+          {icon}
+          {label}
+        </a>
+      );
+    })}
+  </div>
 );
