@@ -4,13 +4,40 @@ import { useState, useEffect } from 'react';
 import {
   getMetricSummary,
   getTimeSeries,
+  getRealtimeSeries,
   getTopPages,
   getTopReferrers,
   getDeviceBreakdown,
   getBrowserBreakdown,
+  getOsBreakdown,
+  getScreenBreakdown,
+  getLanguageBreakdown,
+  getUtmSources,
+  getUtmMediums,
+  getUtmCampaigns,
+  getEvents,
+  getSessions,
+  getWeekdayHeatmap,
   clearData,
 } from './lib/storage';
-import type { MetricSummary, TimeSeriesPoint, TopPage, TopReferrer, DeviceBreakdown, BrowserBreakdown } from './lib/types';
+import type {
+  MetricSummary,
+  TimeSeriesPoint,
+  RealtimePoint,
+  TopPage,
+  TopReferrer,
+  DeviceBreakdown,
+  BrowserBreakdown,
+  OsBreakdown,
+  ScreenBreakdown,
+  LanguageBreakdown,
+  UtmSourceBreakdown,
+  UtmMediumBreakdown,
+  UtmCampaignBreakdown,
+  EventSummary,
+  SessionRecord,
+  WeekdayHeatmap,
+} from './lib/types';
 
 const RANGES = [
   { label: '24小时', days: 1 },
@@ -25,7 +52,19 @@ const EMPTY_METRICS: MetricSummary = {
   pageViews: 0,
   bounceRate: 0,
   avgDuration: 0,
+  currentVisitors: 0,
 };
+
+type TabKey = 'overview' | 'realtime' | 'utm' | 'events' | 'sessions' | 'devices';
+
+const TABS: { key: TabKey; label: string; icon: string }[] = [
+  { key: 'overview', label: '概览', icon: '📊' },
+  { key: 'realtime', label: '实时', icon: '⚡' },
+  { key: 'utm', label: 'UTM', icon: '🎯' },
+  { key: 'events', label: '事件', icon: '🔔' },
+  { key: 'sessions', label: '会话', icon: '👥' },
+  { key: 'devices', label: '技术', icon: '💻' },
+];
 
 function formatNumber(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
@@ -41,23 +80,38 @@ function formatDuration(seconds: number): string {
   return `${hours}h ${mins % 60}m`;
 }
 
+function formatTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
 export default function AnalyticsDashboard() {
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [refreshKey, setRefreshKey] = useState(0);
   const [mounted, setMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
 
   const [metrics, setMetrics] = useState<MetricSummary>(EMPTY_METRICS);
   const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
+  const [realtime, setRealtime] = useState<RealtimePoint[]>([]);
   const [topPages, setTopPages] = useState<TopPage[]>([]);
   const [topReferrers, setTopReferrers] = useState<TopReferrer[]>([]);
   const [devices, setDevices] = useState<DeviceBreakdown[]>([]);
   const [browsers, setBrowsers] = useState<BrowserBreakdown[]>([]);
+  const [osList, setOsList] = useState<OsBreakdown[]>([]);
+  const [screens, setScreens] = useState<ScreenBreakdown[]>([]);
+  const [languages, setLanguages] = useState<LanguageBreakdown[]>([]);
+  const [utmSources, setUtmSources] = useState<UtmSourceBreakdown[]>([]);
+  const [utmMediums, setUtmMediums] = useState<UtmMediumBreakdown[]>([]);
+  const [utmCampaigns, setUtmCampaigns] = useState<UtmCampaignBreakdown[]>([]);
+  const [eventList, setEventList] = useState<EventSummary[]>([]);
+  const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [heatmap, setHeatmap] = useState<WeekdayHeatmap[]>([]);
   const [todayStr, setTodayStr] = useState('');
 
+  // PWA layout fix
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
-
     const backup = {
       htmlOverflow: html.style.overflow,
       htmlHeight: html.style.height,
@@ -67,7 +121,6 @@ export default function AnalyticsDashboard() {
       bodyFlex: body.style.flex,
       bodyUserSelect: body.style.userSelect,
     };
-
     html.style.overflow = 'auto';
     html.style.height = 'auto';
     body.style.overflow = 'auto';
@@ -75,9 +128,7 @@ export default function AnalyticsDashboard() {
     body.style.minHeight = 'auto';
     body.style.flex = 'none';
     body.style.userSelect = 'text';
-
     window.scrollTo(0, 0);
-
     return () => {
       html.style.overflow = backup.htmlOverflow;
       html.style.height = backup.htmlHeight;
@@ -98,14 +149,25 @@ export default function AnalyticsDashboard() {
     if (!mounted) return;
     setMetrics(getMetricSummary(rangeDays));
     setTimeSeries(getTimeSeries(rangeDays));
+    setRealtime(getRealtimeSeries(30));
     setTopPages(getTopPages(rangeDays));
     setTopReferrers(getTopReferrers(rangeDays));
     setDevices(getDeviceBreakdown(rangeDays));
     setBrowsers(getBrowserBreakdown(rangeDays));
+    setOsList(getOsBreakdown(rangeDays));
+    setScreens(getScreenBreakdown(rangeDays));
+    setLanguages(getLanguageBreakdown(rangeDays));
+    setUtmSources(getUtmSources(rangeDays));
+    setUtmMediums(getUtmMediums(rangeDays));
+    setUtmCampaigns(getUtmCampaigns(rangeDays));
+    setEventList(getEvents(rangeDays));
+    setSessions(getSessions(rangeDays));
+    setHeatmap(getWeekdayHeatmap(rangeDays));
   }, [mounted, rangeDays, refreshKey]);
 
   const maxPageViews = Math.max(...timeSeries.map((p) => p.pageViews), 1);
   const maxVisitors = Math.max(...timeSeries.map((p) => p.visitors), 1);
+  const maxHeatCount = Math.max(...heatmap.map((h) => h.count), 1);
 
   const handleClear = () => {
     if (confirm('确定要清除所有统计数据吗？此操作不可恢复。')) {
@@ -116,197 +178,355 @@ export default function AnalyticsDashboard() {
 
   return (
     <div
-      className="analytics-root min-h-screen w-full bg-[#15161a] text-gray-100"
+      className="min-h-screen w-full bg-[#15161a] text-gray-100 flex"
       style={{
         paddingTop: 'env(safe-area-inset-top, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         userSelect: 'text',
       }}
     >
-      <header className="bg-[#1e2025] border-b border-white/10 px-6 py-4 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
-              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
-            <h1 className="text-xl font-semibold">Mine Analytics</h1>
-            <span className="text-sm text-gray-500 hidden sm:inline">zhang-wentao.tech</span>
-          </div>
+      {/* Sidebar */}
+      <aside className="w-16 sm:w-56 bg-[#1e2025] border-r border-white/10 flex flex-col py-4 shrink-0">
+        <div className="px-3 mb-6 hidden sm:block">
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setRefreshKey((k) => k + 1)}
-              className="px-3 py-1.5 text-sm rounded-md bg-white/10 hover:bg-white/15 transition-colors"
-            >
-              刷新
-            </button>
-            <button
-              onClick={handleClear}
-              className="px-3 py-1.5 text-sm rounded-md bg-red-500/15 text-red-400 hover:bg-red-500/25 transition-colors"
-            >
-              清除数据
-            </button>
+            <div className="w-7 h-7 bg-blue-500 rounded-lg"></div>
+            <span className="font-semibold text-sm">Mine Analytics</span>
           </div>
         </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex gap-1 bg-[#1e2025] rounded-lg p-1 border border-white/10">
-            {RANGES.map((r) => (
-              <button
-                key={r.days}
-                onClick={() => setRangeDays(r.days)}
-                className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                  rangeDays === r.days
-                    ? 'bg-blue-500 text-white'
-                    : 'text-gray-400 hover:bg-white/5'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+        <nav className="flex-1 space-y-1 px-2">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
+                activeTab === tab.key
+                  ? 'bg-blue-500/20 text-blue-400'
+                  : 'text-gray-400 hover:bg-white/5'
+              }`}
+            >
+              <span className="text-base">{tab.icon}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="px-2 mt-4">
+          <button
+            onClick={handleClear}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-red-500/10"
+          >
+            <span>🗑</span>
+            <span className="hidden sm:inline">清除数据</span>
+          </button>
         </div>
+      </aside>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
-          <MetricCard label="访客数" value={formatNumber(metrics.visitors)} />
-          <MetricCard label="访问次数" value={formatNumber(metrics.visits)} />
-          <MetricCard label="页面浏览" value={formatNumber(metrics.pageViews)} />
-          <MetricCard label="跳出率" value={`${metrics.bounceRate}%`} />
-          <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} />
-        </div>
-
-        <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-medium">流量趋势</h2>
-            <div className="flex items-center gap-4 text-sm text-gray-400">
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-blue-500 rounded-sm"></span>
-                访客
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 bg-blue-400/50 rounded-sm"></span>
-                页面浏览
-              </span>
+      {/* Main content */}
+      <div className="flex-1 min-w-0">
+        {/* Header */}
+        <header className="bg-[#1e2025]/80 backdrop-blur border-b border-white/10 px-4 sm:px-6 py-3 sticky top-0 z-10">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3">
+              <h1 className="text-lg font-semibold">{TABS.find((t) => t.key === activeTab)?.label}</h1>
+              {metrics.currentVisitors > 0 && (
+                <span className="flex items-center gap-1.5 text-xs bg-green-500/15 text-green-400 px-2 py-1 rounded-full">
+                  <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                  {metrics.currentVisitors} 在线
+                </span>
+              )}
             </div>
-          </div>
-          <div className="h-56 sm:h-64 flex items-end gap-0.5 sm:gap-1 overflow-x-auto">
-            {timeSeries.map((point, i) => (
-              <div key={point.date} className="flex-1 min-w-[1.5rem] flex flex-col items-center gap-1 group">
-                <div className="w-full flex flex-col justify-end h-48 sm:h-56 gap-0.5">
-                  <div
-                    className="w-full bg-blue-400/40 rounded-t transition-all group-hover:opacity-80"
-                    style={{ height: `${(point.pageViews / maxPageViews) * 60}%` }}
-                    title={`${point.date}: ${point.pageViews} 次浏览`}
-                  />
-                  <div
-                    className="w-full bg-blue-500 rounded-t transition-all group-hover:opacity-80"
-                    style={{ height: `${(point.visitors / maxVisitors) * 40}%` }}
-                    title={`${point.date}: ${point.visitors} 访客`}
-                  />
-                </div>
-                {i % Math.ceil(timeSeries.length / 10) === 0 && (
-                  <span className="text-xs text-gray-500">
-                    {new Date(point.date).getDate()}/{new Date(point.date).getMonth() + 1}
-                  </span>
-                )}
+            <div className="flex items-center gap-2">
+              <div className="flex gap-1 bg-[#15161a] rounded-lg p-1 border border-white/10">
+                {RANGES.map((r) => (
+                  <button
+                    key={r.days}
+                    onClick={() => setRangeDays(r.days)}
+                    className={`px-2.5 sm:px-3 py-1 text-xs sm:text-sm rounded-md transition-colors ${
+                      rangeDays === r.days
+                        ? 'bg-blue-500 text-white'
+                        : 'text-gray-400 hover:bg-white/5'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
               </div>
-            ))}
+              <button
+                onClick={() => setRefreshKey((k) => k + 1)}
+                className="px-3 py-1.5 text-sm rounded-md bg-white/10 hover:bg-white/15 transition-colors"
+              >
+                刷新
+              </button>
+            </div>
           </div>
-        </div>
+        </header>
 
-        <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
-          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
-            <h2 className="font-medium mb-4">热门页面</h2>
-            <div className="space-y-3">
-              {topPages.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
-              )}
-              {topPages.map((page) => (
-                <div key={page.path} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-300 truncate max-w-[55%]">{page.path}</span>
-                  <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-16 sm:w-24 h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-blue-500 rounded-full"
-                        style={{ width: `${(page.pageViews / (topPages[0]?.pageViews || 1)) * 100}%` }}
-                      />
-                    </div>
-                    <span className="text-gray-400 w-10 sm:w-12 text-right">{formatNumber(page.pageViews)}</span>
+        <div className="p-4 sm:p-6">
+          {/* Overview Tab */}
+          {activeTab === 'overview' && (
+            <>
+              {/* Metric cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
+                <MetricCard label="在线" value={metrics.currentVisitors.toString()} highlight="green" />
+                <MetricCard label="访客数" value={formatNumber(metrics.visitors)} />
+                <MetricCard label="访问次数" value={formatNumber(metrics.visits)} />
+                <MetricCard label="页面浏览" value={formatNumber(metrics.pageViews)} />
+                <MetricCard label="跳出率" value={`${metrics.bounceRate}%`} />
+                <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} />
+              </div>
+
+              {/* Trend chart */}
+              <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-medium">流量趋势</h2>
+                  <div className="flex items-center gap-4 text-sm text-gray-400">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 bg-blue-500 rounded-sm"></span>访客
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 bg-blue-400/40 rounded-sm"></span>页面浏览
+                    </span>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
-            <h2 className="font-medium mb-4">来源网站</h2>
-            <div className="space-y-3">
-              {topReferrers.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
-              )}
-              {topReferrers.map((ref) => (
-                <div key={ref.referrer} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-300 truncate max-w-[55%]">{ref.referrer}</span>
-                  <div className="flex items-center gap-3 flex-shrink-0">
-                    <div className="w-16 sm:w-24 h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-green-500 rounded-full"
-                        style={{ width: `${(ref.visitors / (topReferrers[0]?.visitors || 1)) * 100}%` }}
-                      />
+                <div className="h-56 sm:h-64 flex items-end gap-0.5 sm:gap-1 overflow-x-auto">
+                  {timeSeries.map((point, i) => (
+                    <div key={point.date} className="flex-1 min-w-[1.5rem] flex flex-col items-center gap-1 group">
+                      <div className="w-full flex flex-col justify-end h-48 sm:h-56 gap-0.5">
+                        <div
+                          className="w-full bg-blue-400/40 rounded-t"
+                          style={{ height: `${(point.pageViews / maxPageViews) * 60}%` }}
+                        />
+                        <div
+                          className="w-full bg-blue-500 rounded-t"
+                          style={{ height: `${(point.visitors / maxVisitors) * 40}%` }}
+                        />
+                      </div>
+                      {i % Math.ceil(timeSeries.length / 10) === 0 && (
+                        <span className="text-xs text-gray-500">
+                          {new Date(point.date).getDate()}/{new Date(point.date).getMonth() + 1}
+                        </span>
+                      )}
                     </div>
-                    <span className="text-gray-400 w-10 sm:w-12 text-right">{formatNumber(ref.visitors)}</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Weekday heatmap */}
+              <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
+                <h2 className="font-medium mb-4">活跃热力图（周 × 小时）</h2>
+                <div className="overflow-x-auto">
+                  <div className="flex gap-1 min-w-[600px]">
+                    <div className="flex flex-col gap-1 mr-2">
+                      <span className="text-xs text-gray-500 h-6"></span>
+                      {['一', '二', '三', '四', '五', '六', '日'].map((d) => (
+                        <span key={d} className="text-xs text-gray-500 h-6 flex items-center">{d}</span>
+                      ))}
+                    </div>
+                    {Array.from({ length: 24 }).map((_, h) => (
+                      <div key={h} className="flex flex-col gap-1 flex-1">
+                        <span className="text-[10px] text-gray-500 h-6 text-center">{h % 3 === 0 ? h : ''}</span>
+                        {[1, 2, 3, 4, 5, 6, 0].map((dayIdx) => {
+                          const cell = heatmap[dayIdx * 24 + h];
+                          const opacity = cell ? cell.count / maxHeatCount : 0;
+                          return (
+                            <div
+                              key={dayIdx}
+                              className="h-6 rounded-sm bg-blue-500"
+                              style={{ opacity: Math.max(opacity, 0.05) }}
+                              title={`周{'日一二三四五六'[dayIdx]} ${h}时: ${cell?.count || 0} 次`}
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
+              </div>
+
+              {/* Top pages + referrers */}
+              <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
+                <Panel title="热门页面">
+                  {topPages.length === 0 && <EmptyRow mounted={mounted} />}
+                  {topPages.map((page) => (
+                    <Row key={page.path} label={page.path} value={formatNumber(page.pageViews)} bar={(page.pageViews / (topPages[0]?.pageViews || 1)) * 100} />
+                  ))}
+                </Panel>
+                <Panel title="来源网站">
+                  {topReferrers.length === 0 && <EmptyRow mounted={mounted} />}
+                  {topReferrers.map((ref) => (
+                    <Row key={ref.referrer} label={ref.referrer} value={formatNumber(ref.pageViews)} bar={(ref.pageViews / (topReferrers[0]?.pageViews || 1)) * 100} barColor="bg-green-500" />
+                  ))}
+                </Panel>
+              </div>
+            </>
+          )}
+
+          {/* Realtime Tab */}
+          {activeTab === 'realtime' && (
+            <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="font-medium">最近 30 分钟实时流量</h2>
+                <span className="text-sm text-green-400">当前 {metrics.currentVisitors} 人在线</span>
+              </div>
+              <div className="h-64 flex items-end gap-1">
+                {realtime.map((point, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1 group">
+                    <div className="w-full flex flex-col justify-end h-56 gap-0.5">
+                      <div
+                        className="w-full bg-green-400/40 rounded-t"
+                        style={{ height: `${(point.pageViews / Math.max(...realtime.map((r) => r.pageViews), 1)) * 60}%` }}
+                      />
+                      <div
+                        className="w-full bg-green-500 rounded-t"
+                        style={{ height: `${(point.visitors / Math.max(...realtime.map((r) => r.visitors), 1)) * 40}%` }}
+                      />
+                    </div>
+                    {i % 5 === 0 && <span className="text-xs text-gray-500">{point.minute}</span>}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* UTM Tab */}
+          {activeTab === 'utm' && (
+            <div className="grid md:grid-cols-3 gap-4 sm:gap-6">
+              <Panel title="UTM 来源">
+                {utmSources.length === 0 && <EmptyRow mounted={mounted} />}
+                {utmSources.map((u) => (
+                  <Row key={u.source} label={u.source} value={formatNumber(u.pageViews)} bar={(u.pageViews / (utmSources[0]?.pageViews || 1)) * 100} />
+                ))}
+              </Panel>
+              <Panel title="UTM 媒介">
+                {utmMediums.length === 0 && <EmptyRow mounted={mounted} />}
+                {utmMediums.map((u) => (
+                  <Row key={u.medium} label={u.medium} value={u.visitors.toString()} bar={(u.visitors / (utmMediums[0]?.visitors || 1)) * 100} barColor="bg-purple-500" />
+                ))}
+              </Panel>
+              <Panel title="UTM 活动">
+                {utmCampaigns.length === 0 && <EmptyRow mounted={mounted} />}
+                {utmCampaigns.map((u) => (
+                  <Row key={u.campaign} label={u.campaign} value={u.visitors.toString()} bar={(u.visitors / (utmCampaigns[0]?.visitors || 1)) * 100} barColor="bg-orange-500" />
+                ))}
+              </Panel>
+            </div>
+          )}
+
+          {/* Events Tab */}
+          {activeTab === 'events' && (
+            <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+              <h2 className="font-medium mb-4">自定义事件</h2>
+              {eventList.length === 0 && <EmptyRow mounted={mounted} />}
+              <div className="space-y-3">
+                {eventList.map((e) => (
+                  <div key={e.name} className="flex items-center justify-between text-sm">
+                    <span className="text-gray-300">{e.name}</span>
+                    <span className="text-gray-400 bg-white/5 px-2 py-1 rounded">{e.count} 次</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sessions Tab */}
+          {activeTab === 'sessions' && (
+            <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+              <h2 className="font-medium mb-4">最近会话</h2>
+              {sessions.length === 0 && <EmptyRow mounted={mounted} />}
+              <div className="space-y-3">
+                {sessions.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between text-sm py-2 border-b border-white/5">
+                    <div className="min-w-0">
+                      <p className="text-gray-200 truncate">{s.path}</p>
+                      <p className="text-xs text-gray-500 truncate">{s.referrer} · {s.browser} · {s.os} · {s.device}</p>
+                    </div>
+                    <div className="text-right shrink-0 ml-4">
+                      <p className="text-gray-400">{formatTime(s.startTime)}</p>
+                      <p className="text-xs text-gray-500">{s.pageCount} 页 · {formatDuration(Math.round((s.endTime - s.startTime) / 1000))}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Devices Tab */}
+          {activeTab === 'devices' && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              <Panel title="设备类型">
+                {devices.map((d) => (
+                  <Row key={d.type} label={d.type === 'desktop' ? '桌面' : d.type === 'mobile' ? '移动' : '平板'} value={d.count.toString()} bar={(d.count / Math.max(...devices.map((x) => x.count), 1)) * 100} />
+                ))}
+              </Panel>
+              <Panel title="浏览器">
+                {browsers.length === 0 && <EmptyRow mounted={mounted} />}
+                {browsers.map((b) => (
+                  <Row key={b.browser} label={b.browser} value={b.count.toString()} bar={(b.count / (browsers[0]?.count || 1)) * 100} barColor="bg-cyan-500" />
+                ))}
+              </Panel>
+              <Panel title="操作系统">
+                {osList.length === 0 && <EmptyRow mounted={mounted} />}
+                {osList.map((o) => (
+                  <Row key={o.os} label={o.os} value={o.count.toString()} bar={(o.count / (osList[0]?.count || 1)) * 100} barColor="bg-indigo-500" />
+                ))}
+              </Panel>
+              <Panel title="屏幕分辨率">
+                {screens.length === 0 && <EmptyRow mounted={mounted} />}
+                {screens.map((s) => (
+                  <Row key={s.resolution} label={s.resolution} value={s.count.toString()} bar={(s.count / (screens[0]?.count || 1)) * 100} barColor="bg-teal-500" />
+                ))}
+              </Panel>
+              <Panel title="语言">
+                {languages.length === 0 && <EmptyRow mounted={mounted} />}
+                {languages.map((l) => (
+                  <Row key={l.language} label={l.language} value={l.count.toString()} bar={(l.count / (languages[0]?.count || 1)) * 100} barColor="bg-pink-500" />
+                ))}
+              </Panel>
+            </div>
+          )}
+
+          <p className="text-xs text-gray-500 text-center mt-8 pb-4">
+            数据存储在本地浏览器 · 类 Umami 隐私优先统计 {todayStr && `· ${todayStr}`}
+          </p>
         </div>
-
-        <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
-            <h2 className="font-medium mb-4">设备类型</h2>
-            <div className="space-y-3">
-              {devices.map((d) => (
-                <div key={d.type} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-300">{d.type === 'desktop' ? '桌面' : d.type === 'mobile' ? '移动' : '平板'}</span>
-                  <span className="text-gray-400">{d.count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
-            <h2 className="font-medium mb-4">浏览器</h2>
-            <div className="space-y-3">
-              {browsers.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
-              )}
-              {browsers.map((b) => (
-                <div key={b.browser} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-300">{b.browser}</span>
-                  <span className="text-gray-400">{b.count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-gray-500 text-center mt-8 pb-6">
-          数据存储在本地浏览器 · 类 Umami 隐私优先统计 {todayStr && `· ${todayStr}`}
-        </p>
       </div>
     </div>
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
+function MetricCard({ label, value, highlight }: { label: string; value: string; highlight?: 'green' }) {
   return (
-    <div className="bg-[#1e2025] rounded-xl border border-white/10 p-3 sm:p-4">
-      <p className="text-xs text-gray-500 mb-1">{label}</p>
+    <div className={`bg-[#1e2025] rounded-xl border border-white/10 p-3 sm:p-4 ${
+      highlight === 'green' ? 'border-green-500/30 bg-green-500/5' : ''
+    }`}>
+      <p className={`text-xs mb-1 ${highlight === 'green' ? 'text-green-400' : 'text-gray-500'}`}>{label}</p>
       <p className="text-xl sm:text-2xl font-semibold">{value}</p>
     </div>
   );
+}
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+      <h2 className="font-medium mb-4">{title}</h2>
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
+function Row({ label, value, bar, barColor = 'bg-blue-500' }: { label: string; value: string; bar: number; barColor?: string }) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <span className="text-gray-300 truncate max-w-[55%]">{label}</span>
+      <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="w-16 sm:w-24 h-2 bg-white/10 rounded-full overflow-hidden">
+          <div className={`h-full ${barColor} rounded-full`} style={{ width: `${bar}%` }} />
+        </div>
+        <span className="text-gray-400 w-10 sm:w-12 text-right">{value}</span>
+      </div>
+    </div>
+  );
+}
+
+function EmptyRow({ mounted }: { mounted: boolean }) {
+  return <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>;
 }
