@@ -2,22 +2,105 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { trackPageView, trackEvent } from './storage';
+import { trackPageView, trackEvent, captureError, trackWebVital } from './storage';
 
 /**
  * Analytics tracking hook - automatically tracks page views on route change.
- * Place this in the root layout to enable site-wide tracking.
+ * Also sets up global error capture and Web Vitals collection.
  */
 export function useAnalyticsTracking(): void {
   const pathname = usePathname();
-  
+
+  // Page view tracking
   useEffect(() => {
-    // Skip dashboard page itself to avoid inflating stats
     if (pathname?.startsWith('/analytics')) return;
-    
     const referrer = document.referrer || 'direct';
     trackPageView(pathname || '/', referrer);
   }, [pathname]);
+
+  // Global error capture (once on mount)
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      captureError(event.message || 'Unknown error', event.error?.stack);
+    };
+    const handleRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const msg = reason instanceof Error ? reason.message : String(reason);
+      captureError(`Unhandled rejection: ${msg}`, reason instanceof Error ? reason.stack : undefined);
+    };
+
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleRejection);
+
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
+  // Web Vitals collection via Performance Observer
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('PerformanceObserver' in window)) return;
+
+    // LCP - Largest Contentful Paint
+    try {
+      const lcpObserver = new PerformanceObserver((list) => {
+        const entries = list.getEntries();
+        const lastEntry = entries[entries.length - 1];
+        if (lastEntry) trackWebVital('LCP', lastEntry.startTime);
+      });
+      lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
+      return () => lcpObserver.disconnect();
+    } catch {
+      // browser doesn't support LCP
+    }
+  }, []);
+
+  // CLS - Cumulative Layout Shift
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('PerformanceObserver' in window)) return;
+    try {
+      let clsValue = 0;
+      const clsObserver = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (!(entry as PerformanceEntry & { hadRecentInput?: boolean }).hadRecentInput) {
+            clsValue += (entry as PerformanceEntry & { value?: number }).value || 0;
+          }
+        }
+        trackWebVital('CLS', clsValue);
+      });
+      clsObserver.observe({ entryTypes: ['layout-shift'] });
+      return () => clsObserver.disconnect();
+    } catch {
+      // browser doesn't support CLS
+    }
+  }, []);
+
+  // FCP - First Contentful Paint
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const paintEntries = performance.getEntriesByName('first-contentful-paint');
+      if (paintEntries.length > 0) {
+        trackWebVital('FCP', paintEntries[0]!.startTime);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // TTFB - Time to First Byte
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const navEntries = performance.getEntriesByType('navigation');
+      if (navEntries.length > 0) {
+        trackWebVital('TTFB', (navEntries[0] as PerformanceNavigationTiming).responseStart);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 }
 
 /**
