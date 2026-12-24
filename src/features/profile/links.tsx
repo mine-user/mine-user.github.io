@@ -15,7 +15,7 @@ type ILinksProps = BasicsProps & {
   onDonateClick: () => void;
 };
 
-/** 与 .intro-fade 的阶梯延迟配合：首个 100 ms，之后每个 +40 ms */
+/** 与 .intro-fade 配合：首个 100 ms，之后每个 +40 ms */
 const STAGGER_BASE_MS = 100;
 const STAGGER_STEP_MS = 40;
 
@@ -49,8 +49,8 @@ const ActionTrigger: React.FC<ITriggerProps> = ({ Icon, label, iconClassName, st
 );
 
 /**
- * 首屏入口按铮：入场改为逐项 CSS 推进（原先用 motion variants 的
- * staggerChildren + delayChildren: 0.6，首屏元素因此要等水合后才可见）。
+ * 首屏入口按铮：入场改为逐项 CSS 推进（原先用 motion variants，
+ * staggerChildren 0.1 + delayChildren 0.6，元素要等水合才可见）。
  */
 export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick, onDonateClick }) => (
   <div
@@ -86,27 +86,30 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
         );
       }
 
-      const className = cn(
+      const itemClass = cn(
         buttonVariants({ variant: 'ghost' }),
         'intro-fade group cursor-pointer text-base font-bold text-[#ecf6ff]/85 hover:!bg-accent/20 hover:text-white max-sm:px-2',
       );
       const icon = <Icon className="size-4 fill-[#ecf6ff] stroke-[#ecf6ff]/85" />;
 
       if (!href) {
+        // 禁用态单独包一层：入场动画的最终帧是 opacity:1，
+        // 直接挂在带 opacity-45 的元素上会把禁用样式冲掉。
         return (
           <Tooltip key={i}>
             <TooltipTrigger asChild>
-              <span
-                aria-disabled="true"
-                style={itemStyle(i)}
-                className={cn(
-                  className,
-                  'cursor-not-allowed opacity-45 hover:!bg-transparent',
-                )}
-              >
-                {icon}
-                {label}
-              </span>
+              <div style={itemStyle(i)} className="intro-fade">
+                <span
+                  aria-disabled="true"
+                  className={cn(
+                    itemClass,
+                    'cursor-not-allowed opacity-45 hover:!bg-transparent',
+                  )}
+                >
+                  {icon}
+                  {label}
+                </span>
+              </div>
             </TooltipTrigger>
             <TooltipContent sideOffset={16}>链接尚未配置</TooltipContent>
           </Tooltip>
@@ -119,7 +122,7 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
           href={href}
           target="_blank"
           style={itemStyle(i)}
-          className={className}
+          className={itemClass}
           rel="noreferrer"
         >
           {icon}
