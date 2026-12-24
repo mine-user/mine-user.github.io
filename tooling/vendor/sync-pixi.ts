@@ -2,7 +2,7 @@
  * 把 PixiJS 及其运行时闭包同步到 src/vendor/pixi。
  *
  * 仅用于升级/重同步：临时 bun add 回 Pixi 包，运行本脚本，再 bun remove。
- * Pixi 发布文件使用 ESM；url / earcut / eventemitter3 及其传递依赖是 CJS，
+ * Pixi 发布文件使用 ESM；earcut / eventemitter3 及其传递依赖是 CJS，
  * 因此分别重写 import / export 与 require，避免依赖 node_modules 的入口约定。
  *
  * 运行：bun run tooling/vendor/sync-pixi.ts
@@ -23,7 +23,17 @@ const ROOTS = [
 ] as const;
 
 const OUT = 'src/vendor/pixi';
-const CJS_WRAPPERS = new Set(['eventemitter3', 'earcut', 'url']);
+const CJS_WRAPPERS = new Set(['eventemitter3', 'earcut']);
+
+/**
+ * 浏览器入口改写的包：目标目录的 index.mjs 直接写入本地 shim，不复制上游实现。
+ *
+ * `url` 是 Node 实现，浏览器侧只有 `@pixi/utils` 的 `determineCrossOrigin()` 用它的
+ * `parse`；原样内置会连带拖进 qs / punycode 及其内省闭包（side-channel、object-inspect、
+ * get-intrinsic 等），全部是客户端死代码。shim 用原生 URL 实现同样三个函数。
+ * 这类包不再展开自己的 dependencies —— 它们的依赖在客户端不存在可达路径。
+ */
+const BROWSER_SHIMS = new Map([['url', 'tooling/vendor/shims/browser-url.mjs']]);
 
 type PackageJson = {
   name: string;
@@ -70,6 +80,7 @@ while (queue.length) {
   const flat = flatName(name);
   const kind = name.startsWith('@pixi/') ? 'pixi' : name.startsWith('@types/') ? 'types' : 'runtime';
   packages.set(name, { name, flat, src, dest: resolve(OUT, flat), json, kind });
+  if (BROWSER_SHIMS.has(name)) continue;
   for (const dep of Object.keys({ ...json.peerDependencies, ...json.dependencies })) queue.push(dep);
 }
 
@@ -135,7 +146,12 @@ const copyRuntimeFile = (upstreamFile: string, target: Target): string => {
     if (esm) {
       const name = findPackage(specifier);
       const dependency = name ? packages.get(name) : undefined;
-      if (!dependency || (!dependency.name.startsWith('@pixi/') && !CJS_WRAPPERS.has(dependency.name))) {
+      if (
+        !dependency ||
+        (!dependency.name.startsWith('@pixi/') &&
+          !CJS_WRAPPERS.has(dependency.name) &&
+          !BROWSER_SHIMS.has(dependency.name))
+      ) {
         throw new Error(`未登记的 Pixi ESM 导入：${specifier}（位于 ${upstreamFile}）`);
       }
       const entry = join(dependency.dest, 'index.mjs');
@@ -284,11 +300,12 @@ for (const name of CJS_WRAPPERS) {
   if (!target.json.main) throw new Error(`${name} 缺少 CJS 入口`);
   const main = copyRuntimeFile(join(target.src, target.json.main), target);
   const mainRel = relativeImport(join(target.dest, 'index.mjs'), main);
-  const wrapper =
-    name === 'url'
-      ? `import value from '${mainRel}';\nexport default value;\nexport const parse = value.parse;\nexport const format = value.format;\nexport const resolve = value.resolve;\n`
-      : `import value from '${mainRel}';\nexport default value;\n`;
-  writeFileSync(join(target.dest, 'index.mjs'), wrapper);
+  writeFileSync(join(target.dest, 'index.mjs'), `import value from '${mainRel}';\nexport default value;\n`);
+}
+
+for (const [name, shim] of BROWSER_SHIMS) {
+  const target = packages.get(name)!;
+  writeFileSync(join(target.dest, 'index.mjs'), readFileSync(resolve(shim)));
 }
 
 const eventEmitterTypes = packages.get('eventemitter3')!;
