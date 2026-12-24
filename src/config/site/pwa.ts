@@ -1,5 +1,10 @@
 
-import { SITE_ANALYTICS_ENABLED, SITE_ANALYTICS_URL } from './analytics';
+import {
+  SITE_ANALYTICS_ENABLED,
+  SITE_ANALYTICS_SERVER,
+  SITE_ANALYTICS_SERVER_HOSTNAME,
+  SITE_ANALYTICS_URL,
+} from './analytics';
 
 /**
  * 统计服务主机名（从 SITE_ANALYTICS_URL 解析；未启用 Umami 时为空，SW 不做特殊放行）。
@@ -69,7 +74,11 @@ export const SITE_PWA = {
    * 抛 no-response 未捕获错误且缓存第三方脚本无离线价值；直连网络后失败
    * 由浏览器自行处理，控制台不再有 SW 报错。
    */
-  analyticsHostnames: SITE_ANALYTICS_ENABLED ? [ANALYTICS_HOSTNAME] : [],
+  analyticsHostnames: [
+    ...(SITE_ANALYTICS_ENABLED ? [ANALYTICS_HOSTNAME] : []),
+    // 自建统计服务（Supabase Edge Function）：上报与查询同样不该被 SW 缓存
+    ...(SITE_ANALYTICS_SERVER ? [SITE_ANALYTICS_SERVER_HOSTNAME] : []),
+  ],
 
   /**
    * CSP 跨域白名单的单一数据源：next.config.ts 据此分别生成页面 CSP 与 SW CSP，
@@ -86,6 +95,8 @@ export const SITE_PWA = {
     frame: [],
     connectShared: [
       ...(SITE_ANALYTICS_ENABLED ? [SITE_ANALYTICS_URL, 'wss://cloud.umami.is'] : []),
+      // 自建统计服务：上报（/collect）与看板查询（/stats 等）都要放行
+      ...(SITE_ANALYTICS_SERVER ? [SITE_ANALYTICS_SERVER] : []),
       'https://va.vercel-scripts.com',
     ],
     connectSwOnly: [],

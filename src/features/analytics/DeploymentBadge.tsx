@@ -9,59 +9,69 @@ interface Copy {
   detail: string;
 }
 
+/** 服务端实现名 → 界面上的短标签 */
+const backendLabel = (dep: AnalyticsDeployment) =>
+  dep.health?.backend === 'supabase-postgres' ? 'Supabase' : '服务端';
+
 /** 把内部状态翻译成人能读的一句话（双部署适配的可见证据） */
 function describe(dep: AnalyticsDeployment): Copy {
-  if (dep.build === 'pages') {
+  if (dep.source === 'server') {
     return {
-      tone: 'idle',
-      title: '本机数据 · GitHub Pages',
-      detail: '静态导出在构建前就移除了 src/app/api，/api/analytics 不存在；统计只写本机 localStorage，跨访客聚合需要服务端。',
+      tone: 'ok',
+      title: `服务端聚合 · ${backendLabel(dep)}`,
+      detail: '健康探测通过且服务端已接存储，看板数据来自服务端数据库，Vercel 与 Pages 共用同一份。',
     };
   }
 
   switch (dep.reason) {
+    case 'static-export':
+      return {
+        tone: 'idle',
+        title: '本机数据 · 静态部署',
+        detail:
+          '构建期即判定为静态部署且未接入自建统计服务：GitHub Pages 上没有 /api，统计只写本机 localStorage，跨访客聚合需要服务端。',
+      };
     case 'not-configured':
       return {
         tone: 'warn',
         title: '服务端接口在线 · 未接数据库',
-        detail: '健康探测通过，但服务端 persistence=false（当前 skeleton 实现），看板仍读本机数据；接库后这里会自动切成服务端聚合。',
+        detail:
+          '健康探测通过，但服务端 persistence=false（skeleton 实现），看板仍读本机数据；接库后这里会自动切成服务端聚合。',
       };
     case 'timeout':
       return {
         tone: 'warn',
         title: '服务端无响应 · 已降级',
-        detail: '探测 /api/analytics/health 超时，先按本机数据展示；检查部署健康度或中间层是否拦了该路径。',
+        detail:
+          dep.endpoint === 'supabase'
+            ? '自建统计服务的 /health 探测超时，先按本机数据展示；去 Supabase 控制台看函数是否正常、密钥是否过期。'
+            : '探测 /api/analytics/health 超时，先按本机数据展示；检查部署健康度或中间层是否拦了该路径。',
       };
     case 'endpoint-missing':
       return {
         tone: 'warn',
         title: '无服务端 · 已降级',
-        detail: '探测 /api/analytics/health 返回 404 或网络错误，按静态部署处理，看板只读本机数据。',
+        detail:
+          dep.endpoint === 'supabase'
+            ? '自建统计服务的 /health 返回 404 或网络错误（函数未部署 / 域名写错 / CORS 未放行当前源），看板只读本机数据。'
+            : '探测 /api/analytics/health 返回 404 或网络错误，按静态部署处理，看板只读本机数据。',
       };
     case 'bad-response':
       return {
         tone: 'warn',
         title: '服务端响应异常 · 已降级',
-        detail: '响应不是 JSON 或 ok=false（静态托管的 200 + HTML 兜底常见此情形），看板只读本机数据。',
-      };
-    case 'static-export':
-      return {
-        tone: 'idle',
-        title: '本机数据 · 静态部署',
-        detail: '构建期即判定为静态导出，未发起探测。',
+        detail:
+          '响应不是 JSON 或 ok=false（反向代理/静态托管的 200 + HTML 兜底页常见此情形），看板只读本机数据。',
       };
     default:
-      return dep.source === 'server'
-        ? {
-            tone: 'ok',
-            title: '服务端聚合',
-            detail: '/api/analytics/health 探测通过且服务端已接存储，看板数据来自服务端。',
-          }
-        : {
-            tone: 'idle',
-            title: '检测中',
-            detail: '正在探测 /api/analytics/health…',
-          };
+      return {
+        tone: 'idle',
+        title: '检测中',
+        detail:
+          dep.endpoint === 'supabase'
+            ? '正在探测自建统计服务的 /health…'
+            : '正在探测 /api/analytics/health…',
+      };
   }
 }
 

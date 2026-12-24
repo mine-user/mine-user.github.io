@@ -12,6 +12,7 @@ export type {
   AnalyticsBuild,
   AnalyticsDegradeReason,
   AnalyticsDeployment,
+  AnalyticsEndpoint,
   AnalyticsHealth,
   AnalyticsSource,
 } from './lib/deployment';
