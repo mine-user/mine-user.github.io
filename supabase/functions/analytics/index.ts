@@ -5,7 +5,7 @@
  *  - RLS 能限制「能不能插」，但限制不了刷量与机器人；
  *  - 浏览器直插等于把 site_id、事件结构、时间这些校验放在客户端，等于没校验；
  *  - 服务端一次校验 + 一次批量插入，脏数据在服务端就被丢掉。
- * 聚合走迁移里的 SQL 函数；漏斗/留存/分享在 ./insights.ts，
+ * 聚合走迁移里的 SQL 函数；漏斗/留存/分享在 ./insights.ts，目标转化在 ./goals.ts，
  * HTTP、CORS、鉴权仍留在本文件，靠 deps 注入避免两套实现。
  *
  * 部署（泊山引擎托管版，CLI 不是官方 supabase）：
@@ -13,6 +13,7 @@
  * 密钥：byted-supabase-cli secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
  */
 import { funnel, publicShare, retention, shares, type Deps } from './insights.ts';
+import { goals } from './goals.ts';
 
 const env = (key: string, fallback = '') => Deno.env.get(key) ?? fallback;
 
@@ -303,7 +304,7 @@ async function health(cors: Record<string, string>): Promise<Response> {
     backend: 'supabase-postgres',
     persistence: true,
     capabilities: { collect: true, query: true },
-    version: 4,
+    version: 5,
     db: 'up',
   };
 
@@ -388,6 +389,13 @@ async function route(request: Request): Promise<Response> {
     if (!(await requireAdmin(request))) return json(401, { error: 'unauthorized' }, cors);
     if (!allowRequest(`share:${ip}`, 30, 60_000)) return json(429, { error: 'rate-limited' }, cors);
     return shares(request, url, SITE_ID, cors, deps);
+  }
+
+  // 目标转化：GET 统计 / POST 新建 / DELETE 删除，同样全部管理员专属
+  if (routeName === 'goal') {
+    if (!(await requireAdmin(request))) return json(401, { error: 'unauthorized' }, cors);
+    if (!allowRequest(`goal:${ip}`, 30, 60_000)) return json(429, { error: 'rate-limited' }, cors);
+    return goals(request, url, SITE_ID, cors, deps);
   }
 
   if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);

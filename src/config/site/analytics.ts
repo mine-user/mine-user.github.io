@@ -64,4 +64,5 @@ export const SITE_ANALYTICS_ROUTES = {
   retention: '/retention',
   share: '/share',
   public: '/public',
+  goal: '/goal',
 } as const;
