@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from 'react';
 
-import preloadSkipUrl from '@/scripts/preload-skip.js?url';
-
 import { PAGE_RESTORE_EVENT, SITE_CONTENT_READY_EVENT } from '@/lib/app-events';
 import { cn } from '@/lib/utils';
 
@@ -13,6 +11,23 @@ const MIN_VISIBLE_MS = 600;
 const MAX_WAIT_MS = 10_000;
 /** 与样式中的淡出时长保持一致 */
 const FADE_OUT_MS = 450;
+
+/**
+ * 自动化环境判定：webdriver、预览参数、无头截图 UA 一律给 <html> 打 preload-skip 标记。
+ *
+ * 内联而不是外链：这段只有几行，做成 `?url` 资产会多出一次渲染阻塞请求
+ * （Lighthouse 里就是「请求正在屏蔽网页的初始渲染」），而且遮罩会先闪一帧再隐藏。
+ * 判定本体在全局 CSS 里（`html.preload-skip #site-preloader`），组件卸载后依然有效。
+ */
+const PRELOAD_SKIP_SCRIPT =
+  "(function(){try{" +
+  "var nav=window.navigator||{};" +
+  "var ua=nav.userAgent||'';" +
+  "var q=window.location.search||'';" +
+  "if(nav.webdriver||/[?&]preview=1(?:&|$)/.test(q)||" +
+  "/HeadlessChrome|Vercel-Screenshot|IGA-Screenshot/i.test(ua))" +
+  "document.documentElement.classList.add('preload-skip');" +
+  "}catch(e){}})();";
 
 type Phase = 'loading' | 'leaving' | 'done';
 
@@ -95,10 +110,9 @@ export const SitePreloader = () => {
         {/* 脚本不可用时没有机会淡出，直接让出页面 */}
         <style>{'#site-preloader{display:none}'}</style>
       </noscript>
-      {/* 自动化环境直接隐藏遮罩；跳过规则已放在全局 CSS，避免组件卸载后失效 */}
-      {/* eslint-disable-next-line @next/next/no-sync-scripts --
-          必须同步：它给 <html> 打 preload-skip 标记，异步则遮罩会先闪一帧再隐藏 */}
-      <script src={preloadSkipUrl} />
+      {/* 自动化环境直接隐藏遮罩。内联同步执行：外链会多一个渲染阻塞请求，
+          异步则遮罩先闪一帧再隐藏；跳过规则在全局 CSS 里，组件卸载后也不失效 */}
+      <script dangerouslySetInnerHTML={{ __html: PRELOAD_SKIP_SCRIPT }} />
       {/* 纯 CSS 兜底：JS chunk 404 时 React 不会 hydrate，遮罩不能永远盖住 SSR 内容 */}
       <style>
         {'@keyframes site-preloader-failsafe{to{opacity:0;visibility:hidden}}#site-preloader{animation:site-preloader-failsafe 0s linear 12s forwards}'}
