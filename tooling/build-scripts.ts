@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * 把 `src/scripts/` 下的首帧脚本压成字符串常量模块 `src/scripts/inline-scripts.gen.ts`。
+ * 把 `src/scripts/` 下的首帧脚本拼成字符串常量模块 `src/scripts/inline-scripts.gen.ts`。
  *
  * 背景：这些脚本必须在解析期同步执行（内核能力检测、视口高度落位），之前以
  * `<script src>` 同步外链引用，Next 只把它们当静态资产原样拷贝，既不参与压缩，
@@ -8,12 +8,16 @@
  * 「渲染阻塞请求」里 `app-height.min.js` 2.7 KiB / `browser-check.js` 2.2 KiB
  * 各占一条，两次完整往返全落在关键路径上。
  *
- * 做法：用 `esbuild`（已是 devDependency）压缩源码，把结果写成字符串常量，
- * `head-scripts.tsx` 用 `dangerouslySetInnerHTML` 内联进 `<head>`：请求数归零，
- * 执行时机与顺序不变（仍然在样式表与主体之前、仍然同步）。
+ * 做法：把脚本写成字符串常量，`head-scripts.tsx` 用 `dangerouslySetInnerHTML`
+ * 内联进 `<head>`：请求数归零，执行时机与顺序不变（仍然同步、仍然在样式表与主体之前）。
  *
- * 代价是 HTML 变大（两个脚本 gzip 后约 4 KB）。HTML 与首字节同一次响应回来，
- * 而外链要多两轮往返，所以这笔交换是合的。
+ * 代价是 HTML 变大（两个脚本 gzip 后约 3 KB）。HTML 与首字节同一次响应回来，
+ * 而外链要多两轮往返，这笔交换是合的。
+ *
+ * 为什么只有 app-height 过 esbuild：`browser-check.js` 要在**过旧内核**上先跑完
+ * 才有可能跳转（它就是干这个的）。esbuild 的 target 是本项目的浏览器底线（chrome125 等），
+ * 会把 `var` 改写成 `let`，旧内核解析时直接 SyntaxError，反而让兜底失效。
+ * 所以这条只做「不改语法」的拼接，保持 ES5 写法原样内联。
  *
  * 产物需要提交入库：CI（`.github/workflows/main.yml`）只做 `bun install` +
  * `bun run build`，不会跑本脚本；改了源码要重新生成，否则线上还是旧字符串。
@@ -34,11 +38,13 @@ type Target = {
   source: string;
   /** 生成的导出名（`head-scripts.tsx` 直接引用） */
   exportName: string;
+  /** 是否过 esbuild；要兼容过旧内核的脚本必须为 false（见文件头说明） */
+  minify: boolean;
 };
 
 const TARGETS: Target[] = [
-  { source: 'src/scripts/browser-check.js', exportName: 'BROWSER_CHECK_SCRIPT' },
-  { source: 'src/scripts/app-height.js', exportName: 'APP_HEIGHT_SCRIPT' },
+  { source: 'src/scripts/browser-check.js', exportName: 'BROWSER_CHECK_SCRIPT', minify: false },
+  { source: 'src/scripts/app-height.js', exportName: 'APP_HEIGHT_SCRIPT', minify: true },
 ];
 
 /** 内联模块（产物，提交入库） */
@@ -64,24 +70,28 @@ const toLiteral = (code: string): string =>
 
 const buildExport = (target: Target): string => {
   const code = readFileSync(target.source, 'utf8');
-  const result = transformSync(code, {
-    loader: 'js',
-    minify: true,
-    // 只做压缩，不打包：两条脚本都是自执行 IIFE，没有任何 import
-    target: TARGET_BROWSERS,
-    charset: 'utf8',
-    legalComments: 'none',
-  });
-  for (const warning of result.warnings) {
-    console.warn(`[build-scripts] ${target.source}: ${warning.text}`);
+
+  let body = code.trim();
+  if (target.minify) {
+    const result = transformSync(code, {
+      loader: 'js',
+      minify: true,
+      // 只做压缩，不打包：脚本本身是自执行 IIFE，没有任何 import
+      target: TARGET_BROWSERS,
+      charset: 'utf8',
+      legalComments: 'none',
+    });
+    for (const warning of result.warnings) {
+      console.warn(`[build-scripts] ${target.source}: ${warning.text}`);
+    }
+    body = result.code.trim();
   }
 
-  const minified = result.code.trim();
   console.log(
     `[build-scripts] ${target.source} ${Buffer.byteLength(code)} B → ` +
-      `${Buffer.byteLength(minified)} B（gzip ${gzipSize(minified)} B）→ ${target.exportName}`,
+      `${Buffer.byteLength(body)} B（gzip ${gzipSize(body)} B）→ ${target.exportName}`,
   );
-  return `export const ${target.exportName} = ${toLiteral(minified)};\n`;
+  return `export const ${target.exportName} = ${toLiteral(body)};\n`;
 };
 
 const checkOnly = process.argv.includes('--check');
