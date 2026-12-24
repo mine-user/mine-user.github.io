@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   getMetricSummary,
   getTimeSeries,
@@ -10,6 +10,7 @@ import {
   getBrowserBreakdown,
   clearData,
 } from './lib/storage';
+import type { MetricSummary, TimeSeriesPoint, TopPage, TopReferrer, DeviceBreakdown, BrowserBreakdown } from './lib/types';
 
 const RANGES = [
   { label: '24小时', days: 1 },
@@ -17,6 +18,14 @@ const RANGES = [
   { label: '30天', days: 30 },
   { label: '90天', days: 90 },
 ] as const;
+
+const EMPTY_METRICS: MetricSummary = {
+  visitors: 0,
+  visits: 0,
+  pageViews: 0,
+  bounceRate: 0,
+  avgDuration: 0,
+};
 
 function formatNumber(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
@@ -35,8 +44,18 @@ function formatDuration(seconds: number): string {
 export default function AnalyticsDashboard() {
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
-  // PWA / 文档级滚动：进入 analytics 时临时放开全局锁死的布局，离开时还原。
+  // 数据状态：SSR 时全部为空，挂载后再填充，避免 hydration 不匹配
+  const [metrics, setMetrics] = useState<MetricSummary>(EMPTY_METRICS);
+  const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
+  const [topPages, setTopPages] = useState<TopPage[]>([]);
+  const [topReferrers, setTopReferrers] = useState<TopReferrer[]>([]);
+  const [devices, setDevices] = useState<DeviceBreakdown[]>([]);
+  const [browsers, setBrowsers] = useState<BrowserBreakdown[]>([]);
+  const [todayStr, setTodayStr] = useState('');
+
+  // 1) PWA 布局修复：进入时放开全局 overflow/height 锁死，离开时还原
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -72,12 +91,21 @@ export default function AnalyticsDashboard() {
     };
   }, []);
 
-  const metrics = useMemo(() => getMetricSummary(rangeDays), [rangeDays, refreshKey]);
-  const timeSeries = useMemo(() => getTimeSeries(rangeDays), [rangeDays, refreshKey]);
-  const topPages = useMemo(() => getTopPages(rangeDays), [rangeDays, refreshKey]);
-  const topReferrers = useMemo(() => getTopReferrers(rangeDays), [rangeDays, refreshKey]);
-  const devices = useMemo(() => getDeviceBreakdown(rangeDays), [rangeDays, refreshKey]);
-  const browsers = useMemo(() => getBrowserBreakdown(rangeDays), [rangeDays, refreshKey]);
+  // 2) 挂载后才从 localStorage 读数据，保证 SSR/客户端 HTML 一致
+  useEffect(() => {
+    setMounted(true);
+    setTodayStr(new Date().toLocaleDateString('zh-CN'));
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    setMetrics(getMetricSummary(rangeDays));
+    setTimeSeries(getTimeSeries(rangeDays));
+    setTopPages(getTopPages(rangeDays));
+    setTopReferrers(getTopReferrers(rangeDays));
+    setDevices(getDeviceBreakdown(rangeDays));
+    setBrowsers(getBrowserBreakdown(rangeDays));
+  }, [mounted, rangeDays, refreshKey]);
 
   const maxPageViews = Math.max(...timeSeries.map((p) => p.pageViews), 1);
   const maxVisitors = Math.max(...timeSeries.map((p) => p.visitors), 1);
@@ -98,7 +126,6 @@ export default function AnalyticsDashboard() {
         userSelect: 'text',
       }}
     >
-      {/* Header */}
       <header className="bg-[#1e2025] border-b border-white/10 px-6 py-4 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -128,7 +155,6 @@ export default function AnalyticsDashboard() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        {/* Date Range Picker */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex gap-1 bg-[#1e2025] rounded-lg p-1 border border-white/10">
             {RANGES.map((r) => (
@@ -147,7 +173,6 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* Metrics Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
           <MetricCard label="访客数" value={formatNumber(metrics.visitors)} />
           <MetricCard label="访问次数" value={formatNumber(metrics.visits)} />
@@ -156,7 +181,6 @@ export default function AnalyticsDashboard() {
           <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} />
         </div>
 
-        {/* Chart */}
         <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-medium">流量趋势</h2>
@@ -196,14 +220,12 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* Bottom Grid */}
         <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
-          {/* Top Pages */}
           <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">热门页面</h2>
             <div className="space-y-3">
               {topPages.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
               )}
               {topPages.map((page) => (
                 <div key={page.path} className="flex items-center justify-between text-sm">
@@ -222,12 +244,11 @@ export default function AnalyticsDashboard() {
             </div>
           </div>
 
-          {/* Top Referrers */}
           <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">来源网站</h2>
             <div className="space-y-3">
               {topReferrers.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
               )}
               {topReferrers.map((ref) => (
                 <div key={ref.referrer} className="flex items-center justify-between text-sm">
@@ -247,7 +268,6 @@ export default function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* Devices & Browsers */}
         <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
           <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
             <h2 className="font-medium mb-4">设备类型</h2>
@@ -265,7 +285,7 @@ export default function AnalyticsDashboard() {
             <h2 className="font-medium mb-4">浏览器</h2>
             <div className="space-y-3">
               {browsers.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-8">暂无数据</p>
+                <p className="text-sm text-gray-500 text-center py-8">{mounted ? '暂无数据' : '加载中…'}</p>
               )}
               {browsers.map((b) => (
                 <div key={b.browser} className="flex items-center justify-between text-sm">
@@ -278,7 +298,7 @@ export default function AnalyticsDashboard() {
         </div>
 
         <p className="text-xs text-gray-500 text-center mt-8 pb-6">
-          数据存储在本地浏览器 · 类 Umami 隐私优先统计 · {new Date().toLocaleDateString('zh-CN')}
+          数据存储在本地浏览器 · 类 Umami 隐私优先统计 {todayStr && `· ${todayStr}`}
         </p>
       </div>
     </div>
