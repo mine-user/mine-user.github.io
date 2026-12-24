@@ -6,6 +6,7 @@ import { PwaRegistration } from '@/features/pwa/pwa-registration';
 import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { SitePreloader } from '@/components/site-preloader';
+import { AnalyticsTracker } from '@/features/analytics/AnalyticsTracker';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
 import { SITE_ANALYTICS_ENABLED, SITE_ANALYTICS_URL, SITE_LANG } from '@/config/site';
 import { IS_PAGES_DEPLOY } from '@/config/site/export';
@@ -59,9 +60,10 @@ export default function RootLayout({
             id="structured-data"
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+              __html: JSON.stringify(structuredData).replace(/</g, '\u003c'),
             }}
           />
+          <AnalyticsTracker />
           {children}
           <MusicPlayer />
           <SiteInteractionGuard />
