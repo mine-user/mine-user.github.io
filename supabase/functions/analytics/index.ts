@@ -5,25 +5,41 @@
  *  - RLS 能限制「能不能插」，但限制不了刷量与机器人；
  *  - 浏览器直插等于把 site_id、事件结构、时间这些校验放在客户端，等于没校验；
  *  - 服务端一次校验 + 一次批量插入，脏数据在服务端就被丢掉。
- * 所以写入只走本函数（service_role，绕过 RLS），
- * 读取走 Supabase Auth + RLS（看板登录后直查表），聚合走迁移里的 SQL 函数。
+ * 聚合走迁移里的 SQL 函数；漏斗/留存/分享在 ./insights.ts，
+ * HTTP、CORS、鉴权仍留在本文件，靠 deps 注入避免两套实现。
  *
- * 部署：supabase functions deploy analytics --no-verify-jwt
- * 密钥：supabase secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
+ * 部署（泊山引擎托管版，CLI 不是官方 supabase）：
+ *   byted-supabase-cli functions deploy analytics --workdir . --runtime deno --no-verify-jwt
+ * 密钥：byted-supabase-cli secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
  */
+import { funnel, publicShare, retention, shares, type Deps } from './insights.ts';
 
 const env = (key: string, fallback = '') => Deno.env.get(key) ?? fallback;
 
 const SUPABASE_URL = env('SUPABASE_URL');
 const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
 const SITE_ID = env('ANALYTICS_SITE_ID');
-const ALLOWED_ORIGINS = env(
-  'ANALYTICS_ORIGINS',
-  'https://www.zhang-wentao.tech,https://mine-user.github.io',
-)
-  .split(',')
-  .map((item) => item.trim())
-  .filter(Boolean);
+
+/**
+ * 允许的 Origin。
+ *
+ * 实测坑：在泊山平台上，逗号分隔的多值环境变量会失配（两个白名单 origin 全部被 403），
+ * 单值就正常。所以这里不赌平台怎么存，直接用最宽容的分隔符集合自己切：
+ * 逗号、分号、空白都算分隔，并去掉尾部斜杠（origin 永远不带路径）。
+ * 另外支持 `*`：统计的读接口有 JWT，采集接口本身是公开写接口，
+ * CORS 在这里不是安全边界，只是避免浏览器报错，所以允许整体放开。
+ */
+function parseOrigins(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map((item) => item.trim().replace(/\/$/, '').toLowerCase())
+    .filter(Boolean);
+}
+
+const ORIGINS = parseOrigins(
+  env('ANALYTICS_ORIGINS', 'https://www.zhang-wentao.tech,https://mine-user.github.io'),
+);
+const ALLOW_ANY_ORIGIN = ORIGINS.includes('*');
 
 /** 单批上限：sendBeacon 一次最多带 25 条，够覆盖一次页面切换里的所有事件 */
 const MAX_EVENTS = 25;
@@ -56,10 +72,13 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 function corsHeaders(request: Request): Record<string, string> | null {
   const origin = request.headers.get('origin');
   if (!origin) return {};
-  if (!ALLOWED_ORIGINS.includes(origin)) return null;
+
+  const normalized = origin.trim().replace(/\/$/, '').toLowerCase();
+  if (!ALLOW_ANY_ORIGIN && !ORIGINS.includes(normalized)) return null;
+
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
     'access-control-allow-headers': 'content-type, authorization',
     'access-control-max-age': '600',
     vary: 'origin',
@@ -143,7 +162,7 @@ async function requireAdmin(request: Request): Promise<boolean> {
 const text = (value: unknown, max: number) =>
   typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
 
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 拆成 path + query：域名混进路径列会把维度撕碎 */
 function splitUrl(raw: unknown): { path: string; query: string | null } {
@@ -175,7 +194,7 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
 
   const session = (payload.session ?? {}) as Record<string, unknown>;
   const sessionId = typeof session.id === 'string' ? session.id : '';
-  if (!SESSION_ID.test(sessionId)) return json(400, { error: 'invalid-session' }, cors);
+  if (!UUID.test(sessionId)) return json(400, { error: 'invalid-session' }, cors);
 
   const events = Array.isArray(payload.events) ? payload.events.slice(0, MAX_EVENTS) : [];
   if (events.length === 0) return new Response(null, { status: 204, headers: cors });
@@ -210,6 +229,11 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
 
   if (rows.length === 0) return new Response(null, { status: 204, headers: cors });
 
+  // 访客标识只接受规范 uuid，格式不对就当没有（留存宁可不计也不造假）
+  const visitorId = typeof session.visitor === 'string' && UUID.test(session.visitor)
+    ? session.visitor
+    : null;
+
   // 会话先落库：同一会话的每次上报都是幂等 upsert，只刷新 updated_at / last_seen_at。
   // last_seen_at 是会话时长的唯一依据（见 parity 迁移的 analytics_summary）。
   const sessionResponse = await rest('analytics_session', {
@@ -218,6 +242,7 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
     body: JSON.stringify({
       id: sessionId,
       site_id: SITE_ID,
+      visitor_id: visitorId,
       browser: text(session.browser, 20),
       os: text(session.os, 20),
       device: text(session.device, 20),
@@ -278,7 +303,7 @@ async function health(cors: Record<string, string>): Promise<Response> {
     backend: 'supabase-postgres',
     persistence: true,
     capabilities: { collect: true, query: true },
-    version: 2,
+    version: 4,
     db: 'up',
   };
 
@@ -303,6 +328,8 @@ async function health(cors: Record<string, string>): Promise<Response> {
 
 // ───────────── 路由 ─────────────
 
+const deps: Deps = { json, rpc, rest, parseRange };
+
 async function route(request: Request): Promise<Response> {
   const url = new URL(request.url);
   // 只认最后一段：Edge Function 的路径前缀由平台决定（/functions/v1/analytics/...），
@@ -314,7 +341,33 @@ async function route(request: Request): Promise<Response> {
   if (cors === null) return json(403, { error: 'origin-not-allowed' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
+  // 配置缺失要快失败，并说清楚是哪一项：
+  // 不然会像之前那样由 Postgres 报 `invalid input syntax for type uuid: ""`，排查得去猜。
+  if (!SUPABASE_URL || !SERVICE_KEY || !SITE_ID) {
+    return json(
+      500,
+      {
+        error: 'not-configured',
+        missing: [
+          !SUPABASE_URL && 'SUPABASE_URL',
+          !SERVICE_KEY && 'SUPABASE_SERVICE_ROLE_KEY',
+          !SITE_ID && 'ANALYTICS_SITE_ID',
+        ].filter(Boolean),
+      },
+      cors,
+    );
+  }
+
   if (routeName === 'health') return health(cors);
+
+  // 公开报表：token 就是凭据，不能要求登录，必须放在管理员校验之前
+  if (routeName === 'public') {
+    if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);
+    if (!allowRequest(`public:${clientIp(request)}`, 60, 60_000)) {
+      return json(429, { error: 'rate-limited' }, cors);
+    }
+    return publicShare(url, cors, deps);
+  }
 
   const ip = clientIp(request);
 
@@ -328,6 +381,13 @@ async function route(request: Request): Promise<Response> {
       return json(429, { error: 'rate-limited' }, cors);
     }
     return collect(request, cors);
+  }
+
+  // 分享链接管理：GET 列表 / POST 新建 / DELETE 删除，全部管理员专属
+  if (routeName === 'share') {
+    if (!(await requireAdmin(request))) return json(401, { error: 'unauthorized' }, cors);
+    if (!allowRequest(`share:${ip}`, 30, 60_000)) return json(429, { error: 'rate-limited' }, cors);
+    return shares(request, url, SITE_ID, cors, deps);
   }
 
   if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);
@@ -407,6 +467,10 @@ async function route(request: Request): Promise<Response> {
       });
       return json(200, rows.map((row) => ({ x: row.label, y: Number(row.total) })), cors);
     }
+    case 'funnel':
+      return funnel(url, scope, cors, deps);
+    case 'retention':
+      return retention(url, scope, cors, deps);
     default:
       return json(404, { error: 'not-found' }, cors);
   }
