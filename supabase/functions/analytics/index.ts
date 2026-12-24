@@ -5,12 +5,12 @@
  *  - RLS 能限制「能不能插」，但限制不了刷量与机器人；
  *  - 浏览器直插等于把 site_id、事件结构、时间这些校验放在客户端，等于没校验；
  *  - 服务端一次校验 + 一次批量插入，脏数据在服务端就被丢掉。
- * 所以写入只走本函数（service_role，绕过 RLS），
  * 聚合走迁移里的 SQL 函数；漏斗/留存/分享在 ./insights.ts，
  * HTTP、CORS、鉴权仍留在本文件，靠 deps 注入避免两套实现。
  *
- * 部署：supabase functions deploy analytics --no-verify-jwt
- * 密钥：supabase secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
+ * 部署（泊山引擎托管版，CLI 不是官方 supabase）：
+ *   byted-supabase-cli functions deploy analytics --workdir . --runtime deno --no-verify-jwt
+ * 密钥：byted-supabase-cli secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
  */
 import { funnel, publicShare, retention, shares, type Deps } from './insights.ts';
 
@@ -19,13 +19,27 @@ const env = (key: string, fallback = '') => Deno.env.get(key) ?? fallback;
 const SUPABASE_URL = env('SUPABASE_URL');
 const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
 const SITE_ID = env('ANALYTICS_SITE_ID');
-const ALLOWED_ORIGINS = env(
-  'ANALYTICS_ORIGINS',
-  'https://www.zhang-wentao.tech,https://mine-user.github.io',
-)
-  .split(',')
-  .map((item) => item.trim())
-  .filter(Boolean);
+
+/**
+ * 允许的 Origin。
+ *
+ * 实测坑：在泊山平台上，逗号分隔的多值环境变量会失配（两个白名单 origin 全部被 403），
+ * 单值就正常。所以这里不赌平台怎么存，直接用最宽容的分隔符集合自己切：
+ * 逗号、分号、空白都算分隔，并去掉尾部斜杠（origin 永远不带路径）。
+ * 另外支持 `*`：统计的读接口有 JWT，采集接口本身是公开写接口，
+ * CORS 在这里不是安全边界，只是避免浏览器报错，所以允许整体放开。
+ */
+function parseOrigins(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map((item) => item.trim().replace(/\/$/, '').toLowerCase())
+    .filter(Boolean);
+}
+
+const ORIGINS = parseOrigins(
+  env('ANALYTICS_ORIGINS', 'https://www.zhang-wentao.tech,https://mine-user.github.io'),
+);
+const ALLOW_ANY_ORIGIN = ORIGINS.includes('*');
 
 /** 单批上限：sendBeacon 一次最多带 25 条，够覆盖一次页面切换里的所有事件 */
 const MAX_EVENTS = 25;
@@ -58,7 +72,10 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 function corsHeaders(request: Request): Record<string, string> | null {
   const origin = request.headers.get('origin');
   if (!origin) return {};
-  if (!ALLOWED_ORIGINS.includes(origin)) return null;
+
+  const normalized = origin.trim().replace(/\/$/, '').toLowerCase();
+  if (!ALLOW_ANY_ORIGIN && !ORIGINS.includes(normalized)) return null;
+
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
@@ -286,7 +303,7 @@ async function health(cors: Record<string, string>): Promise<Response> {
     backend: 'supabase-postgres',
     persistence: true,
     capabilities: { collect: true, query: true },
-    version: 3,
+    version: 4,
     db: 'up',
   };
 
@@ -323,6 +340,23 @@ async function route(request: Request): Promise<Response> {
   const cors = corsHeaders(request);
   if (cors === null) return json(403, { error: 'origin-not-allowed' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  // 配置缺失要快失败，并说清楚是哪一项：
+  // 不然会像之前那样由 Postgres 报 `invalid input syntax for type uuid: ""`，排查得去猜。
+  if (!SUPABASE_URL || !SERVICE_KEY || !SITE_ID) {
+    return json(
+      500,
+      {
+        error: 'not-configured',
+        missing: [
+          !SUPABASE_URL && 'SUPABASE_URL',
+          !SERVICE_KEY && 'SUPABASE_SERVICE_ROLE_KEY',
+          !SITE_ID && 'ANALYTICS_SITE_ID',
+        ].filter(Boolean),
+      },
+      cors,
+    );
+  }
 
   if (routeName === 'health') return health(cors);
 
