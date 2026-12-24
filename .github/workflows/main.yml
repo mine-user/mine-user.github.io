@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: blacksmith-32vcpu-windows-2025
+    runs-on: ubuntu-latest
     # Pages 部署环境（Settings → Environments → pages-build）。
     # Pages 版打赏使用聚合收款码，无需在 Actions 配置任何支付密钥。
     # 注意：不要给该 environment 配 required reviewers，否则每次部署需人工批准。
@@ -110,7 +110,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: blacksmith-32vcpu-windows-2025
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
