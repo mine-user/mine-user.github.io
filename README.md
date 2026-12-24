@@ -36,7 +36,7 @@
 | 留言 | react-hook-form + zod 校验，服务端按主机名自适应飞书 / 钉钉 / 企微机器人协议，带限流、蜜罐与失败回退通知 |
 | 打赏 | 对外用聚合收款码（静态版没有服务端回调）；微信支付 APIv3 + 支付宝 RSA2 的收银台代码保留在全栈形态，只在 Vercel 预览里能跑通 |
 | 音乐胶囊 | 右下角悬浮播放器，只播本地曲库，支持同步 LRC；构建前自动生成清单，不请求任何第三方音乐平台 |
-| PWA | Serwist 预缓存 + 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
+| PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
 | 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD 结构化数据 |
 | 兼容兜底 | 旧 UA 307 到零 JS 提示页、裸域 308 归一化、浏览器误判可一键放行 |
 | 安全 | 页面 / SW 分层 CSP（静态版经 `meta` 下发）、HSTS 与安全响应头（仅 Vercel 侧）、DCDN 回源鉴权（仅回源 Vercel 时生效）、支付回调验签 |
@@ -91,7 +91,7 @@ bun run dev                        # http://localhost:3000
 | --- | --- | --- |
 | GitHub Pages | 对外形态：静态导出（`main.yml`） | 删掉 `src/app/api` 后 `output: 'export'`；打赏用聚合收款码，留言由浏览器直连 Webhook |
 | 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路指向 Pages**（自定义域名证书由 GitHub 托管）；完整配置见下文 [DCDN 配置](#dcdn-配置境内加速) |
-| Vercel | 只做 PR 预览 | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时）；不再是生产源站 |
+| Vercel | 只做 PR 预览 | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时） |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
@@ -106,10 +106,13 @@ bun run dev                        # http://localhost:3000
 | 源站 | 域名 `mine-user.github.io` |
 | 回源协议 / 端口 | HTTPS / 443 |
 | 回源 Host 与 SNI | `www.zhang-wentao.tech` |
+| 加速区域 | 全球（`www` 与裸域各一个加速域名，配置互不共享） |
 
 ### 1. 添加加速域名
 
 控制台「全站加速 → 域名管理 → 添加域名」，加速域名填 `www.zhang-wentao.tech`，源站按上表配置。回源 Host 与 SNI 必须是站点域名 —— Pages 按 Host 选站点，写成 `mine-user.github.io` 会 301 到仓库域名。
+
+裸域 `zhang-wentao.tech` 是另一个独立域名，**要单独再加一次**，缓存与响应头配置也得各配一份（控制台的域名级配置不共享、不支持继承）。
 
 ### 2. DNS 分线路解析
 
@@ -126,45 +129,60 @@ bun run dev                        # http://localhost:3000
 
 在 DCDN 侧为该域名上传或申请证书（免费证书即可），并开启 HTTPS。回源已是 HTTPS，源站证书由 GitHub 托管，无需额外配置。
 
-### 4. 缓存规则
+### 4. 缓存与响应头
 
-按优先级四条，前两条是这套架构的关键：
+DCDN 里两处配置分工不同，配反了就等于没配：
 
-| 顺序 | 匹配 | 缓存策略 |
-| --- | --- | --- |
-| 1 | `/service-worker/sw.js`、`/sw.js` | **不缓存**，否则 Service Worker 更新推不下去 |
-| 2 | 全部 HTML（`/`、`/*/`、`/*.html`） | **不缓存**（做不到就 TTL ≤ 60 秒） |
-| 3 | `/_next/static/*` | 忽略源站 TTL，`max-age=31536000` + `immutable` |
-| 4 | `robots.txt`、`sitemap.xml`、`manifest.webmanifest` | 短 TTL，≤ 1 小时 |
+- **缓存配置 → 缓存规则配置**：按路径生效，只放**一条**——「目录 `/_next/static/` → 强制缓存 365 天」。目录要写 `/_next/static/`（首尾都是 `/`）。
+- **缓存配置 → 自适应缓存**：保持 **未开启**。火山是「默认策略 / 强制缓存 / 源站优先」三档，没有「不缓存」这一档；一旦开了自适应缓存，边缘会跟着 Pages 的 `max-age=600` 把 HTML 也缓存住。
+- 其余路径（HTML、`sw.js`、`robots.txt`）不匹配任何规则 + 自适应缓存关闭 = **边缘不缓存，每次回源取最新**。
+- **高级配置 → HTTP 响应头**：全域生效、不能按路径配，两条规则——设置 `Cache-Control: no-cache`、删除 `ETag`。
 
-HTML 不缓存的原因：Pages 每次部署替换整站，旧 HTML 里的 `_next/static` 哈希在新版里已经不存在，HTML 一旦被缓存住，重访就会出现「发版后 404 + 资源 preload 了却没用到」。
+| 项 | 实际配置 |
+| --- | --- |
+| 自适应缓存 | 未开启 |
+| 缓存规则 | 1 条：目录 `/_next/static/`，强制缓存，365 天 |
+| 响应头（设置） | `Cache-Control: no-cache` |
+| 响应头（删除） | `ETag` |
+
+HTML 不缓存的原因：Pages 每次部署替换整站，旧 HTML 里的 `_next/static` 哈希在新版里已经不存在，HTML 一旦被缓存住，重访就会出现「发版后 404 + preload 了却没用到」。
 
 > Pages 本身不能自定义响应头（`output: 'export'` 会丢弃 `next.config` 的 `headers()`），所以缓存控制只能在 DCDN 侧做。
 
-### 5. 发版后自动刷新
+**为什么必须连 ETag 一起删**：Pages 下发的 ETag 在边缘过不了 `If-None-Match` 校验（实测一律回 200 全量，不是配置没开）。浏览器重验证时会把 `If-None-Match` 和 `If-Modified-Since` 一起带上，只要响应里还有 ETag，就永远是 200 全量重下——首页 47 KB HTML 加 61 个 `_next/static` 引用（未压缩合计约 6.3 MB），每次导航全重传，`no-cache` 反而成了负优化。删掉 ETag 后浏览器只剩 `If-Modified-Since` 可发，边缘稳定回 `304`、`size=0`。
 
-`.github/workflows/dcdn-purge.yml` 在 Pages 部署 run 成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML（取自该次部署的 Pages 产物）逐个刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL。
+代价说清楚：响应头是全域的，`/_next/static/**` 在浏览器侧也不再是「一年 immutable」，每个资源每次导航多一次条件请求（命中边缘，`server-timing: cdn-cache;desc=HIT`，不发源站）。这是拿一点 RTT 换「发版即生效」；要中庸值就把 `no-cache` 改成 `max-age=60` 之类。
 
-- 配 Actions Secrets：`VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）。**不配则自动跳过**，部署照常成功。
+> 两个加速域名（`www` 与裸域）都要各配一遍。连 ETag 都没删、只设了 `no-cache` 的站点，表面看是对的，实际每次导航都在全量重传。
+>
+> 输入自定义响应头名称时：点名称下拉 → 在「自定义响应头名称」框里**先点一下再输入** → 点下拉里那个「添加」按钮。直接在该框按回车会选成列表第一个预设头（`Content-Disposition`）。
+
+### 5. 发版后自动刷新（可选）
+
+HTML 在边缘与浏览器两侧都不缓存后，刷新脚本已经**不是必需环节**。`.github/workflows/dcdn-purge.yml` 保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。
+
+- 配 Actions Secrets `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）才会真的刷。
+- 没配就走静默跳过：工作流显示 `success`，但控制台「刷新预热 → 操作记录」里是空的。**别拿绿勾当刷新成功**。
 - 手工补刷：控制台「刷新预热」提交，或本地执行（先 `--dry-run` 看清单）：
 
 ```bash
-VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
-  --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run
+VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run
 ```
 
 ### 6. 验证
 
 ```bash
-# HTML 不缓存：期望 no-cache / max-age=0（或 60 秒以内的短 TTL）
-curl -sI https://www.zhang-wentao.tech/ | grep -i cache-control
-# 静态资源长缓存：期望 max-age=31536000
-curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -i cache-control
-# Service Worker 不缓存
-curl -sI https://www.zhang-wentao.tech/service-worker/sw.js | grep -i cache-control
-# 境内确实命中 DCDN：期望出现 volc-dcdn
-curl -sI https://www.zhang-wentao.tech/ | grep -iE "^(server|x-cache)"
+# HTML：期望 cache-control: no-cache，且响应里没有 etag
+curl -sI https://www.zhang-wentao.tech/ | grep -iE "cache-control|etag"
+# 条件请求：期望 304 且 0 字节（Last-Modified 换成上一条输出里的真实值）
+curl -s -o /dev/null -w "%{http_code} size=%{size_download}" -H "If-Modified-Since: Thu, 24 Dec 2026 19:57:38 GMT" https://www.zhang-wentao.tech/
+# 静态资源：浏览器侧同样是 no-cache，但边缘应命中（desc=HIT、edge;dur=0）
+curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -iE "cache-control|server-timing"
+# 境内确实走 DCDN
+curl -sI https://www.zhang-wentao.tech/ | grep -i "^server"
 ```
+
+判据看火山自己的 `server-timing: cdn-cache;desc=HIT/MISS, origin;dur=…`：`HIT` 是边缘命中，`MISS` 才回源。`x-cache` / `age` 是 Pages 那层 Fastly 透传的，**不能**用来判断火山有没有缓存。
 
 ## 目录结构
 
