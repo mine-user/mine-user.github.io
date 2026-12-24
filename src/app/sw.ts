@@ -70,9 +70,15 @@ const runtimeCaching: RuntimeCaching[] = [
  * 预缓存只收静态资源：HTML 文档每次发版内容都变、文件名却不变，一旦进预缓存就会
  * 长期命中旧内容（旧页面去要已删除的旧哈希资源 → 404）。路由级 HTML 统一交给
  * defaultCache 的网络优先策略，唯一的例外是离线兜底页 —— 它必须离线可读。
+ *
+ * JS chunk 同样不进预缓存：它们带内容哈希，本来就是不可变资源，由 defaultCache 的
+ * 运行时缓存按需接管即可。HTML 已经不预缓存，离线导航只剩兜底页，再替用户把整站
+ * JS（含 380 KB 的 pixi + Live2D）在 install 阶段预先下完，只有成本没有收益，
+ * 还会让「首屏之后再加载形象」的延后策略失效。
  */
 function keepPrecacheEntry(entry: PrecacheEntry | string): boolean {
   const url = typeof entry === 'string' ? entry : entry.url;
+  if (url.endsWith('.js')) return false;
   if (!url.endsWith('.html') && !url.endsWith('/')) return true;
   return url === `${__BASE_PATH__}${SITE_PWA.offlineUrl}/`;
 }

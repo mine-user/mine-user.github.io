@@ -41,7 +41,7 @@
 
 ## PWA / Service Worker
 
-- `src/app/service-worker/[path]/route.ts`：`createSerwistRoute` 在构建期用 esbuild 编译 `src/app/sw.ts`，注入 `.next/static`（含字体、图标、启动图、Live2D 模型）与 `/offline-fallback.html/` 预缓存清单，从 `/service-worker/sw.js` 提供。
+- `src/app/service-worker/[path]/route.ts`：`createSerwistRoute` 在构建期用 esbuild 编译 `src/app/sw.ts`，注入 `.next/static`（字体、图标、启动图、Live2D 模型，**不含 HTML 与 JS chunk**）与 `/offline-fallback.html/` 预缓存清单，从 `/service-worker/sw.js` 提供。JS chunk 带内容哈希，交给 `defaultCache` 的运行时缓存按需接管：HTML 已不预缓存，离线导航只剩兜底页，install 阶段替用户预先下完整站 JS 没有收益。
 - Pages 版在 `main.yml` 中把 `sw.js` 与 `sw.js.map` 复制到 `out/` 根目录，以 `/sw.js` 提供，避免 scope 被 `/service-worker/` 限制。
 - `src/app/offline-fallback.html/page.tsx`：离线兜底页，规范地址带尾斜杠 `/offline-fallback.html/`。
 - `src/app/browser-unsupported.html/route.ts`：浏览器过低提示页（零 JS、零框架），规范地址 `/browser-unsupported.html`；`src/proxy.ts` 与 `src/scripts/browser-check.js` 共用 `SITE_BROWSER_UNSUPPORTED_PATH`。

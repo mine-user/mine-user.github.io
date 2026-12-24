@@ -1,10 +1,9 @@
 'use client';
 
-import React, { lazy, Suspense, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { LazyMotion, MotionConfig } from '@/vendor/motion/react/index.mjs';
 import { Avatar } from '@/features/avatar/avatar';
-import { AvatarEvent } from '@/features/avatar/events';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 import { Description } from '@/features/profile/description';
@@ -16,7 +15,6 @@ import { DetroitBackground } from './background';
 import { Footer } from './footer';
 import { Header } from './header';
 
-import useEventEmitter from '@/hooks/use-event-emitter';
 import { markSiteContentReady } from '@/lib/app-events';
 
 // preload-skip 在水合前由同步脚本写入，之后不再变化。
@@ -49,19 +47,12 @@ const Home: React.FC = () => {
     setContactOpen(open);
   };
 
-  const avatarEvent$ = useEventEmitter<AvatarEvent>();
-  avatarEvent$.useSubscription((target) => {
-    switch (target) {
-      case AvatarEvent.FAILED: {
-        markSiteContentReady();
-        break;
-      }
-      case AvatarEvent.INIT: {
-        markSiteContentReady();
-        break;
-      }
-    }
-  });
+  // 首屏遮罩只等页面自身（字体、首屏图片），不再等 3D 形象：
+  // pixi + Live2D 由 Avatar 自己延后到 load 之后的空闲时段加载，
+  // 水合与首帧不再为它排队，形象退化成渐进增强。
+  useEffect(() => {
+    markSiteContentReady();
+  }, []);
 
   return (
     <LazyMotion features={loadMotionFeatures} strict>
@@ -72,7 +63,7 @@ const Home: React.FC = () => {
             <DetroitBackground />
             <div className="home-stack my-auto flex w-full shrink-0 flex-col items-center gap-[clamp(0.75rem,calc(var(--viewport-height)*0.018),1rem)] py-4 text-center">
               <ProfileWrapper className="flex-center profile-reveal relative overflow-hidden">
-                <Avatar event$={avatarEvent$} />
+                <Avatar />
               </ProfileWrapper>
               <Name initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.2 } }} transition={{ duration: 0.2 }} />
               <div className="h-7"><Description instant={preloadSkip} /></div>
