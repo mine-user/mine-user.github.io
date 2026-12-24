@@ -1,7 +1,5 @@
 import React from 'react';
 
-import * as m from '@/vendor/motion/react-m/index.mjs';
-
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -19,32 +17,35 @@ import Link from 'next/link';
 
 type IFooterProps = BasicsProps;
 
+/**
+ * 页脚入场：用 CSS 关键帧（intro-fade / intro-delay-*），不用 motion。
+ *
+ * 版权行是首屏面积最大的文本块，也是 PageSpeed 报的 LCP 元素。
+ * 原先用 motion 的 initial opacity:0 + delay 1.0~1.2s，把 opacity:0 写进了静态 HTML，
+ * 元素必须等水合 + 1.2 s 才可见，LCP 里就变成 2,240 ms 的「元素渲染延迟」。
+ * 改用 CSS 后，动画在首帧就开始计时，不再依赖 JS。
+ */
 export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
   return (
     <div className={cn('footer font-playful flex h-16 shrink-0 items-center gap-4 pl-[var(--desktop-edge-inset)] max-sm:h-auto max-sm:min-h-16 max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-3 max-sm:pt-6 max-sm:pb-4 max-sm:pl-0', className)} style={style}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <m.div
-            className="footer-credit flex h-7 shrink-0 items-center justify-center gap-1 select-none sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:gap-0.5"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: 1 } }}
-            transition={{ duration: 0.2 }}
-          >
+          <div className="footer-credit intro-fade intro-delay-2 flex h-7 shrink-0 items-center justify-center gap-1 select-none sm:h-auto sm:flex-col sm:items-start sm:justify-start sm:gap-0.5">
             <span className="footer-credit-label font-playful text-[15px] leading-tight tracking-[0.04em] whitespace-nowrap text-white/40 transition-colors duration-300 max-sm:hidden sm:text-xs">
               Drawn by
             </span>
             <span className="footer-credit-brand font-playful text-[15px] leading-tight tracking-[0.04em] whitespace-nowrap text-white/55 transition-colors duration-300 sm:text-xs">
               NAVILAB
             </span>
-          </m.div>
+          </div>
         </TooltipTrigger>
         <TooltipContent sideOffset={12}>由 NAVILAB 绘制</TooltipContent>
       </Tooltip>
 
-      <m.div className="max-sm:!hidden" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.1 } }} transition={{ duration: 0.2 }}>
+      <div className="intro-fade intro-delay-3 max-sm:!hidden">
         <Separator orientation="vertical" className="!h-8 bg-[color:var(--hairline)]" />
-      </m.div>
-      <m.div className="max-sm:w-full max-sm:px-[clamp(0.75rem,4vw,1.5rem)] sm:translate-y-1" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 1.2 } }} transition={{ duration: 0.2 }}>
+      </div>
+      <div className="intro-fade intro-delay-4 max-sm:w-full max-sm:px-[clamp(0.75rem,4vw,1.5rem)] sm:translate-y-1">
         <Separator className="footer-line mb-0.5 h-[3px] rounded bg-transparent max-sm:my-1" />
         <div className="footer-text font-playful flex gap-1 space-x-1 text-[13px] select-none max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:pb-0 max-sm:text-center [&_a]:cursor-pointer [&_a]:font-bold [&_a]:text-[color:var(--text-footer-link-color)] [&_a]:transition-colors [&_a]:duration-300 [&_p]:text-[color:var(--text-footer-color)] [&_p]:transition-colors [&_p]:duration-300">
           <p className="max-sm:max-w-full max-sm:text-center">
@@ -71,7 +72,7 @@ export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
             </Tooltip>
           )}
         </div>
-      </m.div>
+      </div>
     </div>
   );
 };
