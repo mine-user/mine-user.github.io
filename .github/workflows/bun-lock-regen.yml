@@ -1,0 +1,32 @@
+name: bun-lock-regen
+
+on:
+  push:
+    paths:
+      - .github/workflows/bun-lock-regen.yml
+
+permissions:
+  contents: write
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Regenerate lockfile
+        run: |
+          rm -f bun.lock
+          bun install
+      - name: Verify frozen install
+        run: bun install --frozen-lockfile
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/bun-lock-fix.yml .github/workflows/bun-lock-regen.yml tooling/fix-bun-lock.mjs
+          git add -A
+          git commit -m "fix(deps): 重新生成 bun.lock，修复重复键导致的 frozen 安装失败"
+          git push origin HEAD:fix/bun-lock
