@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const OUT = resolve('src/vendor/hookform-resolvers');
 const SRC = resolve('node_modules/@hookform/resolvers');

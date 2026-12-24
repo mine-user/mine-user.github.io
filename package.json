@@ -34,13 +34,14 @@
     "@types/bun": "^1.5.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "postcss": "^8.5.35",
     "serwist": "^9.6.0",
     "tailwindcss": "^4.1.13",
-    "typescript": "^5.9.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "trustedDependencies": [
     "@swc/core"

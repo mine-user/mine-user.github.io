@@ -45,7 +45,7 @@
 
 | 领域 | 选型 |
 | --- | --- |
-| 框架 | Next.js 16（App Router / Turbopack）· React 19 · TypeScript 5 |
+| 框架 | Next.js 16（App Router / Turbopack）· React 19 · TypeScript 7（tsc）· 6（工具链 API） |
 | 样式 | Tailwind CSS v4 · tw-animate-css · normalize.css |
 | 交互 | motion · parallax-js · pixi.js（Live2D 渲染）· Radix UI · lucide-react |
 | 表单 | react-hook-form · @hookform/resolvers · zod |

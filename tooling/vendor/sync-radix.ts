@@ -16,7 +16,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const ROOTS = [
   '@radix-ui/react-dialog',
