@@ -2,7 +2,6 @@
 
 import appHeightUrl from '@/scripts/app-height.js?url';
 import browserCheckUrl from '@/scripts/browser-check.js?url';
-import viewportDiagUrl from '@/scripts/viewport-diag.js?url';
 
 /**
  * 首帧同步脚本只在服务端输出，客户端 hydration 时返回 null。
@@ -29,12 +28,6 @@ export function HeadScripts() {
       {/* eslint-disable-next-line @next/next/no-sync-scripts --
           必须同步：ios-standalone class 要在首帧绘制前就位，避免状态栏补偿闪一下 */}
       <script src={appHeightUrl} />
-      {/* 临时诊断：从外部 App（支付收银台）回到主屏应用时，在底部弹一块小面板，
-          显示视口高度、背景容器底边与底部命中元素，用于定位残留直条由谁绘制。
-          诊断完成后删除本段与 src/scripts/viewport-diag.js。 */}
-      {/* eslint-disable-next-line @next/next/no-sync-scripts --
-          只读诊断，不参与渲染，随诊断结束一起移除 */}
-      <script src={viewportDiagUrl} />
     </>
   );
 }
