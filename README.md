@@ -143,7 +143,7 @@ HTML 不缓存的原因：Pages 每次部署替换整站，旧 HTML 里的 `_nex
 
 ### 5. 发版后自动刷新
 
-`main.yml` 的 `purge` 作业在 Pages 部署成功后，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL。
+`.github/workflows/dcdn-purge.yml` 在 Pages 部署 run 成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML（取自该次部署的 Pages 产物）逐个刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL。
 
 - 配 Actions Secrets：`VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）。**不配则自动跳过**，部署照常成功。
 - 手工补刷：控制台「刷新预热」提交，或本地执行（先 `--dry-run` 看清单）：
