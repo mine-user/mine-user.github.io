@@ -61,7 +61,7 @@ concurrency:
 
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-32vcpu-windows-2025
     outputs:
       skip: ${{ steps.g.outputs.skip }}
     steps:
@@ -84,7 +84,7 @@ jobs:
   release:
     needs: gate
     if: needs.gate.outputs.skip == 'false'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-32vcpu-windows-2025
     env:
       REGISTRY: https://npm.pkg.github.com
       PKG_SCOPE: '@mine-user' # 必须 === 仓库 owner
