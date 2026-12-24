@@ -18,14 +18,14 @@
 
 ## 项目简介
 
-这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量与真实收款：主站跑在 Vercel，境内访问经火山引擎 DCDN 回源加速，同时向 GitHub Pages 输出一份纯静态版本作备用入口与 SEO 补充，每一次合入 `main` 都会自动算版本号、发包并生成 Release。
+这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量与真实收款：对外服务的是 GitHub Pages 静态导出（境内访问经火山引擎 DCDN 回源加速），Vercel 只承担 PR 预览与全栈形态的构建验证，每一次合入 `main` 都会自动算版本号、发包并生成 Release。
 
 | 维度 | 说明 |
 | --- | --- |
 | 形态 | Next.js 16 App Router 全栈站点 + 可安装 PWA（iOS 主屏 / 桌面 WCO） |
-| 在线 | <https://www.zhang-wentao.tech>（主站）· `mine-user.github.io`（Pages 静态版） |
+| 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，境内走火山 DCDN）· `mine-user.github.io`（301 跳到自定义域名） |
 | 镜像 | [gitee.com/mine-user/mine-user](https://gitee.com/mine-user/mine-user)（同步可能滞后，以 GitHub 为准） |
-| 交付 | GitHub Actions 负责静态部署与自动发版；`main` 受规则集保护（走 PR、线性历史、签名提交、CodeQL） |
+| 交付 | GitHub Actions 负责静态部署与自动发版；Vercel 只出 PR 预览；`main` 受规则集保护（走 PR、线性历史、签名提交、CodeQL） |
 | 授权 | 代码 AGPL-3.0-only，内容 CC BY-NC 4.0，`src/vendor` 保留上游许可 |
 
 ## 能力一览
@@ -34,12 +34,12 @@
 | --- | --- |
 | 首屏形象 | Live2D 看板（WebGL 能力检测 + SDK 动态加载）、视差背景、打字机签名、全局自定义光标、首屏进度圈 |
 | 留言 | react-hook-form + zod 校验，服务端按主机名自适应飞书 / 钉钉 / 企微机器人协议，带限流、蜜罐与失败回退通知 |
-| 打赏 | 微信支付 APIv3 + 支付宝 RSA2 聚合收银台（`/pay`，回调验签、无状态订单令牌、卖家账号校验）；静态版改用聚合收款码 |
+| 打赏 | 对外用聚合收款码（静态版没有服务端回调）；微信支付 APIv3 + 支付宝 RSA2 的收银台代码保留在全栈形态，只在 Vercel 预览里能跑通 |
 | 音乐胶囊 | 右下角悬浮播放器，只播本地曲库，支持同步 LRC；构建前自动生成清单，不请求任何第三方音乐平台 |
 | PWA | Serwist 预缓存 + 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
 | 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD 结构化数据 |
 | 兼容兜底 | 旧 UA 307 到零 JS 提示页、裸域 308 归一化、浏览器误判可一键放行 |
-| 安全 | 页面 / SW 分层 CSP、HSTS 与安全响应头、DCDN 真实 IP 鉴权、支付回调验签 |
+| 安全 | 页面 / SW 分层 CSP（静态版经 `meta` 下发）、HSTS 与安全响应头（仅 Vercel 侧）、DCDN 回源鉴权（仅回源 Vercel 时生效）、支付回调验签 |
 
 ## 技术栈
 
@@ -52,7 +52,7 @@
 | 支付 | 微信支付 APIv3 · 支付宝 RSA2 · qrcode |
 | PWA | Serwist（`@serwist/turbopack`） |
 | 运行时 | Bun 1.4.x（`vercel.json` 的 `bunVersion` 锁定，CI 固定 1.4.5） |
-| 部署 | Vercel 单源站 + 火山引擎 DCDN · GitHub Pages 静态导出 · GitHub Actions 自动发版 |
+| 部署 | GitHub Pages 静态导出为对外形态 · 火山引擎 DCDN 境内加速 · Vercel 只做 PR 预览（`vercel.json` 仍锁定 `bunVersion`）· GitHub Actions 自动发版 |
 
 ## 快速开始
 
@@ -80,7 +80,7 @@ bun run dev                        # http://localhost:3000
 三类配置，边界很硬：
 
 1. **公开站点信息** → `src/config/site/`（域名、文案、备案、打赏档位、PWA、曲库、CDN 约定）。会被客户端引用，**禁止写入任何密钥**。
-2. **服务端密钥** → 环境变量，统一走 `src/config/env.ts`；本地写 `.env.local`，线上配在 Vercel 环境变量或 Actions Secrets。未配置的渠道自动降级为禁用，不影响其他功能。
+2. **服务端密钥** → 环境变量，统一走 `src/config/env.ts`；本地写 `.env.local`，线上配在 Actions Secrets（Pages 构建期注入）或 Vercel 预览环境变量。未配置的渠道自动降级为禁用，不影响其他功能。
 3. **构建期注入** → `NEXT_STATIC_EXPORT`、`NEXT_PUBLIC_SITE_DEPLOY`、`BUILD_ID` 等由工作流注入，用于切换「主站 / 静态版」两种形态。
 
 完整字段表（通知 Webhook、Pages 直连、微信 / 支付宝、订单签名、DCDN）：见 **[docs/configuration.md](docs/configuration.md)**。
@@ -89,9 +89,9 @@ bun run dev                        # http://localhost:3000
 
 | 目标 | 形态 | 关键点 |
 | --- | --- | --- |
-| Vercel | 全栈源站，含 `/api/*` | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时） |
-| 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路必须指向 Vercel**（否则证书续期失败） |
-| GitHub Pages | 静态导出（`main.yml`） | 删掉 `src/app/api` 后 `output: 'export'`，打赏降级为聚合收款码 |
+| GitHub Pages | 对外形态：静态导出（`main.yml`） | 删掉 `src/app/api` 后 `output: 'export'`；打赏用聚合收款码，留言由浏览器直连 Webhook |
+| 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路指向 Pages**（自定义域名证书由 GitHub 托管） |
+| Vercel | 只做 PR 预览 | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时）；不再是生产源站 |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
@@ -128,9 +128,9 @@ docs/                  配置、部署、模块与排障文档
 | 文档 | 内容 |
 | --- | --- |
 | [docs/configuration.md](docs/configuration.md) | 全量环境变量、Actions Secrets、`src/config/site` 模块表 |
-| [docs/deployment.md](docs/deployment.md) | Vercel / Pages / 自动发版 / DCDN 与 DNS、上线验证清单 |
+| [docs/deployment.md](docs/deployment.md) | Pages 对外形态 / Vercel 预览 / 自动发版 / DCDN 与 DNS、上线验证清单 |
 | [docs/modules.md](docs/modules.md) | 留言、打赏、音乐胶囊、PWA 与安全模块的实现细节 |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、Pages 与主站差异、CDN 分流排查表 |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、Pages 与预览差异、CDN 分流排查表 |
 
 ## 隐私
 

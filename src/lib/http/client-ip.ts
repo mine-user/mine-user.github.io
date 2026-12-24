@@ -3,15 +3,15 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { SITE_DCDN_ORIGIN } from '@/config/site';
 
 /**
- * 解析真实客户端 IP（Vercel 单源站 + 火山 DCDN 境内加速）。
+ * 解析真实客户端 IP（仅全栈形态使用；对外 Pages 静态版没有服务端运行时）。
  *
  * 取值优先级：
  * 1. 经 DCDN 回源且回源鉴权头正确 → 信任 DCDN 写入的访客 IP 头；
  * 2. Vercel 写入的 x-real-ip（Vercel 会覆盖客户端自带的同名头）；
  * 3. x-forwarded-for 最右侧公网条目（左侧条目可被客户端伪造）。
  *
- * 不再信任 cf-connecting-ip / true-client-ip 等第三方 CDN 头：源站只有 Vercel，
- * 这些头不会由任何可信节点写入，直连请求可以任意伪造。
+ * 不再信任 cf-connecting-ip / true-client-ip 等第三方 CDN 头：能写这些头的只有
+ * 我们自己配置的回源链路。当前对外回源是 Pages，本文件的判定只对 Vercel 回源有意义。
  * 取不到合法 IP 时返回 null，由调用方决定降级策略。
  */
 

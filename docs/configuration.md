@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | 公开站点信息 | `src/config/site/` | 域名、文案、备案、打赏档位、PWA、曲库。会被客户端引用，**禁止写入密钥** |
 | 服务端密钥 | 环境变量 → `src/config/env.ts` | 只服务端可见，通过 `envStr()` / `envSet()` 读取（先 trim 再判空） |
-| 构建期注入 | Vercel / GitHub Actions | 切换「主站 / 静态版」两种形态，一般**不写入 `.env.local`** |
+| 构建期注入 | GitHub Actions / Vercel 预览 | 切换「静态版 / 全栈」两种形态，一般**不写入 `.env.local`** |
 
-模板见 [`.env.local.example`](../.env.local.example)；本地写 `.env.local`，线上配在 Vercel 环境变量或 Actions Secrets。**未配置某组凭据时，对应功能自动禁用或返回「未开通 / 未配置」，不影响其他功能。**
+模板见 [`.env.local.example`](../.env.local.example)；本地写 `.env.local`，线上密钥配在 Actions Secrets（Pages 构建期注入）或 Vercel 预览环境变量。**未配置某组凭据时，对应功能自动禁用或返回「未开通 / 未配置」，不影响其他功能。**
 
 ## 通知 Webhook
 
@@ -21,7 +21,7 @@
 
 ## Pages 版留言直连（客户端可见）
 
-GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器直接 POST 到飞书自定义机器人 Webhook**（`open.feishu.cn` 返回 `Access-Control-Allow-Origin: *`，允许带 `Content-Type` 的跨域预检；消息体复用服务端 `buildBotPayload`，格式与主站一致）。
+GitHub Pages 没有服务端运行时，而对外形态就是 Pages，所以留言由**浏览器直接 POST 到飞书自定义机器人 Webhook**（`open.feishu.cn` 返回 `Access-Control-Allow-Origin: *`，允许带 `Content-Type` 的跨域预检；消息体复用服务端 `buildBotPayload`，格式与主站一致）。
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 
 ## 构建 / 部署变量
 
-由 GitHub Actions 或 Vercel 注入：
+由 GitHub Actions（对外 Pages 构建）或 Vercel（预览构建）注入：
 
 | 变量 | 注入方 | 说明 |
 | --- | --- | --- |
