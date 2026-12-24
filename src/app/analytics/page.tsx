@@ -1,9 +1,5 @@
 import type { Metadata } from 'next';
-import dynamic from 'next/dynamic';
-
-const Dashboard = dynamic(() => import('@/features/analytics/Dashboard'), {
-  ssr: false,
-});
+import Dashboard from '@/features/analytics/Dashboard';
 
 export const metadata: Metadata = {
   title: '网站统计 | Mine Analytics',
