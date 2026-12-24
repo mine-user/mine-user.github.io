@@ -1,4 +1,4 @@
-import type { AnalyticsData, PageView, AnalyticsEvent, MetricSummary, TimeSeriesPoint, TopPage, TopReferrer, TopCountry, DeviceBreakdown, BrowserBreakdown } from './types';
+import type { AnalyticsData, PageView, AnalyticsEvent, MetricSummary, TimeSeriesPoint, TopPage, TopReferrer, DeviceBreakdown, BrowserBreakdown } from './types';
 
 const STORAGE_KEY = 'mine_analytics_data';
 const MAX_ENTRIES = 5000;
@@ -36,7 +36,6 @@ function safeSave(data: AnalyticsData): void {
 export function trackPageView(path: string, referrer: string): void {
   const data = safeLoad();
   const now = Date.now();
-  const sessionId = getSessionId();
   
   const pageView: PageView = {
     id: generateId(),
@@ -77,16 +76,6 @@ export function trackEvent(name: string, properties?: Record<string, string | nu
   };
   data.events.push(event);
   safeSave(data);
-}
-
-function getSessionId(): string {
-  if (typeof window === 'undefined') return '';
-  let sid = sessionStorage.getItem('analytics_sid');
-  if (!sid) {
-    sid = generateId();
-    sessionStorage.setItem('analytics_sid', sid);
-  }
-  return sid;
 }
 
 function getDeviceType(): 'desktop' | 'mobile' | 'tablet' {
