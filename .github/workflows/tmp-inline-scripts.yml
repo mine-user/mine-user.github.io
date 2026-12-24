@@ -1,0 +1,42 @@
+name: tmp inline scripts
+
+# 一次性工作流：生成 src/scripts/inline-scripts.gen.ts 并提交到分支。
+# 生成需要 bun + esbuild，本机没有，只能借 CI 跑一次；用完删除。
+
+on:
+  push:
+    branches: [perf/inline-head-scripts]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tmp-inline-scripts
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/inline-head-scripts
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+      - name: 生成内联模块
+        run: bun run scripts:build
+      - name: 提交产物
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          if [ -z "$(git status --porcelain src/scripts)" ]; then
+            echo '没有改动'
+            exit 0
+          fi
+          git add -A src/scripts
+          git commit -m 'perf(scripts): 生成首帧脚本内联模块'
+          git push
