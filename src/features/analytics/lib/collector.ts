@@ -6,6 +6,7 @@
  *
  * 四个细节决定了数据干不干净：
  *  - 会话：sessionStorage 存 id，30 分钟滑动过期，与 Umami 同口径；
+ *  - 访客：localStorage 存长期 uuid，只为算留存，不拼设备指纹；
  *  - 批量：一次最多 25 条（服务端硬上限），pagehide 时用 beacon 兜底；
  *  - 体：beacon 用纯文本，application/json 会触发预检——beacon 不做预检，直接失败；
  *  - 过滤：DNT、本地开发域名、/analytics 自身都不上报。
@@ -18,6 +19,7 @@ import {
 
 const COLLECT_URL = `${SITE_ANALYTICS_SERVER}${SITE_ANALYTICS_ROUTES.collect}`;
 const SESSION_KEY = 'analytics:session:v1';
+const VISITOR_KEY = 'analytics:visitor:v1';
 const SESSION_TTL = 30 * 60 * 1000;
 /** 服务端单批上限，超过会被截断 */
 const MAX_BATCH = 25;
@@ -99,10 +101,19 @@ function collectDims(): SessionDims {
   };
 }
 
+/**
+ * 恒输出 UUID v4 形状。
+ * 不用「时间戳+随机串」的短 id：服务端按 uuid 列存，格式不对会被整条丢掉。
+ */
 const newId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
-    : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+        const rand = (Math.random() * 16) | 0;
+        return (char === 'x' ? rand : (rand & 0x3) | 0x8).toString(16);
+      });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readSession(): StoredSession | null {
   try {
@@ -127,6 +138,23 @@ function ensureSession(): StoredSession | null {
     // 隐私模式禁写：本次仍可上报，只是每次刷新都会被当成新会话
   }
   return session;
+}
+
+/**
+ * 长期访客标识，只为算留存。
+ * 只存一个随机 uuid，不拼 UA/屏幕/字体——那是指纹，会被拦截器当追踪器干掉。
+ * localStorage 拿不到（隐私模式/已被清）就返回 null，留存宁可不计也不造假。
+ */
+function ensureVisitor(): string | null {
+  try {
+    const existing = window.localStorage.getItem(VISITOR_KEY);
+    if (existing && UUID.test(existing)) return existing;
+    const id = newId();
+    window.localStorage.setItem(VISITOR_KEY, id);
+    return id;
+  } catch {
+    return null;
+  }
 }
 
 /** 什么情况下干脆不采集（越早退出越省流量） */
@@ -193,7 +221,10 @@ export function flushAnalyticsQueue(useBeacon = false): void {
   if (!session) return;
 
   const batch = queue.splice(0, MAX_BATCH);
-  const body = JSON.stringify({ session: { id: session.id, ...session.dims }, events: batch });
+  const body = JSON.stringify({
+    session: { id: session.id, visitor: ensureVisitor(), ...session.dims },
+    events: batch,
+  });
 
   if (useBeacon && typeof navigator.sendBeacon === 'function') {
     navigator.sendBeacon(COLLECT_URL, new Blob([body], { type: 'text/plain;charset=UTF-8' }));
