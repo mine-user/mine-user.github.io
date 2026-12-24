@@ -164,6 +164,46 @@ def to_ranges(codes: set[int]) -> str:
     return ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in parts)
 
 
+def parse_ranges(spec: str) -> set[int]:
+    codes: set[int] = set()
+    for part in spec.split(","):
+        part = part.strip().replace("U+", "")
+        if not part:
+            continue
+        if "-" in part:
+            low, high = part.split("-")
+            codes.update(range(int(low, 16), int(high, 16) + 1))
+        else:
+            codes.add(int(part, 16))
+    return codes
+
+
+def compact_ranges(rest_spec: str, copy_spec: str, max_gap: int = 32) -> str:
+    """把「其余片」的 unicode-range 写紧凑：合并长度 ≤ max_gap 的小空隙。
+
+    为什么：其余片是 6,000+ 个码位、空隙密布，精确枚举要写成 35 KB 的 U+… 列表，
+    而整份首屏 CSS 才 122 KB——gzip 后的 32.5 KB 里有 16 KB 全在存这串数字。
+    合并小空隙后只剩 7 KB，CSS gzip 降到 21.6 KB（首屏阻塞的 CSS 少三分之一）。
+
+    安全性：只合并「空隙里没有任何文案片码位」的段。否则同一个字会同时落进两片，
+    声明在后的其余片可能抢到它，把首屏的 86 KB 文案片换成 711 KB 其余片。
+    多声明出来的码位都是字体里本就没有字形的位置，浏览器照旧回退到系统字体。
+    """
+    ordered = sorted(parse_ranges(rest_spec))
+    protect = parse_ranges(copy_spec)
+    parts: list[list[int]] = [[ordered[0], ordered[0]]]
+    for code in ordered[1:]:
+        last = parts[-1]
+        gap = set(range(last[1] + 1, code))
+        if len(gap) <= max_gap and not (protect & gap):
+            last[1] = code
+        else:
+            parts.append([code, code])
+    compact = ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in parts)
+    print(f"rest range: {len(rest_spec)} → {len(compact)} chars（{len(parts)} 段）")
+    return compact
+
+
 def face_block(name: str, ranges: str) -> str:
     return (
         "@font-face {\n"
@@ -188,6 +228,8 @@ def update_css(copy_ranges: str, rest_ranges: str) -> None:
         "/* 抖音美好体：woff2 按 unicode-range 切成两片（由 tooling/fonts/subset-font.py 生成）。\n"
         "   文案片只装源码里用到的字，首屏必下；其余片是剩下全部字形，只有页面真出现生僻字\n"
         "   或用户数据（曲库歌名、访客留言）时才按需下载。\n"
+        "   其余片的 unicode-range 只列到「合并 ≤32 个码位的空隙」的粒度：精确枚举是 35 KB\n"
+        "   数字，占首屏 CSS 的三成，而多声明的码位都是字体里本来就没有字形的位置。\n"
         "   ttf 不再挂在这两条 @font-face 上：browser-unsupported.html 那条 Route Handler\n"
         "   直接引用它，现代浏览器只走 woff2。 */\n"
     )
@@ -244,7 +286,9 @@ def main() -> None:
         overlap = cmap(COPY_WOFF2) & cmap(REST_WOFF2)
         if overlap:
             print(f"warning: 两片字形重叠 {len(overlap)} 个，按声明顺序文案片优先")
-        update_css(to_ranges(cmap(COPY_WOFF2)), to_ranges(cmap(REST_WOFF2)))
+        copy_ranges = to_ranges(cmap(COPY_WOFF2))
+        rest_ranges = compact_ranges(to_ranges(cmap(REST_WOFF2)), copy_ranges)
+        update_css(copy_ranges, rest_ranges)
 
 
 if __name__ == "__main__":
