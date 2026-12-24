@@ -20,6 +20,9 @@ export interface PageView {
 export interface AnalyticsData {
   pageViews: PageView[];
   events: AnalyticsEvent[];
+  errors: ScriptError[];
+  vitals: WebVital[];
+  annotations: Annotation[];
 }
 
 export interface AnalyticsEvent {
@@ -30,6 +33,29 @@ export interface AnalyticsEvent {
   timestamp: number;
 }
 
+export interface ScriptError {
+  id: string;
+  message: string;
+  stack?: string;
+  path: string;
+  timestamp: number;
+}
+
+export interface WebVital {
+  id: string;
+  name: 'LCP' | 'CLS' | 'INP' | 'FCP' | 'TTFB';
+  value: number;
+  path: string;
+  timestamp: number;
+}
+
+export interface Annotation {
+  id: string;
+  date: string;
+  note: string;
+  timestamp: number;
+}
+
 export interface MetricSummary {
   visitors: number;
   visits: number;
@@ -37,6 +63,14 @@ export interface MetricSummary {
   bounceRate: number;
   avgDuration: number;
   currentVisitors: number;
+}
+
+export interface MetricComparison {
+  visitors: number;
+  pageViews: number;
+  visits: number;
+  bounceRate: number;
+  avgDuration: number;
 }
 
 export interface TimeSeriesPoint {
@@ -128,7 +162,19 @@ export interface EventSummary {
 }
 
 export interface WeekdayHeatmap {
-  day: number; // 0=Sun ... 6=Sat
-  hour: number; // 0-23
+  day: number;
+  hour: number;
   count: number;
+}
+
+export interface VitalSummary {
+  name: string;
+  avg: number;
+  p75: number;
+}
+
+export interface ErrorSummary {
+  message: string;
+  count: number;
+  lastSeen: number;
 }
