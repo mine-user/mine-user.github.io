@@ -36,6 +36,10 @@
 #      （GPR 不支持 fine-grained PAT）。
 #   5) 与 main.yml 共存：同一次用户 push 会既部署 Pages 又发一个 npm 版本；本工作流自己的
 #      版本号提交带 [skip ci]，不会重复触发 Pages 部署。
+#   6) 供应链证明（artifact attestation）需要 id-token: write（OIDC 无密钥签名）与
+#      attestations: write，且仓库必须 public（私有库的 attestation 要 GitHub Enterprise）。
+#      证明签在 `npm pack` 出来的 .tgz 上，发布的正是这份被签的字节，两者一起挂到 Release，
+#      所以「包内容」与「证明所描述的内容」不会出现偏差。
 name: Auto Release (npm + GitHub Release)
 
 on:
@@ -53,6 +57,8 @@ on:
 permissions:
   contents: write # 推版本号提交 + 建 Release/tag
   packages: write # 发 npm 包到 GPR
+  id-token: write # OIDC：签构建来源证明（Sigstore 无密钥签名）
+  attestations: write # 写入构建来源证明（attestation）记录
 
 # 必须串行：并发会从同一基线算出同一个新版本。不取消，后一次排队。
 concurrency:
@@ -247,8 +253,32 @@ jobs:
           npm pkg set publishConfig.registry="$REGISTRY"
           npm pack --dry-run 2>&1 | tail -40
 
+      # 先落盘、再签、再发：证明签在这份 .tgz 上，发出去的也必须是同一份字节，
+      # 否则「包内容」与「证明描述的内容」之间就有了缝（重新打一次包就是另一份字节）。
+      - name: 打包发布产物（npm pack）
+        id: pack
+        run: |
+          set -euo pipefail
+          OUT_DIR="$RUNNER_TEMP/pkg"
+          mkdir -p "$OUT_DIR"
+          npm pack --pack-destination "$OUT_DIR" >/dev/null
+          TGZ=$(ls "$OUT_DIR"/*.tgz)
+          echo "tgz=$TGZ" >> "$GITHUB_OUTPUT"
+          ls -lh "$TGZ"
+          sha256sum "$TGZ" | tee "$RUNNER_TEMP/pkg.sha256"
+
+      # 放在发包之前：证明签不出来（权限不足 / 仓库非 public）就不该把包发出去 ——
+      # GPR 版本不可回退，发完才发现没有证明只能烧掉一个版本号。
+      - name: 生成发布产物构建来源证明（SLSA provenance）
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.pack.outputs.tgz }}
+
       - name: 发布到 GitHub Packages
-        run: npm publish --access public --no-git-checks
+        # 发上面那份 .tgz：注册表里的内容与被签字节完全一致。
+        # tarball 内 package.json 已带 publishConfig.registry，不必再指目录、也不涉及 git 状态。
+        run: npm publish "${{ steps.pack.outputs.tgz }}" --access public
 
       - name: 回写版本号并推分支
         id: push
@@ -309,6 +339,8 @@ jobs:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_SHA: ${{ steps.push.outputs.pushed_sha }}
+          TGZ_PATH: ${{ steps.pack.outputs.tgz }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
         run: |
           set -euo pipefail
           TAG="v$NEW_VERSION"
@@ -324,12 +356,17 @@ jobs:
             NOTES=$(git log --no-merges --pretty=format:'- %s (%h)' -n 20 "$SHA^")
           fi
           [ -n "$NOTES" ] || NOTES="- 版本号自动递增至 $NEW_VERSION"
-          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes "$NOTES"
-          echo "已创建 Release $TAG → $SHA"
+          # Assets 里挂「被签的包」+「证明 bundle」：下载物与证明对得上，离线也能校验
+          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes "$NOTES" \
+            "$TGZ_PATH" "$BUNDLE_PATH"
+          echo "已创建 Release $TAG → $SHA（Assets：$(basename "$TGZ_PATH") + $(basename "$BUNDLE_PATH")）"
 
       - name: 运行摘要
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
+          TGZ_PATH: ${{ steps.pack.outputs.tgz }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+          ATTEST_URL: ${{ steps.attest.outputs.attestation-url }}
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<EOF
           ### \`$PKG_SCOPE/$PKG_NAME@$NEW_VERSION\` 已发布
@@ -349,6 +386,20 @@ jobs:
           export TOKEN=一个具备 read:packages 的 classic PAT
           bun add $PKG_SCOPE/$PKG_NAME
           \`\`\`
+
+          ### 发布产物构建来源证明
+
+          - 被证明的文件：\`$(basename "$TGZ_PATH")\`（本 Release 的 Assets 内，与 GPR 上的包同一份字节）
+          - SHA-256：\`$(cut -d' ' -f1 "$RUNNER_TEMP/pkg.sha256")\`
+          - 证明 bundle：\`$(basename "$BUNDLE_PATH")\`（同一 Release Assets 内）
+          - Attestation：$ATTEST_URL
+
+          下载 Release 里的 \`.tgz\` 后校验（gh ≥ 2.49）：
+
+          \`\`\`bash
+          gh release download v$NEW_VERSION --pattern '*.tgz' --repo $GITHUB_REPOSITORY
+          gh attestation verify ./*.tgz --repo $GITHUB_REPOSITORY
+          \`\`\`
           EOF
 
       - name: 失败时提示常见原因
@@ -359,3 +410,5 @@ jobs:
           echo "type:check / lint 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
           echo "包已发但回写被拒 → 规则集不允许 GITHUB_TOKEN 直推 main；确认 secrets.RELEASE_PAT 已配置、且该 PAT 账号在规则集 bypass 名单内（下次运行会自动补一号）"
           echo "gh release create 报 tag 已存在 → 本步骤已先 view 判存在；若仍冲突，说明 tag 指向旧提交，删该 tag 后重跑"
+          echo "attest 步骤失败 → permissions 需 id-token: write 与 attestations: write，且仓库必须 public（私有库的 attestation 要 GitHub Enterprise）"
+          echo "npm publish 报 404/不能发 tarball → 确认 tarball 内的 publishConfig.registry 已写入（改写发布元数据那一步），以及 NPM_CONFIG_USERCONFIG 指向的 npmrc 有 //npm.pkg.github.com/:_authToken"
