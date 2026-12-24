@@ -49,16 +49,18 @@ GitHub Actions
 - DNS 同一主机名分线路：中国内地 CNAME 到 DCDN 加速域名；其余线路与默认线路指向 GitHub Pages。自定义域名证书由 GitHub 签发，默认线路不要指回 DCDN，否则验证链路绕回自己。
 - DCDN：源站填 GitHub Pages 地址（`mine-user.github.io`）、回源协议 HTTPS 443、回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
 - **缓存配置（按路径）**：火山只有「默认策略 / 强制缓存 / 源站优先」三档，没有「不缓存」，所以做法是「只给带 hash 的静态资源配规则 + 关掉自适应缓存」：
-  - 缓存规则只加一条：目录 `/_next/static/`，**强制缓存 365 天**（忽略源站 TTL）；
+  - 缓存规则只加一条：目录 `/_next/static/`，**强制缓存 365 天**（忽略源站 TTL，只作用于边缘）；
   - 自适应缓存**保持未开启**，否则边缘会跟着 Pages 的 `max-age=600` 把 HTML 也缓存住；
   - HTML、`/sw.js`、`robots.txt` 等不匹配任何规则 + 自适应缓存关闭 = 边缘不缓存，每次回源。
-- **HTTP 响应头（全域，高级配置）**：响应头不能按路径配，只有两条，但对全域名生效：
-  - 设置 `Cache-Control: no-cache`：HTML 与 SW 浏览器侧也不缓存，发版即生效；
-  - **删除 `ETag`**：Pages 下发的 ETag 在边缘过不了 `If-None-Match`（实测一律回 200 全量）。浏览器重验证会同时带 `If-None-Match` 和 `If-Modified-Since`，留着 ETag 就等于每次导航把 HTML 和全部 `_next/static` 全量重下；删掉后只剩 `If-Modified-Since`，边缘回 `304`、零字节。
-  - 代价：`/_next/static/**` 在浏览器侧不再是「一年 immutable」，每个资源导航时多一次条件请求（命中边缘，`server-timing: cdn-cache;desc=HIT`）。
-- `www` 与裸域是两个独立加速域名，缓存与响应头配置**各配一份**，不支持继承。
+- **HTTP 响应头（高级配置）保持未开启**：这一项是域名级、整站生效，控制台只给「操作类型 / 名称 / 取值类型 / 取值 / 跨域校验」五列，没有路径或后缀条件；DCDN 也没有别处能按路径下发响应头。早期做法（设置 `Cache-Control: no-cache` + 删除 `ETag`）已按实测推翻：
+  - 缓存规则的「强制缓存」不改写给浏览器的响应头 —— 关掉这一项后，`/_next/static/**` 返回的仍是 Pages 的 `max-age=600`（带参数绕开缓存键实测）；
+  - 火山边缘不做条件回源：带 `If-None-Match` / `If-Modified-Since` 依然回 `200` 全量，不是 `304`，所以「no-cache + 删 ETag」只换来全站零浏览器缓存；
+  - 现状：HTML / `sw.js` / `robots.txt` 与 `/_next/static/**` 浏览器侧统一 `max-age=600` + `ETag`（Pages 下发、原样透传），静态资源在边缘命中 365 天；
+  - 代价：HTML 也进浏览器缓存 10 分钟，发版后这段窗口内旧 HTML 会要旧 hash，由首帧脚本兜底（`src/components/head-scripts.tsx`：脚本 / chunk 加载失败带 `_r` 重新导航一次，10 秒冷却）。要做「静态资源一年 immutable」得把 `/_next/static` 拆独立加速域名 + `assetPrefix`，当前没做。
+- 配置改动下发约几分钟，但对**已缓存的边缘对象**同样生效（响应头按新配置回写），不需要刷新预热。
+- `www` 与裸域是两个独立加速域名，缓存与响应头配置**各核一份**，不支持继承。
 - 判据只看火山的 `server-timing: cdn-cache;desc=HIT/MISS`；`x-cache` / `age` 是 Pages 那层 Fastly 透传的，不能用来判断火山是否命中。
-- **发版后自动刷新（可选）**：HTML 在边缘与浏览器两侧都不缓存后，刷新已非必需环节。`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
+- **发版后自动刷新（可选）**：HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新来推进去。`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
   run 成功后触发（也可手动 `workflow_dispatch`），调 DCDN 的 `CreatePurgePrefetchTask`（`tooling/purge-dcdn.ts`），把这一版产出的 HTML 逐个按
   URL 刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL，刷了也没意义。
   - 需要的 Actions Secrets（缺任一则整个作业静默跳过，不影响部署；此时工作流仍显示 `success`，「刷新预热 → 操作记录」里却是空的，别拿绿勾当刷新成功）：
@@ -78,10 +80,11 @@ GitHub Actions
 # 1. 静态版没有服务端接口：期望 404（服务端能力只在 Vercel 预览里）
 curl -sI https://www.example.com/api/donate/config | head -1
 
-# 1b. 缓存头：HTML 与 SW 期望 Cache-Control: no-cache 且响应里没有 etag；静态资源浏览器侧同样 no-cache，但边缘应命中 HIT
+# 1b. 缓存头：HTML / SW / 静态资源浏览器侧都是 max-age=600 + etag（Pages 下发、边缘透传）；
+#     静态资源边缘应命中 HIT。前提：DCDN「高级配置 → HTTP 响应头」保持未开启
 curl -sI https://www.example.com/ | grep -iE "cache-control|etag"
 curl -sI https://www.example.com/service-worker/sw.js | grep -iE "cache-control|etag"
-curl -sI https://www.example.com/_next/static/chunks/<hash>.js | grep -iE "cache-control|server-timing"
+curl -sI https://www.example.com/_next/static/chunks/<hash>.js | grep -iE "cache-control|etag|server-timing"
 
 # 2. 裸域补 www：期望 308 → https://www.example.com/
 curl -sI -H "Host: example.com" http://127.0.0.1:3000/ | grep -iE "^HTTP|^location"

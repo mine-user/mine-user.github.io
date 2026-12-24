@@ -136,30 +136,40 @@ DCDN 里两处配置分工不同，配反了就等于没配：
 - **缓存配置 → 缓存规则配置**：按路径生效，只放**一条**——「目录 `/_next/static/` → 强制缓存 365 天」。目录要写 `/_next/static/`（首尾都是 `/`）。
 - **缓存配置 → 自适应缓存**：保持 **未开启**。火山是「默认策略 / 强制缓存 / 源站优先」三档，没有「不缓存」这一档；一旦开了自适应缓存，边缘会跟着 Pages 的 `max-age=600` 把 HTML 也缓存住。
 - 其余路径（HTML、`sw.js`、`robots.txt`）不匹配任何规则 + 自适应缓存关闭 = **边缘不缓存，每次回源取最新**。
-- **高级配置 → HTTP 响应头**：全域生效、不能按路径配，两条规则——设置 `Cache-Control: no-cache`、删除 `ETag`。
+- **高级配置 → HTTP 响应头**：**整项保持未开启**。它全域生效、没有路径条件，开了只能一刀切，理由见下。
 
 | 项 | 实际配置 |
 | --- | --- |
 | 自适应缓存 | 未开启 |
-| 缓存规则 | 1 条：目录 `/_next/static/`，强制缓存，365 天 |
-| 响应头（设置） | `Cache-Control: no-cache` |
-| 响应头（删除） | `ETag` |
+| 缓存规则 | 1 条：目录 `/_next/static/`，强制缓存，365 天（只作用于边缘 TTL） |
+| HTTP 响应头 | 未开启：不设置 `Cache-Control`、不删 `ETag` |
 
-HTML 不缓存的原因：Pages 每次部署替换整站，旧 HTML 里的 `_next/static` 哈希在新版里已经不存在，HTML 一旦被缓存住，重访就会出现「发版后 404 + preload 了却没用到」。
+**为什么不要再开「HTTP 响应头」**（早期做法是「设 `Cache-Control: no-cache` + 删 `ETag`」，已按实测推翻）：
+
+1. 响应头是域名级、整站生效：控制台只有「操作类型 / 名称 / 取值类型 / 取值 / 跨域校验」五列，没有路径或后缀条件，而 DCDN 也没有按路径下发响应头的入口。
+2. 缓存规则的「强制缓存」只改边缘的过期时间，**不改写给浏览器的响应头**：关掉响应头之后，`/_next/static/**` 返回的仍是 Pages 下发的 `Cache-Control: max-age=600`（拿带参数的 URL 绕开缓存键实测确认）。
+3. 火山边缘**不做条件回源**：带 `If-None-Match` / `If-Modified-Since` 的请求依然回 `200` 全量，不是 `304`。所以「`no-cache` + 删 `ETag`」换不来零字节重验证，只换来全站零浏览器缓存——首页 47 KB HTML 加全部 `_next/static`（未压缩合计约 6.3 MB）每次导航全量重下。
+
+关掉之后两侧的真实行为：
+
+| 路径 | 浏览器侧 | 边缘 |
+| --- | --- | --- |
+| HTML、`sw.js`、`robots.txt` | `max-age=600` + `ETag`（Pages 下发，原样透传） | 不缓存，每次回源 |
+| `/_next/static/**` | `max-age=600` + `ETag` | 命中（365 天） |
+
+改动下发有分钟级延迟（裸域实测 2–3 分钟），但一旦生效就**对已缓存的边缘对象同样有效**——响应头按新配置回写，不需要刷新预热。
+
+代价说清楚：HTML 也进了浏览器缓存（10 分钟）。发布后的这段时间里，访客手里的旧 HTML 会去要上一版已删除的 hash chunk，表现为 404 / 白屏。兜底在首帧脚本里（`src/components/head-scripts.tsx`）：脚本或 chunk 加载失败时带 `_r` 参数重新导航一次，绕开浏览器缓存拿新 HTML，`sessionStorage` 10 秒冷却防循环。真要「静态资源一年 immutable」，只能把 `/_next/static` 拆到独立加速域名再用 `assetPrefix` 指过去——当前没做。
 
 > Pages 本身不能自定义响应头（`output: 'export'` 会丢弃 `next.config` 的 `headers()`），所以缓存控制只能在 DCDN 侧做。
-
-**为什么必须连 ETag 一起删**：Pages 下发的 ETag 在边缘过不了 `If-None-Match` 校验（实测一律回 200 全量，不是配置没开）。浏览器重验证时会把 `If-None-Match` 和 `If-Modified-Since` 一起带上，只要响应里还有 ETag，就永远是 200 全量重下——首页 47 KB HTML 加 61 个 `_next/static` 引用（未压缩合计约 6.3 MB），每次导航全重传，`no-cache` 反而成了负优化。删掉 ETag 后浏览器只剩 `If-Modified-Since` 可发，边缘稳定回 `304`、`size=0`。
-
-代价说清楚：响应头是全域的，`/_next/static/**` 在浏览器侧也不再是「一年 immutable」，每个资源每次导航多一次条件请求（命中边缘，`server-timing: cdn-cache;desc=HIT`，不发源站）。这是拿一点 RTT 换「发版即生效」；要中庸值就把 `no-cache` 改成 `max-age=60` 之类。
-
-> 两个加速域名（`www` 与裸域）都要各配一遍。连 ETag 都没删、只设了 `no-cache` 的站点，表面看是对的，实际每次导航都在全量重传。
 >
-> 输入自定义响应头名称时：点名称下拉 → 在「自定义响应头名称」框里**先点一下再输入** → 点下拉里那个「添加」按钮。直接在该框按回车会选成列表第一个预设头（`Content-Disposition`）。
+> 两个加速域名（`www` 与裸域）都要各核一遍。
+>
+> 如果将来又要开响应头：输入自定义头名称时要点名称下拉 → 在「自定义响应头名称」框里**先点一下再输入** → 点下拉里的「添加」。直接回车会选成列表第一个预设头（`Content-Disposition`）。
 
 ### 5. 发版后自动刷新（可选）
 
-HTML 在边缘与浏览器两侧都不缓存后，刷新脚本已经**不是必需环节**。`.github/workflows/dcdn-purge.yml` 保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。
+HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新预热来推进去。`.github/workflows/dcdn-purge.yml` 仍然保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。
 
 - 配 Actions Secrets `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）才会真的刷。
 - 没配就走静默跳过：工作流显示 `success`，但控制台「刷新预热 → 操作记录」里是空的。**别拿绿勾当刷新成功**。
@@ -171,13 +181,15 @@ VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts --base htt
 
 ### 6. 验证
 
+HTML 边缘不缓存、浏览器侧只缓存 10 分钟，发版后不需要靠刷新预热来推新版本。
+
 ```bash
-# HTML：期望 cache-control: no-cache，且响应里没有 etag
+# HTML：期望 cache-control: max-age=600，且带 etag
 curl -sI https://www.zhang-wentao.tech/ | grep -iE "cache-control|etag"
-# 条件请求：期望 304 且 0 字节（Last-Modified 换成上一条输出里的真实值）
-curl -s -o /dev/null -w "%{http_code} size=%{size_download}" -H "If-Modified-Since: Thu, 24 Dec 2026 19:57:38 GMT" https://www.zhang-wentao.tech/
-# 静态资源：浏览器侧同样是 no-cache，但边缘应命中（desc=HIT、edge;dur=0）
-curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -iE "cache-control|server-timing"
+# 静态资源：同样 max-age=600 + etag，且边缘命中（desc=HIT、edge;dur=0）
+curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -iE "cache-control|etag|server-timing"
+# 自证响应头没被改写：带参数绕开缓存键，取到的是源站那份
+curl -sI "https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js?cb=$(date +%s)" | grep -iE "cache-control|etag"
 # 境内确实走 DCDN
 curl -sI https://www.zhang-wentao.tech/ | grep -i "^server"
 ```
