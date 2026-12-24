@@ -27,6 +27,68 @@ const RESTORE_INIT_TIMEOUT_MS = 8000;
 /** context 丢失后的恢复超时：浏览器迟迟不给 restored 事件时同样退回静态形象 */
 const CONTEXT_LOST_FALLBACK_MS = 5000;
 
+/** load 迟迟不来（某个资源卡住）时也要把形象放出来 */
+const ARM_START_FALLBACK_MS = 2500;
+
+/** 主线程一直忙时，空闲回调最多再等 2 秒 */
+const ARM_IDLE_TIMEOUT_MS = 2000;
+
+/**
+ * 形象是渐进增强，不进首屏关键路径：
+ * load（或 2.5s 兜底）→ 两帧 rAF 等首屏绘制落地 → requestIdleCallback 再开始取资源。
+ * 这样 cubism core 脚本与 pixi + Live2D 的 chunk 都不和水合、首帧抢带宽与主线程。
+ */
+const useArmAvatar = (): boolean => {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    let settled = false;
+    let rafA = 0;
+    let rafB = 0;
+    let idleHandle = 0;
+    let idleTimer = 0;
+    let startTimer = 0;
+
+    const arm = () => {
+      if (settled) return;
+      settled = true;
+      setArmed(true);
+    };
+
+    const schedule = () => {
+      if (settled) return;
+      rafA = window.requestAnimationFrame(() => {
+        rafB = window.requestAnimationFrame(() => {
+          if (typeof window.requestIdleCallback === 'function') {
+            idleHandle = window.requestIdleCallback(arm, { timeout: ARM_IDLE_TIMEOUT_MS });
+          } else {
+            idleTimer = window.setTimeout(arm, 0);
+          }
+        });
+      });
+    };
+
+    const onLoad = () => schedule();
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', onLoad, { once: true });
+    }
+    startTimer = window.setTimeout(arm, ARM_START_FALLBACK_MS);
+
+    return () => {
+      window.removeEventListener('load', onLoad);
+      window.cancelAnimationFrame(rafA);
+      window.cancelAnimationFrame(rafB);
+      if (idleHandle) window.cancelIdleCallback(idleHandle);
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(startTimer);
+    };
+  }, []);
+
+  return armed;
+};
+
 type IAvatarProps = BasicsProps & {
   event$?: EventEmitter<AvatarEvent>;
 };
@@ -81,8 +143,10 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
     setInit(ready);
   }, []);
 
+  const armed = useArmAvatar();
+  const active = armed && webglSupport === 'supported';
   const cubismSDKStatus = useExternal(
-    webglSupport === 'supported' ? cubismCoreUrl : undefined,
+    active ? cubismCoreUrl : undefined,
     {
       js: {
         async: true,
@@ -97,14 +161,14 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
   }, [webglSupport, failed, cubismSDKStatus]);
 
   useEffect(() => {
-    if (webglSupport !== 'supported' || failed || init) return;
+    if (!active || failed || init) return;
     const timer = window.setTimeout(() => {
       if (initRef.current) return;
       setFailed(true);
       event$?.emit(AvatarEvent.FAILED);
     }, INIT_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
-  }, [webglSupport, failed, init, event$]);
+  }, [active, failed, init, event$]);
 
   const [instanceKey, setInstanceKey] = useState(0);
   const contextLostTimerRef = useRef<number | undefined>(undefined);
@@ -192,7 +256,7 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
   });
 
   const unavailable = failed || webglSupport === 'unsupported' || cubismSDKStatus === 'error';
-  if (webglSupport !== 'supported' || unavailable) return <AvatarStatus failed={unavailable} />;
+  if (!active || unavailable) return <AvatarStatus failed={unavailable} />;
 
   return (
     <div className="relative size-full">
