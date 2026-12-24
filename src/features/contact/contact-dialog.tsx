@@ -32,7 +32,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { sendContact, ContactError } from './client';
 import { contactSchema, type ContactInput } from './schema';
 import { cn } from '@/lib/utils';
-import { trackEvent, captureException } from '@/lib/umami';
 
 interface IContactDialogProps {
   open: boolean;
@@ -58,13 +57,10 @@ export const ContactDialog: React.FC<IContactDialogProps> = ({ open, onOpenChang
     try {
       await sendContact(data);
       setSubmitState('success');
-      trackEvent('contact-submit', { status: 'success' });
       setFeedbackMessage('留言已提交，站长会通过你留下的联系方式回复。再次点击按钮可清空表单。');
     } catch (error) {
       const message = error instanceof ContactError ? error.message : undefined;
-      captureException(error, { feature: 'contact-form' });
       setSubmitState('error');
-      trackEvent('contact-submit', { status: 'error' });
       setFeedbackMessage(
         `${message ?? '提交失败，请稍后重试'}；点击“重试提交”可保留内容再次发送。`,
       );

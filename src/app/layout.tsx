@@ -1,14 +1,11 @@
-import { Analytics } from '@/vendor/vercel-analytics/next/index.mjs';
-import { SpeedInsights } from '@/vendor/vercel-speed-insights/next/index.mjs';
 import { MusicPlayer } from '@/features/music/music-player';
 import { PageRestoreCoordinator } from '@/features/pwa/page-restore-coordinator';
 import { PwaRegistration } from '@/features/pwa/pwa-registration';
 import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { SitePreloader } from '@/components/site-preloader';
-import { AnalyticsTracker } from '@/features/analytics/AnalyticsTracker';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
-import { SITE_ANALYTICS_ENABLED, SITE_ANALYTICS_URL, SITE_LANG } from '@/config/site';
+import { SITE_LANG } from '@/config/site';
 import { IS_PAGES_DEPLOY } from '@/config/site/export';
 import { buildPageCsp } from '@/lib/csp';
 
@@ -42,9 +39,6 @@ export default function RootLayout({
           />
         )}
         <HeadScripts />
-        {SITE_ANALYTICS_ENABLED && (
-          <link rel="preconnect" href={SITE_ANALYTICS_URL} />
-        )}
         {/* 新字体由 index.css 的 @font-face 按需加载，font-display: swap
             保证首屏先用回退字体绘制，不做预加载以免拖慢关键资源 */}
         {/* QQ Sharing 专用元标签（使用绝对路径更保险） */}
@@ -63,20 +57,9 @@ export default function RootLayout({
               __html: JSON.stringify(structuredData).replace(/</g, '\u003c'),
             }}
           />
-          <AnalyticsTracker />
           {children}
           <MusicPlayer />
           <SiteInteractionGuard />
-          {/* Vercel 统计只在 Vercel 构建注入（本地 next dev 不上报）。境内流量经 DCDN 回源，
-              同源 /_vercel/* 上报同样透传到 Vercel。预览部署记为 development，避免预览流量计入生产数据。 */}
-          {process.env.VERCEL === '1' ? (
-            <>
-              <Analytics
-                mode={process.env.VERCEL_ENV === 'production' ? 'production' : 'development'}
-              />
-              <SpeedInsights />
-            </>
-          ) : null}
         </PwaRegistration>
       </body>
     </html>

@@ -12,7 +12,6 @@
 - **打赏**：主站走微信支付 APIv3、支付宝 RSA2 聚合单码（`/pay` 收银台 + 回调验签 + Webhook 通知）；GitHub Pages 版改用聚合收款码（电脑端二维码、移动端识别环境跳转，纯静态）
 - **PWA**：可安装、离线兜底页与静态资源预缓存（Serwist），适配 iOS 主屏幕与桌面 WCO
 - **音乐胶囊**：右下角悬浮播放器，只播放本地曲库（`public/music/` 是 `bun run music:import` 从 `music-source/` 生成的目录，已 `.gitignore`；`dev`/`build` 前自动生成），不请求任何三方音乐平台，支持同步 LRC 歌词
-- **统计**：Umami 自建统计（`SITE_ANALYTICS_ENABLED` 开关，当前关闭）；Vercel 部署时额外注入 Vercel Analytics / Speed Insights
 - **SEO**：Metadata API、`robots.ts`、`sitemap.ts`、OG 分享图、JSON-LD 结构化数据、QQ 分享 Microdata
 - **兼容兜底**：UA 过旧 307 跳转 `/browser-unsupported.html`（零 JS 提示页）；裸域 308 归一化到 www；CSP 与 DCDN 真实 IP 校验
 
@@ -131,8 +130,7 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 | `NEXT_PUBLIC_BASE_PATH` | GitHub Actions（自定义域名设为空串） | 站点子路径前缀；未设置且处于静态导出时按 `GITHUB_REPOSITORY` 仓库名推导 |
 | `BUILD_ID` | GitHub Actions（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
 | `GITHUB_REPOSITORY` | GitHub Actions 内置 | 静态导出且未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
-| `VERCEL` / `VERCEL_ENV` | Vercel 内置 | `VERCEL === '1'` 时注入 Vercel Analytics / Speed Insights，`VERCEL_ENV === 'production'` 记为 production |
-| `NODE_ENV` | 框架 / 平台内置 | 区分开发与生产行为（如 Umami 仅在生产加载） |
+| `NODE_ENV` | 框架 / 平台内置 | 区分开发与生产行为 |
 
 ### GitHub Actions Secrets / Variables
 
@@ -151,11 +149,10 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 | `identity.ts` | `SITE_URL`、`SITE_HOSTNAME`、`SITE_DOMAIN`、`SITE_WWW_REDIRECT`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_USER_AGENT`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡片尺寸与 Apple 启动图设备表（纯数据） |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物；只被 metadata / manifest / sitemap 引用 |
-| `analytics.ts` | `SITE_ANALYTICS_ENABLED`（当前 `false`）、`SITE_ANALYTICS_URL`、`SITE_ANALYTICS_WEBSITE_ID`、`SITE_ANALYTICS_DOMAINS` | Umami 统计开关与配置 |
 | `donation.ts` | `DONATION_MIN_AMOUNT`、`DONATION_MAX_AMOUNT`、`DONATION_SUBJECT`、`DONATION_AGGREGATE_PAY_URL` | 打赏金额档位、订单标题与 Pages 版聚合收款码内容 |
 | `cdn.ts` | `SITE_CDN_CACHE`、`SITE_DCDN_ORIGIN` | CDN 缓存头策略（SW / API）与 DCDN 回源头约定 |
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | Pages 版留言直连 Webhook（`NEXT_PUBLIC_CONTACT_WEBHOOK_*` 客户端可见）与 CSP `connect-src` 放行源站 |
-| `pwa.ts` | `SITE_PWA` | SW 路径（`swUrl` / `staticExportSwUrl`）、`scope`、`offlineUrl`、迁移期旧 SW 清理清单、生命周期、`analyticsHostnames`、CSP 跨域白名单（`csp.script / frame / connectShared / connectSwOnly`） |
+| `pwa.ts` | `SITE_PWA` | SW 路径（`swUrl` / `staticExportSwUrl`）、`scope`、`offlineUrl`、迁移期旧 SW 清理清单、生命周期、CSP 跨域白名单（`csp.script / frame / connectShared / connectSwOnly`） |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与版本过低提示页规范路径 `/browser-unsupported.html` |
 | `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库配置（当前 `baseUrl: '/music'`、`enabled: true`） |
 | `export.ts` | `IS_STATIC_EXPORT`、`SITE_DEPLOY`、`IS_PAGES_DEPLOY`、`SITE_BASE_PATH`、`STATIC_API_PREFIX` | 部署形态判断（Pages 静态导出 / 主站 / 本地） |
@@ -200,11 +197,6 @@ GitHub Pages 没有服务端运行时，留言在 Pages 版改为由**浏览器�
 - `src/config/site/pwa.ts` 的 `SITE_PWA` 是 SW 路径、预缓存、CSP 白名单的唯一数据源；`next.config.ts` 据此生成页面 CSP 与 SW CSP。
 - `src/features/pwa/pwa-registration.tsx`：仅生产环境注册 SW，先清理旧 SW 注册与旧缓存。
 
-### 统计
-
-- **Umami**：`src/config/site/analytics.ts` 的 `SITE_ANALYTICS_ENABLED = false` 当前关闭——不加载 `script.js` / `recorder.js`、不输出 preconnect、CSP 与 SW 白名单也不放行 Umami 域名；`src/lib/umami.ts` 的 `initUmami` / `identifyUmami` / `trackEvent` / `captureException` 在禁用时直接返回。重新启用只需把开关改回 `true`。
-- **Vercel Analytics / Speed Insights**：仅当 `process.env.VERCEL === '1'` 时注入（`src/app/layout.tsx`）。
-
 ### 安全与反滥用
 
 - 页面 / SW 分层 CSP（`src/lib/csp.ts` + `SITE_PWA.csp`）；`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、HSTS（`next.config.ts`）。
@@ -224,10 +216,10 @@ src/
 ├── config/
 │   ├── env.ts                    # 服务端环境变量唯一入口
 │   ├── seo/                      # Next Metadata / Viewport 装配
-│   └── site/                     # 公开站点配置（identity / seo / assets / analytics / donation / cdn / pwa / browser / music / export）
+│   └── site/                     # 公开站点配置（identity / seo / assets / donation / cdn / pwa / browser / music / export）
 ├── features/                     # 按业务域组织：home / avatar / profile / contact / donate / music / pwa
 ├── hooks/                        # 通用 React hooks
-├── lib/                          # 跨业务通用工具（http、logger、csp、umami、browser-support、utils 等）
+├── lib/                          # 跨业务通用工具（http、logger、csp、browser-support、utils 等）
 ├── server/                       # 服务端专用逻辑（notify Webhook 适配、dedupe）
 ├── scripts/                      # 首帧同步与兼容性脚本（构建为带 hash 的静态资源）
 ├── styles/                       # 全局样式
@@ -309,7 +301,6 @@ curl -s https://www.example.com/music/playlist.json | head -c 200
 - **Live2D 不显示**：确认 `src/vendor/live2d/assets/` 已完整构建，浏览器支持 WebGL。
 - **打赏下单 502**：检查密钥格式（`\n` 是否还原）、证书序列号、AppID 与商户号绑定、`ALIPAY_SELLER_ID` 是否与收款账号一致。
 - **改了配置不生效**：`src/config/site/` 在构建期求值，需要重新部署；境内还要等 DCDN 缓存过期或手动刷新。
-- **Umami 没有数据**：`SITE_ANALYTICS_ENABLED` 当前为 `false`（刻意关闭）；改成 `true` 并重新部署后才会加载统计脚本。
 - **音乐胶囊不显示 / 没声音**：
   - 不显示：确认 `SITE_MUSIC.enabled` 为 `true`、桌面宽度（≥640px），且 `public/music/playlist.json` 非空（把有授权的歌曲放入 `music-source/<歌曲>/` 后执行 `bun run music:import`；`dev`/`build` 前会自动执行）。
   - 没声音 / 自动切歌：检查 `public/music/audio/` 下音频是否存在、格式是否被浏览器支持（推荐 mp3/m4a）；本地文件缺失会提示并自动跳过。

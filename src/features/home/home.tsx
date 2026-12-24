@@ -1,6 +1,6 @@
 'use client';
 
-import React, { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 
 import { LazyMotion, MotionConfig } from '@/vendor/motion/react/index.mjs';
 import { Avatar } from '@/features/avatar/avatar';
@@ -16,13 +16,7 @@ import { DetroitBackground } from './background';
 import { Footer } from './footer';
 import { Header } from './header';
 
-import useEventEmitter from '@/hooks/use-event-emitter';import {
-  SITE_ANALYTICS_DOMAINS,
-  SITE_ANALYTICS_ENABLED,
-  SITE_ANALYTICS_URL,
-  SITE_ANALYTICS_WEBSITE_ID,
-} from '@/config/site';
-import { identifyUmami, initUmami, trackEvent } from '@/lib/umami';
+import useEventEmitter from '@/hooks/use-event-emitter';
 import { markSiteContentReady } from '@/lib/app-events';
 
 // preload-skip 在水合前由同步脚本写入，之后不再变化。
@@ -58,17 +52,8 @@ const Home: React.FC = () => {
   const avatarEvent$ = useEventEmitter<AvatarEvent>();
   avatarEvent$.useSubscription((target) => {
     switch (target) {
-      case AvatarEvent.LOADING: {
-        trackEvent('avatar', { status: 'loading' });
-        break;
-      }
       case AvatarEvent.FAILED: {
-        trackEvent('avatar', { status: 'failed' });
         markSiteContentReady();
-        break;
-      }
-      case AvatarEvent.SHOW: {
-        trackEvent('avatar', { status: 'shown' });
         break;
       }
       case AvatarEvent.INIT: {
@@ -77,41 +62,6 @@ const Home: React.FC = () => {
       }
     }
   });
-
-  useEffect(() => {
-    if (!SITE_ANALYTICS_ENABLED) return;
-
-    initUmami({
-      url: SITE_ANALYTICS_URL,
-      websiteId: SITE_ANALYTICS_WEBSITE_ID,
-      domains: SITE_ANALYTICS_DOMAINS,
-      environment: process.env.NODE_ENV,
-      doNotTrack: true,
-      // UTM 参数存放在查询串里，开启 excludeSearch 会把 utm_* 一并丢弃，UTM 洞察将无数据
-      excludeSearch: false,
-      excludeHash: true,
-      // 使用内置 Web Vitals 采集，替代自定义的 web-vitals 事件
-      performance: true,
-      // 采集未捕获异常与未处理的 Promise 拒绝，后台「监控 → 错误」查看
-      errors: true,
-      // 默认关闭会话录制，避免隐私与带宽开销
-      replays: true,
-    });
-
-    const displayMode =
-      ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay', 'browser'].find(
-        (mode) => window.matchMedia(`(display-mode: ${mode})`).matches,
-      ) ?? 'browser';
-
-    identifyUmami({
-      locale: navigator.language,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      // WCO 也是安装态，不能只匹配 standalone，否则默认 WCO 会被统计成浏览器访问
-      standalone: displayMode === 'browser' ? 'no' : 'yes',
-      displayMode,
-      screen: `${window.screen.width}x${window.screen.height}`,
-    });
-  }, []);
 
   return (
     <LazyMotion features={loadMotionFeatures} strict>
@@ -128,11 +78,9 @@ const Home: React.FC = () => {
               <div className="h-7"><Description instant={preloadSkip} /></div>
               <Links
                 onContactClick={() => {
-                  trackEvent('contact-open', { source: 'profile' });
                   setContactOpen(true);
                 }}
                 onDonateClick={() => {
-                  trackEvent('donate-open', { source: 'profile' });
                   setDonateOpen(true);
                 }}
               />

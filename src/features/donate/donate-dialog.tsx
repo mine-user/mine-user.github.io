@@ -30,7 +30,6 @@ import {
   DONATION_MIN_AMOUNT,
   IS_PAGES_DEPLOY,
 } from '@/config/site';
-import { captureException, trackEvent } from '@/lib/umami';
 
 interface IDonateDialogProps {
   open: boolean;
@@ -111,7 +110,6 @@ const OfficialDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange
       if (Date.now() >= deadline) {
         setPhase('error');
         setMessage('支付码已过期，请重新生成');
-        trackEvent('donate-scan', { status: 'timeout' });
         return;
       }
       timer = window.setTimeout(check, POLL_INTERVAL_MS);
@@ -126,7 +124,6 @@ const OfficialDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange
         const next = await queryDonation(intent.token);
         if (!active) return;
         if (next.status === 'paid') {
-          trackEvent('donate-scan', { status: 'paid' });
           setPhase('paid');
           return;
         }
@@ -138,13 +135,11 @@ const OfficialDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange
         if (next.status === 'closed') {
           setMessage('订单已关闭，请重新生成支付码');
           setPhase('error');
-          trackEvent('donate-scan', { status: 'closed' });
           return;
         }
         if (next.status === 'failed') {
           setMessage('支付失败');
           setPhase('error');
-          trackEvent('donate-scan', { status: 'failed' });
           return;
         }
         schedule();
@@ -186,7 +181,6 @@ const OfficialDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange
     const seq = ++requestSeq.current;
     setPhase('creating');
     setMessage('');
-    trackEvent('donate-intent', { mode: 'single-code' });
 
     try {
       const next = await createDonationIntent(amount);
@@ -202,7 +196,6 @@ const OfficialDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange
       setPhase('waiting');
     } catch (error) {
       if (seq !== requestSeq.current) return;
-      captureException(error, { feature: 'donate-intent' });
       setMessage(error instanceof DonateError ? error.message : '生成支付码失败，请稍后重试');
       setPhase('error');
     }
@@ -414,7 +407,6 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
     if (!open) return;
     const next = detectWalletEnv();
     setEnv(next);
-    trackEvent('donate-env', { env: next });
   }, [open]);
 
   // 桌面端生成聚合收款码：内容即上传收款码的识别结果（微信 / 支付宝通用）
@@ -443,7 +435,6 @@ const AggregateDonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChang
   }, [open, env]);
 
   const goPay = () => {
-    trackEvent('donate-pay', { env });
     window.location.href = DONATION_AGGREGATE_PAY_URL;
   };
 

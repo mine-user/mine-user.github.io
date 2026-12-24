@@ -6,10 +6,8 @@ import { useSearchParams } from 'next/navigation';
 
 import { IconCircleAlert, IconCircleCheck, IconLoader } from '@/components/icons';
 import { DONATION_SUBJECT, DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT, SITE_NAME } from '@/config/site';
-import { captureException, trackEvent } from '@/lib/umami';
 import { cn } from '@/lib/utils';
 
-import { trackDonationRevenue } from './analytics';
 import { CHANNEL_META } from './channel-icons';
 import { navigateTo } from './navigate';
 import {
@@ -359,14 +357,6 @@ export const PayPage: React.FC = () => {
         setStatusInfo(next);
         if (next.status === 'paid') {
           if (token) clearCachedOrder(token);
-          if (next.channel) {
-            trackDonationRevenue({
-              orderId: next.orderId,
-              amount: next.amount,
-              channel: next.channel,
-            });
-          }
-          trackEvent('donate-result', { status: 'paid' });
           setPhase('paid');
           return;
         }
@@ -376,13 +366,11 @@ export const PayPage: React.FC = () => {
         }
         if (next.status === 'closed') {
           if (token) clearCachedOrder(token);
-          trackEvent('donate-result', { status: 'closed' });
           setPhase('closed');
           return;
         }
         if (next.status === 'failed') {
           if (token) clearCachedOrder(token);
-          trackEvent('donate-result', { status: 'failed' });
           setPhase('failed');
           return;
         }
@@ -464,8 +452,7 @@ export const PayPage: React.FC = () => {
       if (outcome === 'cancel') {
         setMessage('已取消支付，可点击下方按钮继续完成支付');
       }
-    } catch (error) {
-      captureException(error, { feature: 'donate-pay-jsapi' });
+    } catch {
       setMessage('微信支付未能拉起，请点击下方按钮重试');
     }
   };
@@ -504,7 +491,6 @@ export const PayPage: React.FC = () => {
       setPollToken(cached.statusToken);
       setMessage('');
       setPhase('waiting');
-      trackEvent('donate-create', { channel: pick, mode: 'resume' });
       if (cached.payment) void invokePayment(cached.payment);
       else if (cached.redirectUrl) navigateTo(cached.redirectUrl);
       return;
@@ -524,10 +510,6 @@ export const PayPage: React.FC = () => {
       setChannelChoice(pick);
       setOrder(result);
       setPollToken(result.statusToken);
-      trackEvent('donate-create', {
-        channel: pick,
-        mode: result.payment ? 'jsapi' : result.codeUrl ? 'native' : 'redirect',
-      });
 
       if (result.payment) {
         setPhase('waiting');
@@ -558,7 +540,6 @@ export const PayPage: React.FC = () => {
         setPhase('waiting');
         return;
       }
-      captureException(error, { feature: 'donate-pay-create' });
       setMessage(errorMessage(error));
       setPhase('error');
     }
