@@ -39,7 +39,6 @@ function safeLoad(): AnalyticsData {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { pageViews: [], events: [], errors: [], vitals: [], annotations: [] };
     const data = JSON.parse(raw) as AnalyticsData;
-    // 向后兼容：旧数据没有 errors/vitals/annotations 字段时补空
     return {
       pageViews: data.pageViews || [],
       events: data.events || [],
@@ -149,7 +148,7 @@ export function trackPageView(path: string, referrer: string): void {
   safeSave(data);
 
   if (data.pageViews.length >= 2) {
-    const prev = data.pageViews[data.pageViews.length - 2];
+    const prev = data.pageViews[data.pageViews.length - 2]!;
     if (prev.duration === 0) {
       prev.duration = Math.min(now - prev.timestamp, 3600000);
     }
@@ -267,7 +266,6 @@ export function getMetricSummary(days: number = 30): MetricSummary {
   return { ...computeMetrics(cutoff), currentVisitors: getCurrentVisitors() };
 }
 
-/** 与上一周期对比，返回增长率（百分比，正值/负值） */
 export function getComparison(days: number = 30): MetricComparison {
   const now = Date.now();
   const currentCutoff = now - days * 24 * 60 * 60 * 1000;
@@ -566,6 +564,29 @@ export function getErrorSummary(days: number = 30, limit: number = 10): ErrorSum
 
 export function getAnnotations(): Annotation[] {
   return safeLoad().annotations.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/** 导出所有数据为 JSON，用于备份或迁移 */
+export function exportData(): string {
+  return JSON.stringify(safeLoad(), null, 2);
+}
+
+/** 从 JSON 导入数据 */
+export function importData(json: string): boolean {
+  try {
+    const data = JSON.parse(json) as AnalyticsData;
+    if (!data.pageViews || !Array.isArray(data.pageViews)) return false;
+    safeSave({
+      pageViews: data.pageViews,
+      events: data.events || [],
+      errors: data.errors || [],
+      vitals: data.vitals || [],
+      annotations: data.annotations || [],
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function clearData(): void {
