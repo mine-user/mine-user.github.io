@@ -1,0 +1,357 @@
+/**
+ * 统计服务的服务端入口：Supabase Edge Function（Deno）。
+ *
+ * 为什么不让人浏览器直插 PostgREST：
+ *  - RLS 能限制「能不能插」，但限制不了刷量与机器人；
+ *  - 浏览器直插等于把 site_id、事件结构、时间这些校验放在客户端，等于没校验；
+ *  - 服务端一次校验 + 一次批量插入，脏数据在服务端就被丢掉。
+ * 所以写入只走本函数（service_role，绕过 RLS），
+ * 读取走 Supabase Auth + RLS（看板登录后直查表），聚合走迁移里的 SQL 函数。
+ *
+ * 部署：supabase functions deploy analytics --no-verify-jwt
+ * 密钥：supabase secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
+ */
+
+const env = (key: string, fallback = '') => Deno.env.get(key) ?? fallback;
+
+const SUPABASE_URL = env('SUPABASE_URL');
+const SERVICE_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
+const SITE_ID = env('ANALYTICS_SITE_ID');
+const ALLOWED_ORIGINS = env(
+  'ANALYTICS_ORIGINS',
+  'https://www.zhang-wentao.tech,https://mine-user.github.io',
+)
+  .split(',')
+  .map((item) => item.trim())
+  .filter(Boolean);
+
+/** 单批上限：sendBeacon 一次最多带 25 条，够覆盖一次页面切换里的所有事件 */
+const MAX_EVENTS = 25;
+/** 查询窗口上限 92 天：超了就截断，避免一次请求扫太多行 */
+const MAX_RANGE_MS = 92 * 24 * 60 * 60 * 1000;
+
+const SERVICE_HEADERS: Record<string, string> = {
+  apikey: SERVICE_KEY,
+  authorization: `Bearer ${SERVICE_KEY}`,
+  'content-type': 'application/json',
+};
+
+function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      // 统计接口一律不缓存：CDN 缓存住一次响应就会让看板读旧数
+      'cache-control': 'no-store',
+      ...extra,
+    },
+  });
+}
+
+/**
+ * CORS。返回值特意区分两种「没有头」：
+ *  - {}：请求没带 Origin（同源或服务端直调），不需要 CORS；
+ *  - null：Origin 不在白名单，调用方应直接 403。
+ */
+function corsHeaders(request: Request): Record<string, string> | null {
+  const origin = request.headers.get('origin');
+  if (!origin) return {};
+  if (!ALLOWED_ORIGINS.includes(origin)) return null;
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+    'access-control-max-age': '600',
+    vary: 'origin',
+  };
+}
+
+/**
+ * 进程内限流（固定窗口）。
+ * Edge Function 实例之间不共享状态，这只是「防误报把自己刷爆」的第一层，
+ * 真防刷请在 Supabase 前面挂 CDN / WAF 限频。
+ */
+const buckets = new Map<string, { start: number; count: number }>();
+
+function allowRequest(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = buckets.get(key);
+  if (!entry || now - entry.start >= windowMs) {
+    buckets.set(key, { start: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  if (buckets.size > 10000) buckets.clear();
+  return true;
+}
+
+const BOT_PATTERN =
+  /bot|crawl|spider|slurp|headless|phantom|curl|wget|python-requests|go-http-client|facebookexternalhit|bytespider|semrush|ahrefs|dataforseo/i;
+
+/** 埋点数据里机器流量比人还多：无 UA 或命中特征一律丢弃 */
+const isBot = (ua: string | null) => !ua || BOT_PATTERN.test(ua);
+
+const clientIp = (request: Request) =>
+  request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
+  request.headers.get('x-real-ip') ??
+  'unknown';
+
+async function rest(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: { ...SERVICE_HEADERS, ...(init.headers as Record<string, string> | undefined) },
+  });
+}
+
+async function rpc<T>(name: string, body: unknown): Promise<T> {
+  const response = await rest(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`rpc ${name} failed: ${response.status} ${await response.text()}`);
+  return (await response.json()) as T;
+}
+
+// ───────────── 采集 ─────────────
+
+const text = (value: unknown, max: number) =>
+  typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
+
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 拆成 path + query：域名混进路径列会把维度撕碎 */
+function splitUrl(raw: unknown): { path: string; query: string | null } {
+  const value = typeof raw === 'string' ? raw : '';
+  try {
+    const url = new URL(value, 'https://placeholder.invalid');
+    return { path: url.pathname.slice(0, 500), query: text(url.search, 500) };
+  } catch {
+    return { path: value.slice(0, 500) || '/', query: null };
+  }
+}
+
+function hostnameOf(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    return new URL(raw).hostname.slice(0, 255);
+  } catch {
+    return null;
+  }
+}
+
+async function collect(request: Request, cors: Record<string, string>): Promise<Response> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return json(400, { error: 'invalid-json' }, cors);
+  }
+
+  const session = (payload.session ?? {}) as Record<string, unknown>;
+  const sessionId = typeof session.id === 'string' ? session.id : '';
+  if (!SESSION_ID.test(sessionId)) return json(400, { error: 'invalid-session' }, cors);
+
+  const events = Array.isArray(payload.events) ? payload.events.slice(0, MAX_EVENTS) : [];
+  if (events.length === 0) return new Response(null, { status: 204, headers: cors });
+
+  // 时间是服务端的：客户端时钟可能是错的，统计口径必须统一
+  const now = new Date().toISOString();
+  const rows = events.flatMap((event: Record<string, unknown>) => {
+    const host = text(event.host, 255) ?? hostnameOf(event.ref);
+    const { path, query } = splitUrl(event.url);
+    const utm = (event.utm ?? {}) as Record<string, unknown>;
+    const isEvent = event.t === 2;
+
+    return [
+      {
+        site_id: SITE_ID,
+        session_id: sessionId,
+        created_at: now,
+        url_path: path,
+        url_query: query,
+        referrer_domain: hostnameOf(event.ref),
+        page_title: text(event.title, 500),
+        hostname: host,
+        event_type: isEvent ? 2 : 1,
+        event_name: isEvent ? text(event.name, 50) : null,
+        utm_source: text(utm.source, 255),
+        utm_medium: text(utm.medium, 255),
+        utm_campaign: text(utm.campaign, 255),
+      },
+    ];
+  });
+
+  if (rows.length === 0) return new Response(null, { status: 204, headers: cors });
+
+  // 会话先落库：同一会话的每次上报都是幂等 upsert，只刷新 updated_at
+  const sessionResponse = await rest('analytics_session', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({
+      id: sessionId,
+      site_id: SITE_ID,
+      browser: text(session.browser, 20),
+      os: text(session.os, 20),
+      device: text(session.device, 20),
+      screen: text(session.screen, 20),
+      language: text(session.language, 35),
+      country: text(session.country, 2),
+      created_at: now,
+      updated_at: now,
+    }),
+  });
+  if (!sessionResponse.ok) throw new Error(`session upsert failed: ${await sessionResponse.text()}`);
+
+  const eventResponse = await rest('analytics_event', {
+    method: 'POST',
+    headers: { prefer: 'return=minimal' },
+    body: JSON.stringify(rows),
+  });
+  if (!eventResponse.ok) throw new Error(`event insert failed: ${await eventResponse.text()}`);
+
+  return new Response(null, { status: 204, headers: cors });
+}
+
+// ───────────── 查询 ─────────────
+
+function parseRange(url: URL): { from: string; to: string } | null {
+  const now = Date.now();
+  const to = Number(url.searchParams.get('to') ?? now);
+  const from = Number(url.searchParams.get('from') ?? to - 24 * 60 * 60 * 1000);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return null;
+  return {
+    from: new Date(Math.max(from, to - MAX_RANGE_MS)).toISOString(),
+    to: new Date(to).toISOString(),
+  };
+}
+
+const DIMENSIONS = [
+  'path',
+  'referrer',
+  'browser',
+  'os',
+  'device',
+  'screen',
+  'language',
+  'country',
+  'event',
+];
+
+/**
+ * 健康探测。
+ * 始终 200：客户端靠 body.ok 判断能力，不靠状态码（让人代理的错误页冒充 404）。
+ * db 字段单独报：接口活着但库连不上，是运维最需要知道的状态。
+ */
+async function health(cors: Record<string, string>): Promise<Response> {
+  const base = {
+    ok: true,
+    backend: 'supabase-postgres',
+    persistence: true,
+    capabilities: { collect: true, query: true },
+    version: 1,
+    db: 'up',
+  };
+
+  try {
+    const response = await rest('analytics_site?select=id&limit=1');
+    if (!response.ok) throw new Error(String(response.status));
+    return json(200, base, cors);
+  } catch (error) {
+    return json(
+      200,
+      {
+        ...base,
+        ok: false,
+        db: 'down',
+        capabilities: { collect: false, query: false },
+        message: String((error as Error)?.message ?? error),
+      },
+      cors,
+    );
+  }
+}
+
+// ───────────── 路由 ─────────────
+
+async function route(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  // 只认最后一段：Edge Function 的路径前缀由平台决定（/functions/v1/analytics/...），
+  // 按完整路径匹配会在自定义域名和默认域名下表现不一致。
+  const segments = url.pathname.split('/').filter(Boolean);
+  const route = segments[segments.length - 1] ?? '';
+
+  const cors = corsHeaders(request);
+  if (cors === null) return json(403, { error: 'origin-not-allowed' });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  if (route === 'health') return health(cors);
+
+  const ip = clientIp(request);
+
+  if (route === 'collect') {
+    if (request.method !== 'POST') return json(405, { error: 'method-not-allowed' }, cors);
+    // 机器人直接回 204：上报端不关心成功与否，但不要让它进库
+    if (isBot(request.headers.get('user-agent'))) {
+      return new Response(null, { status: 204, headers: cors });
+    }
+    if (!allowRequest(`collect:${ip}`, 120, 60_000)) {
+      return json(429, { error: 'rate-limited' }, cors);
+    }
+    return collect(request, cors);
+  }
+
+  if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);
+  if (!allowRequest(`query:${ip}`, 60, 60_000)) return json(429, { error: 'rate-limited' }, cors);
+
+  const range = parseRange(url);
+  if (!range) return json(400, { error: 'invalid-range' }, cors);
+  const scope = { p_site: SITE_ID, p_from: range.from, p_to: range.to };
+
+  switch (route) {
+    case 'stats': {
+      const rows = await rpc<Array<Record<string, number>>>('analytics_summary', scope);
+      const row = rows[0] ?? { pageviews: 0, visitors: 0, visits: 0, bounces: 0 };
+      const visits = Number(row.visits ?? 0);
+      return json(
+        200,
+        {
+          pageviews: Number(row.pageviews ?? 0),
+          visitors: Number(row.visitors ?? 0),
+          visits,
+          bounces: Number(row.bounces ?? 0),
+          bouncerate: visits > 0 ? Number(row.bounces ?? 0) / visits : 0,
+        },
+        cors,
+      );
+    }
+    case 'pageviews': {
+      const rows = await rpc<Array<{ bucket: string; total: number }>>('analytics_pageviews', {
+        ...scope,
+        p_unit: url.searchParams.get('unit') === 'day' ? 'day' : 'hour',
+      });
+      return json(200, rows.map((row) => ({ x: row.bucket, y: Number(row.total) })), cors);
+    }
+    case 'metrics': {
+      const dimension = url.searchParams.get('type') ?? 'path';
+      if (!DIMENSIONS.includes(dimension)) {
+        return json(400, { error: 'invalid-type', allowed: DIMENSIONS }, cors);
+      }
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 10, 1), 50);
+      const rows = await rpc<Array<{ label: string; total: number }>>('analytics_metrics', {
+        ...scope,
+        p_dimension: dimension,
+        p_limit: limit,
+      });
+      return json(200, rows.map((row) => ({ x: row.label, y: Number(row.total) })), cors);
+    }
+    default:
+      return json(404, { error: 'not-found' }, cors);
+  }
+}
+
+/** 入口：统一兜异常，避免把堆栈和 SQL 细节泄露给前端 */
+Deno.serve(async (request: Request) => {
+  try {
+    return await route(request);
+  } catch (error) {
+    return json(500, { error: 'internal-error', message: String((error as Error)?.message ?? error) });
+  }
+});
