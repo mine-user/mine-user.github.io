@@ -3,6 +3,7 @@ export { AnalyticsTracker } from './AnalyticsTracker';
 export { DeploymentBadge } from './DeploymentBadge';
 export { useAnalyticsTracking, useAnalyticsEvent } from './lib/useAnalytics';
 export { useAnalyticsDeployment } from './lib/useAnalyticsDeployment';
+export { useAnalyticsSession } from './lib/useAnalyticsSession';
 export {
   getAnalyticsDeployment,
   probeAnalyticsDeployment,
@@ -16,6 +17,20 @@ export type {
   AnalyticsHealth,
   AnalyticsSource,
 } from './lib/deployment';
+export {
+  flushAnalyticsQueue,
+  trackServerEvent,
+  trackServerPageView,
+} from './lib/collector';
+export { getAuthSession, signInWithPassword, signOut } from './lib/auth';
+export type { AnalyticsAuthSession } from './lib/auth';
+export { fetchMetrics, fetchPageviews, fetchSummary } from './lib/analyticsApi';
+export type {
+  AnalyticsDimension,
+  AnalyticsPoint,
+  AnalyticsRange,
+  AnalyticsSummary,
+} from './lib/analyticsApi';
 export {
   trackPageView,
   trackEvent,
