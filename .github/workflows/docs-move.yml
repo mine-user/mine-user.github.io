@@ -1,0 +1,27 @@
+name: docs-move
+
+on:
+  push:
+    paths:
+      - .github/workflows/docs-move.yml
+
+permissions:
+  contents: write
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout README and docs from chore/repo-policy
+        run: |
+          git fetch --depth 1 origin chore/repo-policy
+          git checkout FETCH_HEAD -- README.md docs
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/docs-move.yml
+          git add -A
+          git commit -m "docs: README 按商业项目结构重写，细节拆入 docs/"
+          git push origin HEAD:docs/readme
