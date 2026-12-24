@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   getMetricSummary,
   getComparison,
@@ -24,6 +24,8 @@ import {
   getAnnotations,
   addAnnotation,
   removeAnnotation,
+  exportData,
+  importData,
   clearData,
 } from './lib/storage';
 import type {
@@ -73,7 +75,7 @@ const EMPTY_COMPARISON: MetricComparison = {
   avgDuration: 0,
 };
 
-type TabKey = 'overview' | 'realtime' | 'utm' | 'events' | 'sessions' | 'devices' | 'vitals' | 'errors';
+type TabKey = 'overview' | 'realtime' | 'utm' | 'events' | 'sessions' | 'devices' | 'vitals' | 'errors' | 'settings';
 
 const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'overview', label: '概览', icon: '📊' },
@@ -84,6 +86,7 @@ const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'devices', label: '技术', icon: '💻' },
   { key: 'vitals', label: '性能', icon: '⚙️' },
   { key: 'errors', label: '错误', icon: '🐛' },
+  { key: 'settings', label: '设置', icon: '⚙️' },
 ];
 
 function formatNumber(n: number): string {
@@ -106,7 +109,6 @@ function formatTime(ts: number): string {
 
 function TrendBadge({ value, invert = false }: { value: number; invert?: boolean }) {
   const isUp = value >= 0;
-  // bounceRate 等指标上升是坏事，用 invert 反转颜色
   const good = invert ? !isUp : isUp;
   const color = good ? 'text-green-400' : 'text-red-400';
   const arrow = isUp ? '↑' : '↓';
@@ -123,6 +125,7 @@ export default function AnalyticsDashboard() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [newNote, setNewNote] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [metrics, setMetrics] = useState<MetricSummary>(EMPTY_METRICS);
   const [comparison, setComparison] = useState<MetricComparison>(EMPTY_COMPARISON);
@@ -146,7 +149,6 @@ export default function AnalyticsDashboard() {
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [todayStr, setTodayStr] = useState('');
 
-  // PWA layout fix
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -230,6 +232,38 @@ export default function AnalyticsDashboard() {
     setRefreshKey((k) => k + 1);
   };
 
+  const handleExport = () => {
+    const json = exportData();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analytics-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      if (importData(text)) {
+        alert('数据导入成功');
+        setRefreshKey((k) => k + 1);
+      } else {
+        alert('导入失败：文件格式不正确');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <div
       className="min-h-screen w-full bg-[#15161a] text-gray-100 flex"
@@ -263,7 +297,21 @@ export default function AnalyticsDashboard() {
             </button>
           ))}
         </nav>
-        <div className="px-2 mt-4">
+        <div className="px-2 mt-4 space-y-1">
+          <button
+            onClick={handleExport}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-white/5"
+          >
+            <span>⬇️</span>
+            <span className="hidden sm:inline">导出数据</span>
+          </button>
+          <button
+            onClick={handleImportClick}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-400 hover:bg-white/5"
+          >
+            <span>⬆️</span>
+            <span className="hidden sm:inline">导入数据</span>
+          </button>
           <button
             onClick={handleClear}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-red-500/10"
@@ -273,6 +321,15 @@ export default function AnalyticsDashboard() {
           </button>
         </div>
       </aside>
+
+      {/* Hidden file input for import */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json"
+        onChange={handleImportFile}
+        className="hidden"
+      />
 
       {/* Main content */}
       <div className="flex-1 min-w-0">
@@ -314,10 +371,8 @@ export default function AnalyticsDashboard() {
         </header>
 
         <div className="p-4 sm:p-6">
-          {/* Overview Tab */}
           {activeTab === 'overview' && (
             <>
-              {/* Metric cards with trend comparison */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
                 <MetricCard label="在线" value={metrics.currentVisitors.toString()} highlight="green" />
                 <MetricCard label="访客数" value={formatNumber(metrics.visitors)} trend={<TrendBadge value={comparison.visitors} />} />
@@ -327,7 +382,6 @@ export default function AnalyticsDashboard() {
                 <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} trend={<TrendBadge value={comparison.avgDuration} />} />
               </div>
 
-              {/* Trend chart */}
               <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="font-medium">流量趋势</h2>
@@ -363,7 +417,6 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
 
-              {/* Annotations */}
               <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
                 <h2 className="font-medium mb-4">注释（标记部署/活动/事件）</h2>
                 <div className="flex gap-2 mb-4">
@@ -402,7 +455,6 @@ export default function AnalyticsDashboard() {
                 )}
               </div>
 
-              {/* Weekday heatmap */}
               <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
                 <h2 className="font-medium mb-4">活跃热力图（周 × 小时）</h2>
                 <div className="overflow-x-auto">
@@ -424,7 +476,6 @@ export default function AnalyticsDashboard() {
                               key={dayIdx}
                               className="h-6 rounded-sm bg-blue-500"
                               style={{ opacity: Math.max(opacity, 0.05) }}
-                              title={`周{['日','一','二','三','四','五','六'][dayIdx]} ${h}时: ${cell?.count || 0} 次`}
                             />
                           );
                         })}
@@ -434,7 +485,6 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
 
-              {/* Top pages + referrers */}
               <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
                 <Panel title="热门页面（含停留时长）">
                   {topPages.length === 0 && <EmptyRow mounted={mounted} />}
@@ -445,7 +495,7 @@ export default function AnalyticsDashboard() {
                         value={formatNumber(page.pageViews)}
                         bar={(page.pageViews / (topPages[0]?.pageViews || 1)) * 100}
                       />
-                      <p className="text-xs text-gray-500 pl-1">平均停留: {formatDuration(page.avgDuration)}</p>
+                      <p className="text-xs text-gray-500 pl-1">平均停留: {formatDuration(page.avgDuration)} · 访客: {formatNumber(page.visitors)}</p>
                     </div>
                   ))}
                 </Panel>
@@ -459,7 +509,6 @@ export default function AnalyticsDashboard() {
             </>
           )}
 
-          {/* Realtime Tab */}
           {activeTab === 'realtime' && (
             <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
               <div className="flex items-center justify-between mb-6">
@@ -486,7 +535,6 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
-          {/* UTM Tab */}
           {activeTab === 'utm' && (
             <div className="grid md:grid-cols-3 gap-4 sm:gap-6">
               <Panel title="UTM 来源">
@@ -510,7 +558,6 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
-          {/* Events Tab */}
           {activeTab === 'events' && (
             <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
               <h2 className="font-medium mb-4">自定义事件</h2>
@@ -523,10 +570,12 @@ export default function AnalyticsDashboard() {
                   </div>
                 ))}
               </div>
+              <p className="text-xs text-gray-500 mt-6">
+                埋点方式: <code className="bg-white/5 px-1 rounded">trackEvent('事件名', {`{`} key: value {`}`})</code>
+              </p>
             </div>
           )}
 
-          {/* Sessions Tab */}
           {activeTab === 'sessions' && (
             <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
               <h2 className="font-medium mb-4">最近会话</h2>
@@ -548,7 +597,6 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
-          {/* Devices Tab */}
           {activeTab === 'devices' && (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               <Panel title="设备类型">
@@ -583,7 +631,6 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
-          {/* Vitals Tab */}
           {activeTab === 'vitals' && (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {vitals.map((v) => (
@@ -613,7 +660,6 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
-          {/* Errors Tab */}
           {activeTab === 'errors' && (
             <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
               <h2 className="font-medium mb-4">浏览器错误追踪</h2>
@@ -628,6 +674,48 @@ export default function AnalyticsDashboard() {
                     <p className="text-xs text-gray-500">最后发生: {new Date(e.lastSeen).toLocaleString('zh-CN')}</p>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'settings' && (
+            <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 max-w-2xl">
+              <h2 className="font-medium mb-6">数据管理</h2>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium">导出数据备份</p>
+                    <p className="text-xs text-gray-500 mt-1">将所有统计数据下载为 JSON 文件</p>
+                  </div>
+                  <button onClick={handleExport} className="px-4 py-2 bg-blue-500 rounded-lg text-sm hover:bg-blue-600">
+                    导出
+                  </button>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium">导入数据</p>
+                    <p className="text-xs text-gray-500 mt-1">从 JSON 备份文件恢复数据</p>
+                  </div>
+                  <button onClick={handleImportClick} className="px-4 py-2 bg-white/10 rounded-lg text-sm hover:bg-white/15">
+                    选择文件
+                  </button>
+                </div>
+                <div className="flex items-center justify-between p-4 bg-red-500/5 border border-red-500/20 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-red-400">清除所有数据</p>
+                    <p className="text-xs text-gray-500 mt-1">删除本地存储的所有统计数据（不可恢复）</p>
+                  </div>
+                  <button onClick={handleClear} className="px-4 py-2 bg-red-500/20 text-red-400 rounded-lg text-sm hover:bg-red-500/30">
+                    清除
+                  </button>
+                </div>
+                <div className="p-4 bg-white/5 rounded-lg">
+                  <p className="text-sm font-medium mb-2">关于</p>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    Mine Analytics 是一个类 Umami 的隐私优先网站统计工具。所有数据仅存储在您的浏览器本地（localStorage），不会发送到任何服务器。<br/>
+                    当前版本: 1.0 · 9 个标签页 · 纯前端实现
+                  </p>
+                </div>
               </div>
             </div>
           )}
