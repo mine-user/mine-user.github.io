@@ -1,0 +1,43 @@
+# 一次性：在分支上生成字体子集并提交（用完即删，不进 main）
+name: tmp build font subsets
+
+on:
+  push:
+    branches: [perf/font-unicode-range-split]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 安装 fonttools
+        run: python3 -m pip install --quiet --disable-pip-version-check "fonttools==4.69.1" brotli
+
+      - name: 生成两片 woff2 并改写 CSS
+        run: python3 tooling/fonts/subset-font.py --update-css
+
+      - name: 提交
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git rm -q --ignore-unmatch src/assets/fonts/douyin-sans.woff2
+          git add src/assets/fonts/douyin-sans-copy.woff2 src/assets/fonts/douyin-sans-rest.woff2 src/styles/index.css
+          git status --short
+          if git diff --cached --quiet; then
+            echo "没有改动"
+            exit 0
+          fi
+          git commit -m "perf(font): 字体拆成文案片 + 其余片（首屏 792 KB → 文案片）"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin HEAD:perf/font-unicode-range-split
