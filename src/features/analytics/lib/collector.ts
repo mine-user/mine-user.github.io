@@ -39,6 +39,14 @@ interface StoredSession {
   dims: SessionDims;
 }
 
+interface Utm {
+  source: string | null;
+  medium: string | null;
+  campaign: string | null;
+  term: string | null;
+  content: string | null;
+}
+
 interface QueuedEvent {
   t: 1 | 2;
   url: string;
@@ -46,7 +54,7 @@ interface QueuedEvent {
   title: string | null;
   host: string | null;
   name?: string;
-  utm?: { source: string | null; medium: string | null; campaign: string | null };
+  utm?: Utm;
 }
 
 let queue: QueuedEvent[] = [];
@@ -132,21 +140,27 @@ function skipped(): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
-function utmOf(search: string): QueuedEvent['utm'] {
+/** UTM 四件套：归因要看具体关键词与创意，不只是来源与媒介 */
+function utmOf(search: string): Utm | undefined {
   const params = new URLSearchParams(search);
-  const source = params.get('utm_source');
-  const medium = params.get('utm_medium');
-  const campaign = params.get('utm_campaign');
-  return source || medium || campaign ? { source, medium, campaign } : undefined;
+  const utm: Utm = {
+    source: params.get('utm_source'),
+    medium: params.get('utm_medium'),
+    campaign: params.get('utm_campaign'),
+    term: params.get('utm_term'),
+    content: params.get('utm_content'),
+  };
+  const hasAny = Object.values(utm).some(Boolean);
+  return hasAny ? utm : undefined;
 }
 
 function bind(): void {
   if (bound) return;
   bound = true;
   // 两个都要绑：Safari 移动端不总发 pagehide，Chrome 不总发 visibilitychange
-  window.addEventListener('pagehide', () => flush(true));
+  window.addEventListener('pagehide', () => flushAnalyticsQueue(true));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush(true);
+    if (document.visibilityState === 'hidden') flushAnalyticsQueue(true);
   });
 }
 
@@ -154,7 +168,7 @@ function schedule(): void {
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;
-    flush(false);
+    flushAnalyticsQueue(false);
   }, FLUSH_DELAY);
 }
 
