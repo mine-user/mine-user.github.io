@@ -13,11 +13,12 @@ import {
  * 1. 主机名归一化：裸域自动补 www。
  * 2. 浏览器版本检查：低于最低版本的浏览器重定向到版本过低页。
  *
- * Vercel 是唯一源站：境内经 DNS 中国内地线路进火山 DCDN 再回源 Vercel，
- * 境外直连 Vercel，两条链路共用 SITE_HOSTNAME（DCDN 回源保留原 Host）。
- * 分流完全由 DNS 完成；这里不做地域判定、跨域跳转或 site-region Cookie。
- * proxy 在每个命中的请求上运行。vercel.json 的 bunVersion 让所有非 Edge 的
- * Routing Middleware 与函数都跑在 Bun 上，所以这里不写任何 runtime 声明。
+ * 对外形态是 GitHub Pages 静态导出：境内经 DNS 中国内地线路进火山 DCDN 再回源
+ * Pages，境外直连 Pages，两条链路共用 SITE_HOSTNAME（DCDN 回源保留原 Host）。
+ * Pages 不跑服务端运行时，本文件的中间件只在 Vercel 预览与本地生效；分流完全
+ * 由 DNS 完成，这里不做地域判定、跨域跳转或 site-region Cookie。
+ * 预览环境里路由中间件与函数跑在 Bun 上（vercel.json 的 bunVersion），
+ * 所以这里不写任何 runtime 声明。
  *
  * 裸域规则由 SITE_URL 派生的主机名动态生成；localhost、平台预览域名
  * 不在名单里，不会被误加 www 跳到生产。

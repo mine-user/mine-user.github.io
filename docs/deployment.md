@@ -3,31 +3,37 @@
 ## 架构总览
 
 ```text
-用户
- ├─ 境外 → Vercel（全栈，含 /api/*）
- └─ 境内 → 火山引擎 DCDN → 回源 Vercel（HTTPS 443，Host 与 SNI 为站点域名）
+用户（www.zhang-wentao.tech）
+ ├─ 境内 → 火山引擎 DCDN → 回源 GitHub Pages（HTTPS 443，Host 与 SNI 为站点域名）
+ └─ 境外 → GitHub Pages（静态导出，Fastly 边缘）
+
+Vercel
+ └─ 只出 PR 预览（全栈形态，含 /api/*），不接生产域名
 
 GitHub Actions
- ├─ main.yml    → GitHub Pages 静态导出（无 /api，打赏降级为收款码）
+ ├─ main.yml    → GitHub Pages 静态导出（对外形态：无 /api，打赏用聚合收款码）
  └─ publish.yml → type:check + lint + 版本号递增 + GitHub Packages + Release
 ```
 
-- **Vercel 单源站**：完整 Next.js 应用，全站只构建、部署一次。境内访客经 DNS 中国内地线路进入 DCDN，DCDN 回源 Vercel；境外访客直连 Vercel。
-- **GitHub Pages 静态版**：`output: 'export'`，无 `/api` 动态路由；打赏改为聚合收款码（电脑端二维码、移动端识别环境跳转）；留言在配置 Webhook 后由浏览器直连；音乐播放本地曲库。
+- **GitHub Pages 是唯一对外形态**：`output: 'export'` 的纯静态产物。境内访客经 DNS 中国内地线路进入 DCDN、由 DCDN 回源 Pages；境外访客直连 Pages。访问任意 `/api/*` 都是 404，服务端能力只在预览环境存在。
+- **静态版的功能差异**：打赏用聚合收款码（电脑端二维码、移动端识别环境跳转）；留言在配置 Webhook 后由浏览器直连；音乐播放本地曲库。
+- **Vercel 只做预览**：PR 触发 Preview 构建（规则集的 `required_deployments` 依赖它），保留全栈形态与 `/api/*` 供验证，不绑定生产域名。
 - **自动发版**：push `main` 即递增版本、发布到 GitHub Packages（`@mine-user/personal-site-nextjs`）并创建 Release。
 
-## Vercel
+## Vercel（仅预览）
 
 - `vercel.json`：`bunVersion: "1.4.x"` + `installCommand: "bun install --frozen-lockfile"`，构建命令走 `package.json` 的 `build`。
 - **不要写 `engines.node`**：会覆盖 `bunVersion`，导致构建告警、函数仍跑在 Node 上。
-- Settings → Environment Variables 配置服务端变量，Production / Preview / Development 三套都要覆盖。
-- Domains 绑定 `www.zhang-wentao.tech` 与裸域；支付回调地址按 `SITE_URL` 拼接，不要在平台侧另写一份。
+- Settings → Environment Variables 配置服务端变量，Preview 环境必须覆盖；`DCDN_ORIGIN_SECRET`、微信 / 支付宝那组密钥只有在回源 Vercel 时才有意义。
+- 不要把生产域名绑回 Vercel：生产流量全部走 Pages，绑上去会和 Pages 抢同一个 Host。
 
-## GitHub Pages（`.github/workflows/main.yml`）
+## GitHub Pages（对外形态，`.github/workflows/main.yml`）
 
 - 触发：push `main` / `workflow_dispatch`；`environment: pages-build`。
 - 步骤：`bun install --frozen-lockfile` → 删除 `src/app/api` → `bun run build`（注入 `NEXT_STATIC_EXPORT=1`、`NEXT_PUBLIC_SITE_DEPLOY=pages`、`NEXT_PUBLIC_BASE_PATH=''`、`BUILD_ID=github.sha`，以及可选的留言 Webhook）→ 把 `out/service-worker/sw.js` 与 `.map` 复制到 `out/` 根目录（避免 scope 被 `/service-worker/` 限制）→ `touch out/.nojekyll` → 上传并部署。
 - 前置条件：Settings → Pages → Source 选「GitHub Actions」；如需 Pages 版留言，配置 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（构建期求值，改完变量要重跑工作流）。
+- **Pages 不能自定义响应头**：`output: 'export'` 会丢掉 `next.config` 的 `headers()`，构建日志里就有 `Specified headers will not automatically work with output: export` 的警告。页面 CSP 由 `src/lib/csp.ts` 经 `meta` 下发，缓存控制只能在 DCDN 侧做。
+- **每次部署会替换整站**：Pages 只保留最新一版，上一版的带哈希文件（`_next/static/**`）直接消失。HTML 一旦被缓存，旧页面就会去要已经不存在的旧哈希资源，表现为发版后几分钟内的 404 与「preload 了但没用到」警告。
 
 ## 自动发版（`.github/workflows/publish.yml`）
 
@@ -39,26 +45,32 @@ GitHub Actions
 
 ## 火山 DCDN 与 DNS 智能解析
 
-- DNS 同一主机名分线路：中国内地 CNAME 到 DCDN 加速域名；其余线路与默认线路指向 Vercel。**默认线路必须指向 Vercel**，否则证书续期可能失败。
-- DCDN：源站填 Vercel CNAME 目标、回源协议 HTTPS 443、回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
-- 回源 HTTP 请求头：`x-dcdn-client-ip` 取 `${client_ip}`；`x-dcdn-origin-auth` 与 Vercel 的 `DCDN_ORIGIN_SECRET` 保持一致。
-- 缓存规则「遵循源站」；`/api/*` 与 `/service-worker/sw.js` 设为**不缓存**；缓存键保留完整查询参数；开启智能压缩与动态加速。
-- 鉴权串生成：`openssl rand -hex 32`，同时写入 Vercel 环境变量与 DCDN 回源头。
+- DNS 同一主机名分线路：中国内地 CNAME 到 DCDN 加速域名；其余线路与默认线路指向 GitHub Pages。自定义域名证书由 GitHub 签发，默认线路不要指回 DCDN，否则验证链路绕回自己。
+- DCDN：源站填 GitHub Pages 地址（`mine-user.github.io`）、回源协议 HTTPS 443、回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
+- 缓存规则按路径分三类：
+  - `/_next/static/*`（字体、chunk、图片，文件名带 content hash）：**忽略源站 TTL 强制 365 天**，并覆盖浏览器缓存 TTL，加 `immutable`；
+  - `/`、`/*.html`：**不缓存或 TTL 不超过 60 秒**，发版后立刻回源 —— HTML 长缓存会让旧页面引用已被删掉的旧哈希资源（404）；
+  - `/service-worker/sw.js`：**不缓存**，否则 SW 更新推不下去。
+- 回源头 `x-dcdn-client-ip` 取 `${client_ip}` 只在回源 Vercel 时有意义；当前回源 Pages，Pages 不读这个头，`DCDN_ORIGIN_SECRET` 那条链路暂时处于未启用状态。
+- 鉴权串生成：`openssl rand -hex 32`；哪天把回源切回 Vercel，再把它同时写进 Vercel 环境变量与 DCDN 回源头。
 
 ## 上线验证清单
 
 ```bash
-# 1. 源站缓存头：期望 no-store
-curl -sI https://www.example.com/api/donate/config | grep -i cache-control
+# 1. 静态版没有服务端接口：期望 404（服务端能力只在 Vercel 预览里）
+curl -sI https://www.example.com/api/donate/config | head -1
+
+# 1b. 缓存头：SW 期望 no-cache；HTML 期望不缓存或短 TTL；静态资源期望长 TTL
 curl -sI https://www.example.com/service-worker/sw.js | grep -i cache-control
+curl -sI https://www.example.com/ | grep -i cache-control
 
 # 2. 裸域补 www：期望 308 → https://www.example.com/
 curl -sI -H "Host: example.com" http://127.0.0.1:3000/ | grep -iE "^HTTP|^location"
 
-# 3. 旧 UA 兜底：期望 307 → /browser-unsupported.html 且 Cache-Control: no-store
+# 3. 旧 UA 兜底：期望 307 → /browser-unsupported.html（no-store 只有 Vercel 侧能给，Pages 版拿不到自定义头）
 curl -sI -A "Mozilla/5.0 (Windows NT 6.1) Chrome/90.0 Safari/537.36" https://www.example.com/
 
-# 4. SW 只有一个 CSP 头：期望 1
+# 4. SW 的 CSP 头：只在 Vercel 侧能下发；Pages 版的 sw.js 是静态文件，没有响应头
 curl -sI https://www.example.com/service-worker/sw.js | grep -ci content-security-policy
 
 # 5. 本地曲库清单
