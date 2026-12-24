@@ -19,8 +19,6 @@
 | `src/vendor/react-hook-form/` | react-hook-form | 7.92.0 | MIT | 保留 ESM 与完整类型图 |
 | `src/vendor/hookform-resolvers/` | @hookform/resolvers | 7.0.9 | MIT | 只保留根运行入口和 Zod resolver，引用独立内置的 React Hook Form 与 Zod 类型 |
 | `src/vendor/zod/` | zod | 4.6.7 | MIT | 保留根运行入口、根类型以及 resolver 需要的 `v3` / `v4/core` 类型入口 |
-| `src/vendor/vercel-analytics/` | @vercel/analytics | 2.0.1 | MIT | 只保留 Next.js 运行入口与类型 |
-| `src/vendor/vercel-speed-insights/` | @vercel/speed-insights | 2.1.1 | Apache-2.0 | 只保留 Next.js 运行入口与类型 |
 | `src/vendor/parallax/` | parallax-js | 3.1.0 | MIT | 保留可读 Browserify bundle；**本项目改写**：移除永远用不到的外部 `require` 回退，内部模块表不变 |
 | `src/features/avatar/live2d/` | pixi-live2d-display（Cubism 4 构建） | 0.4.0 | MIT（见同目录 `LICENSE`） | 原样内置运行入口与类型，由本地 PixiJS 闭包提供渲染依赖 |
 | `src/vendor/live2d/assets/live2dcubismcore.min.js` | Live2D Cubism Core | 版本由 Core 启动时上报 | Live2D Proprietary Software License Agreement（链接见文件头） | 原样内置；作为带 hash 的同源脚本加载 |
@@ -72,8 +70,6 @@ bun run tooling/vendor/sync-pixi.ts       # 升级时临时装回 Pixi 包后重
 | React Hook Form | `tooling/vendor/sync-react-hook-form.ts` | `tooling/vendor/check-react-hook-form.ts` |
 | Hook Form Zod resolver | `tooling/vendor/sync-hookform-resolvers.ts` | `tooling/vendor/check-hookform-resolvers.ts` |
 | Zod | `tooling/vendor/sync-zod.ts` | `tooling/vendor/check-zod.ts` |
-| Vercel Analytics | `tooling/vendor/sync-vercel-analytics.ts` | `tooling/vendor/check-vercel-analytics.ts` |
-| Vercel Speed Insights | `tooling/vendor/sync-vercel-speed-insights.ts` | `tooling/vendor/check-vercel-speed-insights.ts` |
 | Meting | `tooling/vendor/sync-meting.ts` | `tooling/vendor/check-meting.ts` |
 | Parallax | `tooling/vendor/sync-parallax.ts` | `tooling/vendor/check-parallax.ts` |
 

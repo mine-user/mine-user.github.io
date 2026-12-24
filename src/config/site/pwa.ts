@@ -1,17 +1,4 @@
 
-import {
-  SITE_ANALYTICS_ENABLED,
-  SITE_ANALYTICS_SERVER,
-  SITE_ANALYTICS_SERVER_HOSTNAME,
-  SITE_ANALYTICS_URL,
-} from './analytics';
-
-/**
- * 统计服务主机名（从 SITE_ANALYTICS_URL 解析；未启用 Umami 时为空，SW 不做特殊放行）。
- * SW 由 esbuild 单独编译、不能用路径别名，src/app/sw.ts 通过相对路径引用本文件消费此清单。
- */
-const ANALYTICS_HOSTNAME = SITE_ANALYTICS_ENABLED ? new URL(SITE_ANALYTICS_URL).hostname : '';
-
 /**
  * PWA / Service Worker 配置：路径、主题色、注册行为、生命周期与 SW CSP 白名单。
  * SW 源码由 esbuild 单独编译，只能通过相对路径引用本文件——这里必须保持
@@ -68,19 +55,6 @@ export const SITE_PWA = {
   apiPrefix: '/api/',
 
   /**
-   * 统计服务主机名清单：src/app/sw.ts 据此把这些域名的跨域请求设为
-   * NetworkOnly。defaultCache 末尾的「所有跨域请求」规则用 NetworkFirst，
-   * 统计脚本（script.js / recorder.js / /api/event 上报）网络抖动时 SW 会
-   * 抛 no-response 未捕获错误且缓存第三方脚本无离线价值；直连网络后失败
-   * 由浏览器自行处理，控制台不再有 SW 报错。
-   */
-  analyticsHostnames: [
-    ...(SITE_ANALYTICS_ENABLED ? [ANALYTICS_HOSTNAME] : []),
-    // 自建统计服务（Supabase Edge Function）：上报与查询同样不该被 SW 缓存
-    ...(SITE_ANALYTICS_SERVER ? [SITE_ANALYTICS_SERVER_HOSTNAME] : []),
-  ],
-
-  /**
    * CSP 跨域白名单的单一数据源：next.config.ts 据此分别生成页面 CSP 与 SW CSP，
    * 避免两处手写重复导致漂移。按用途分档，页面与 SW 各取所需：
    *  - script / frame：页面加载 <script> 与 iframe 需要的来源；
@@ -88,17 +62,9 @@ export const SITE_PWA = {
    *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）。
    */
   csp: {
-    script: [
-      ...(SITE_ANALYTICS_ENABLED ? [SITE_ANALYTICS_URL] : []),
-      'https://va.vercel-scripts.com',
-    ],
+    script: [],
     frame: [],
-    connectShared: [
-      ...(SITE_ANALYTICS_ENABLED ? [SITE_ANALYTICS_URL, 'wss://cloud.umami.is'] : []),
-      // 自建统计服务：上报（/collect）与看板查询（/stats 等）都要放行
-      ...(SITE_ANALYTICS_SERVER ? [SITE_ANALYTICS_SERVER] : []),
-      'https://va.vercel-scripts.com',
-    ],
+    connectShared: [],
     connectSwOnly: [],
   },
 } as const;

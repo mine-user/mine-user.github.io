@@ -31,10 +31,6 @@ export default [
       'src/scripts/**',
       // 构建工具插件按 Node 全局书写，不参与浏览器端规则校验
       'tooling/**',
-      // Supabase Edge Function 跑在 Deno 上（Deno.serve / npm: 说明符），
-      // 不属于站点的 Next/TypeScript 口径；tsconfig 已同步 exclude，
-      // 类型与格式由 supabase CLI 自己校验，别让站点 lint 越界报错。
-      'supabase/functions/**',
       // Live2D Cubism 官方运行时，不属于本项目可维护代码
       'src/features/avatar/live2d/cubism4.js',
       'src/features/avatar/live2d/cubism4.d.ts',

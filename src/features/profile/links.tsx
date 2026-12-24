@@ -118,8 +118,6 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
             target="_blank"
             className={className}
             rel="noreferrer"
-            data-umami-event="social-link"
-            data-umami-event-platform={id}
             variants={{ hidden: { opacity: 0, y: -10 }, visible: { opacity: 1, y: 0 } }}
           >
             {icon}
