@@ -1,6 +1,6 @@
 'use client';
 
-import appHeightUrl from '@/scripts/app-height.js?url';
+import appHeightUrl from '@/scripts/app-height.min.js?url';
 import browserCheckUrl from '@/scripts/browser-check.js?url';
 
 /**
@@ -82,7 +82,9 @@ export function HeadScripts() {
       <script src={browserCheckUrl} />
       {/* 视口稳定性：实测 --app-height 并同步 html min-height，修复 iOS 主屏 PWA
           底部黑边；同时标记 ios-standalone。实测值会等样式表就绪后再写入，
-          避免在解析期强制排版（Firefox 会因此报无样式内容闪烁）。 */}
+          避免在解析期强制排版（Firefox 会因此报无样式内容闪烁）。
+          这里引的是构建期产物 app-height.min.js（19.6 KB → 5.1 KB / gzip 2 KB），
+          源码与注释保留在 src/scripts/app-height.js，改完跑 bun run scripts:build。 */}
       {/* eslint-disable-next-line @next/next/no-sync-scripts --
           必须同步：ios-standalone class 要在首帧绘制前就位，避免状态栏补偿闪一下 */}
       <script src={appHeightUrl} />
