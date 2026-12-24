@@ -9,13 +9,15 @@
   --font-mono: var(--font-playful);
 }
 
-/* 抖音美好体：官方开源 TTF，覆盖站点中的拉丁、西文与完整中文字符。 */
+/* 抖音美好体：woff2 由官方开源 TTF 转出（同一套字形表，未做子集删减），
+   现代浏览器取 woff2，ttf 只留给不支持 woff2 的旧内核（含 browser-unsupported.html）。 */
 @font-face {
   font-family: 'Douyin Sans';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('../assets/fonts/douyin-sans.ttf') format('truetype');
+  src: url('../assets/fonts/douyin-sans.woff2') format('woff2'),
+    url('../assets/fonts/douyin-sans.ttf') format('truetype');
 }
 
 /* 视口高度基准：CSS 提供 dvh 回退值，
