@@ -54,7 +54,7 @@ export default function RootLayout({
             id="structured-data"
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+              __html: JSON.stringify(structuredData).replace(/</g, '\\\\u003c'),
             }}
           />
           {children}
