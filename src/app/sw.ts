@@ -66,8 +66,19 @@ const runtimeCaching: RuntimeCaching[] = [
   })),
 ];
 
+/**
+ * 预缓存只收静态资源：HTML 文档每次发版内容都变、文件名却不变，一旦进预缓存就会
+ * 长期命中旧内容（旧页面去要已删除的旧哈希资源 → 404）。路由级 HTML 统一交给
+ * defaultCache 的网络优先策略，唯一的例外是离线兜底页 —— 它必须离线可读。
+ */
+function keepPrecacheEntry(entry: PrecacheEntry | string): boolean {
+  const url = typeof entry === 'string' ? entry : entry.url;
+  if (!url.endsWith('.html') && !url.endsWith('/')) return true;
+  return url === `${__BASE_PATH__}${SITE_PWA.offlineUrl}/`;
+}
+
 const serwist = new Serwist({
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries: (self.__SW_MANIFEST ?? []).filter(keepPrecacheEntry),
   skipWaiting: SITE_PWA.skipWaiting,
   clientsClaim: SITE_PWA.clientsClaim,
   navigationPreload: SITE_PWA.navigationPreload,

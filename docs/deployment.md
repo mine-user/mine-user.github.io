@@ -11,8 +11,9 @@ Vercel
  └─ 只出 PR 预览（全栈形态，含 /api/*），不接生产域名
 
 GitHub Actions
- ├─ main.yml    → GitHub Pages 静态导出（对外形态：无 /api，打赏用聚合收款码）
- └─ publish.yml → type:check + lint + 版本号递增 + GitHub Packages + Release
+ ├─ main.yml       → GitHub Pages 静态导出（对外形态：无 /api，打赏用聚合收款码）
+ ├─ dcdn-purge.yml → 上一步成功后刷新 DCDN 的 HTML（workflow_run 触发）
+ └─ publish.yml    → type:check + lint + 版本号递增 + GitHub Packages + Release
 ```
 
 - **GitHub Pages 是唯一对外形态**：`output: 'export'` 的纯静态产物。境内访客经 DNS 中国内地线路进入 DCDN、由 DCDN 回源 Pages；境外访客直连 Pages。访问任意 `/api/*` 都是 404，服务端能力只在预览环境存在。
@@ -51,6 +52,17 @@ GitHub Actions
   - `/_next/static/*`（字体、chunk、图片，文件名带 content hash）：**忽略源站 TTL 强制 365 天**，并覆盖浏览器缓存 TTL，加 `immutable`；
   - `/`、`/*.html`：**不缓存或 TTL 不超过 60 秒**，发版后立刻回源 —— HTML 长缓存会让旧页面引用已被删掉的旧哈希资源（404）；
   - `/service-worker/sw.js`：**不缓存**，否则 SW 更新推不下去。
+- **发版后自动刷新**：`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
+  run 成功后触发（也可手动 `workflow_dispatch`），调 DCDN 的 `CreatePurgePrefetchTask`（`tooling/purge-dcdn.ts`），把这一版产出的 HTML 逐个按
+  URL 刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL，刷了也没意义。
+  - 需要的 Actions Secrets（二选一命名即可，缺任一则整个作业跳过，不影响部署）：
+    - `VOLC_ACCESS_KEY`：IAM 子账号的 Access Key ID；
+    - `VOLC_SECRET_KEY`：对应的 Secret Access Key。
+    - 该子账号只授「全站加速 → 刷新预热」权限，并把可操作域名限定到本加速域名。
+  - 手工补刷：控制台「刷新预热」提交 URL 或目录；或本地先看清单再发：
+    `VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run`
+  - 额度：单次请求上限 1000 个 URL（脚本按 100 一批切分），账号每日有刷新条数上限，
+    本站在几十个 HTML 量级，正常发版不会触顶。
 - 回源头 `x-dcdn-client-ip` 取 `${client_ip}` 只在回源 Vercel 时有意义；当前回源 Pages，Pages 不读这个头，`DCDN_ORIGIN_SECRET` 那条链路暂时处于未启用状态。
 - 鉴权串生成：`openssl rand -hex 32`；哪天把回源切回 Vercel，再把它同时写进 Vercel 环境变量与 DCDN 回源头。
 
