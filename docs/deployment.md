@@ -48,14 +48,20 @@ GitHub Actions
 
 - DNS 同一主机名分线路：中国内地 CNAME 到 DCDN 加速域名；其余线路与默认线路指向 GitHub Pages。自定义域名证书由 GitHub 签发，默认线路不要指回 DCDN，否则验证链路绕回自己。
 - DCDN：源站填 GitHub Pages 地址（`mine-user.github.io`）、回源协议 HTTPS 443、回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
-- 缓存规则按路径分三类：
-  - `/_next/static/*`（字体、chunk、图片，文件名带 content hash）：**忽略源站 TTL 强制 365 天**，并覆盖浏览器缓存 TTL，加 `immutable`；
-  - `/`、`/*.html`：**不缓存或 TTL 不超过 60 秒**，发版后立刻回源 —— HTML 长缓存会让旧页面引用已被删掉的旧哈希资源（404）；
-  - `/service-worker/sw.js`：**不缓存**，否则 SW 更新推不下去。
-- **发版后自动刷新**：`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
+- **缓存配置（按路径）**：火山只有「默认策略 / 强制缓存 / 源站优先」三档，没有「不缓存」，所以做法是「只给带 hash 的静态资源配规则 + 关掉自适应缓存」：
+  - 缓存规则只加一条：目录 `/_next/static/`，**强制缓存 365 天**（忽略源站 TTL）；
+  - 自适应缓存**保持未开启**，否则边缘会跟着 Pages 的 `max-age=600` 把 HTML 也缓存住；
+  - HTML、`/sw.js`、`robots.txt` 等不匹配任何规则 + 自适应缓存关闭 = 边缘不缓存，每次回源。
+- **HTTP 响应头（全域，高级配置）**：响应头不能按路径配，只有两条，但对全域名生效：
+  - 设置 `Cache-Control: no-cache`：HTML 与 SW 浏览器侧也不缓存，发版即生效；
+  - **删除 `ETag`**：Pages 下发的 ETag 在边缘过不了 `If-None-Match`（实测一律回 200 全量）。浏览器重验证会同时带 `If-None-Match` 和 `If-Modified-Since`，留着 ETag 就等于每次导航把 HTML 和全部 `_next/static` 全量重下；删掉后只剩 `If-Modified-Since`，边缘回 `304`、零字节。
+  - 代价：`/_next/static/**` 在浏览器侧不再是「一年 immutable」，每个资源导航时多一次条件请求（命中边缘，`server-timing: cdn-cache;desc=HIT`）。
+- `www` 与裸域是两个独立加速域名，缓存与响应头配置**各配一份**，不支持继承。
+- 判据只看火山的 `server-timing: cdn-cache;desc=HIT/MISS`；`x-cache` / `age` 是 Pages 那层 Fastly 透传的，不能用来判断火山是否命中。
+- **发版后自动刷新（可选）**：HTML 在边缘与浏览器两侧都不缓存后，刷新已非必需环节。`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
   run 成功后触发（也可手动 `workflow_dispatch`），调 DCDN 的 `CreatePurgePrefetchTask`（`tooling/purge-dcdn.ts`），把这一版产出的 HTML 逐个按
   URL 刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL，刷了也没意义。
-  - 需要的 Actions Secrets（二选一命名即可，缺任一则整个作业跳过，不影响部署）：
+  - 需要的 Actions Secrets（缺任一则整个作业静默跳过，不影响部署；此时工作流仍显示 `success`，「刷新预热 → 操作记录」里却是空的，别拿绿勾当刷新成功）：
     - `VOLC_ACCESS_KEY`：IAM 子账号的 Access Key ID；
     - `VOLC_SECRET_KEY`：对应的 Secret Access Key。
     - 该子账号只授「全站加速 → 刷新预热」权限，并把可操作域名限定到本加速域名。
@@ -72,9 +78,10 @@ GitHub Actions
 # 1. 静态版没有服务端接口：期望 404（服务端能力只在 Vercel 预览里）
 curl -sI https://www.example.com/api/donate/config | head -1
 
-# 1b. 缓存头：SW 期望 no-cache；HTML 期望不缓存或短 TTL；静态资源期望长 TTL
-curl -sI https://www.example.com/service-worker/sw.js | grep -i cache-control
-curl -sI https://www.example.com/ | grep -i cache-control
+# 1b. 缓存头：HTML 与 SW 期望 Cache-Control: no-cache 且响应里没有 etag；静态资源浏览器侧同样 no-cache，但边缘应命中 HIT
+curl -sI https://www.example.com/ | grep -iE "cache-control|etag"
+curl -sI https://www.example.com/service-worker/sw.js | grep -iE "cache-control|etag"
+curl -sI https://www.example.com/_next/static/chunks/<hash>.js | grep -iE "cache-control|server-timing"
 
 # 2. 裸域补 www：期望 308 → https://www.example.com/
 curl -sI -H "Host: example.com" http://127.0.0.1:3000/ | grep -iE "^HTTP|^location"
