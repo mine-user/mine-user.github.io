@@ -47,9 +47,8 @@ const Home: React.FC = () => {
     setContactOpen(open);
   };
 
-  // 首屏遮罩只等页面自身（字体、首屏图片），不再等 3D 形象：
-  // pixi + Live2D 由 Avatar 自己延后到 load 之后的空闲时段加载，
-  // 水合与首帧不再为它排队，形象退化成渐进增强。
+  // 首屏遮罩不再等这个信号（已改由首帧内联脚本在字体就绪时揭掉），
+  // 这里保留标记只为其它消者（如头像）能知道页面主体已就绪。
   useEffect(() => {
     markSiteContentReady();
   }, []);
@@ -65,7 +64,10 @@ const Home: React.FC = () => {
               <ProfileWrapper className="flex-center profile-reveal relative overflow-hidden">
                 <Avatar />
               </ProfileWrapper>
-              <Name initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.2 } }} transition={{ duration: 0.2 }} />
+              {/* 入场动画已全部改成 CSS 关键帧（见 styles/intro.css）：
+                  以前用 motion 的 initial/animate，会把 opacity:0 写进静态 HTML，
+                  首屏内容必须等水合才可见，LCP 的「元素渲染延迟」就是这么来的。 */}
+              <Name />
               <div className="h-7"><Description instant={preloadSkip} /></div>
               <Links
                 onContactClick={() => {
