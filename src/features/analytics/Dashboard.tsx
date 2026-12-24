@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
   getMetricSummary,
   getTimeSeries,
@@ -46,7 +46,6 @@ export default function AnalyticsDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [mounted, setMounted] = useState(false);
 
-  // 数据状态：SSR 时全部为空，挂载后再填充，避免 hydration 不匹配
   const [metrics, setMetrics] = useState<MetricSummary>(EMPTY_METRICS);
   const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
   const [topPages, setTopPages] = useState<TopPage[]>([]);
@@ -55,7 +54,6 @@ export default function AnalyticsDashboard() {
   const [browsers, setBrowsers] = useState<BrowserBreakdown[]>([]);
   const [todayStr, setTodayStr] = useState('');
 
-  // 1) PWA 布局修复：进入时放开全局 overflow/height 锁死，离开时还原
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -91,7 +89,6 @@ export default function AnalyticsDashboard() {
     };
   }, []);
 
-  // 2) 挂载后才从 localStorage 读数据，保证 SSR/客户端 HTML 一致
   useEffect(() => {
     setMounted(true);
     setTodayStr(new Date().toLocaleDateString('zh-CN'));
