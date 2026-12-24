@@ -1,0 +1,34 @@
+# 临时工作流：把站点统计整体从代码库摘掉。
+# 跑完会把脚本与自身一并删除，不在分支上留痕迹。
+name: 移除网站统计
+
+on:
+  push:
+    paths:
+      - '.github/workflows/remove-analytics.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: remove-analytics
+  cancel-in-progress: false
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 执行移除脚本
+        run: node tooling/remove-analytics.mjs "$GITHUB_WORKSPACE"
+      - name: 提交并推送
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q tooling/remove-analytics.mjs .github/workflows/remove-analytics.yml
+          git add -A
+          git commit -m "chore(analytics): 移除站点统计（代码 / CSP / 文档 / 数据层迁移）"
+          git push origin HEAD:chore/remove-analytics
