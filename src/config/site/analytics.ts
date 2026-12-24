@@ -14,7 +14,7 @@ export const SITE_ANALYTICS_DOMAINS = `${SITE_HOSTNAME},${SITE_DOMAIN}`;
  * 自建统计服务（Supabase Edge Function）的基地址。
  *
  * 留空 = 未接入：探测退回同源的 /api/analytics/health（Vercel），
- * GitHub Pages 仍只能看本机数据。
+ * GitHub Pages 仍只能看本机数据；采集器与登录也一并不启用。
  * 填了 = 两套部署都走它：静态导出的站点也能读到服务端聚合数据。
  *
  * 形式：https://<project-ref>.supabase.co/functions/v1/analytics
@@ -34,6 +34,22 @@ export const SITE_ANALYTICS_SERVER_ENABLED = SITE_ANALYTICS_SERVER.length > 0;
 export const SITE_ANALYTICS_SERVER_HOSTNAME = SITE_ANALYTICS_SERVER_ENABLED
   ? new URL(SITE_ANALYTICS_SERVER).hostname
   : '';
+
+/**
+ * Supabase 项目基地址：从 Edge Function 地址反推（去掉 /functions/v1/<name>）。
+ * 登录（GoTrue）与 PostgREST 都在项目根路径下，不必再配一个常量。
+ */
+export const SITE_ANALYTICS_SUPABASE_URL = SITE_ANALYTICS_SERVER.replace(
+  /\/functions\/v1\/[^/]+\/?$/,
+  '',
+);
+
+/**
+ * Supabase anon key。
+ * 它按设计就是公开的（会进入前端包），真正的权限由 RLS 与 Edge Function 的
+ * 管理员校验决定；绝不能把 service_role key 填在这里。
+ */
+export const SITE_ANALYTICS_ANON_KEY = '';
 
 /** 自建统计服务的路由约定，与 supabase/functions/analytics 一一对应 */
 export const SITE_ANALYTICS_ROUTES = {

@@ -3,10 +3,15 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { trackPageView, trackEvent, captureError, trackWebVital } from './storage';
+import { trackServerEvent, trackServerPageView } from './collector';
 
 /**
  * Analytics tracking hook - automatically tracks page views on route change.
  * Also sets up global error capture and Web Vitals collection.
+ *
+ * 双写：本机（storage.ts）与服务端（collector.ts）各记一份。
+ * 本机那份给当下还没接登录的看板用；服务端那份是跨访客口径的真实数据。
+ * 两边失败互不影响，采集永远不能拖累页面。
  */
 export function useAnalyticsTracking(): void {
   const pathname = usePathname();
@@ -16,6 +21,7 @@ export function useAnalyticsTracking(): void {
     if (pathname?.startsWith('/analytics')) return;
     const referrer = document.referrer || 'direct';
     trackPageView(pathname || '/', referrer);
+    trackServerPageView(pathname || '/', document.title);
   }, [pathname]);
 
   // Global error capture (once on mount)
@@ -109,5 +115,6 @@ export function useAnalyticsTracking(): void {
 export function useAnalyticsEvent() {
   return (name: string, properties?: Record<string, string | number>) => {
     trackEvent(name, properties);
+    trackServerEvent(name);
   };
 }
