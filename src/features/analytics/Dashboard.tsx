@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import {
   getMetricSummary,
+  getComparison,
   getTimeSeries,
   getRealtimeSeries,
   getTopPages,
@@ -18,10 +19,16 @@ import {
   getEvents,
   getSessions,
   getWeekdayHeatmap,
+  getVitalsSummary,
+  getErrorSummary,
+  getAnnotations,
+  addAnnotation,
+  removeAnnotation,
   clearData,
 } from './lib/storage';
 import type {
   MetricSummary,
+  MetricComparison,
   TimeSeriesPoint,
   RealtimePoint,
   TopPage,
@@ -37,6 +44,9 @@ import type {
   EventSummary,
   SessionRecord,
   WeekdayHeatmap,
+  VitalSummary,
+  ErrorSummary,
+  Annotation,
 } from './lib/types';
 
 const RANGES = [
@@ -55,7 +65,15 @@ const EMPTY_METRICS: MetricSummary = {
   currentVisitors: 0,
 };
 
-type TabKey = 'overview' | 'realtime' | 'utm' | 'events' | 'sessions' | 'devices';
+const EMPTY_COMPARISON: MetricComparison = {
+  visitors: 0,
+  pageViews: 0,
+  visits: 0,
+  bounceRate: 0,
+  avgDuration: 0,
+};
+
+type TabKey = 'overview' | 'realtime' | 'utm' | 'events' | 'sessions' | 'devices' | 'vitals' | 'errors';
 
 const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'overview', label: '概览', icon: '📊' },
@@ -64,6 +82,8 @@ const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'events', label: '事件', icon: '🔔' },
   { key: 'sessions', label: '会话', icon: '👥' },
   { key: 'devices', label: '技术', icon: '💻' },
+  { key: 'vitals', label: '性能', icon: '⚙️' },
+  { key: 'errors', label: '错误', icon: '🐛' },
 ];
 
 function formatNumber(n: number): string {
@@ -84,13 +104,28 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
 }
 
+function TrendBadge({ value, invert = false }: { value: number; invert?: boolean }) {
+  const isUp = value >= 0;
+  // bounceRate 等指标上升是坏事，用 invert 反转颜色
+  const good = invert ? !isUp : isUp;
+  const color = good ? 'text-green-400' : 'text-red-400';
+  const arrow = isUp ? '↑' : '↓';
+  return (
+    <span className={`text-xs ${color}`}>
+      {arrow} {Math.abs(value)}%
+    </span>
+  );
+}
+
 export default function AnalyticsDashboard() {
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [refreshKey, setRefreshKey] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [newNote, setNewNote] = useState('');
 
   const [metrics, setMetrics] = useState<MetricSummary>(EMPTY_METRICS);
+  const [comparison, setComparison] = useState<MetricComparison>(EMPTY_COMPARISON);
   const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
   const [realtime, setRealtime] = useState<RealtimePoint[]>([]);
   const [topPages, setTopPages] = useState<TopPage[]>([]);
@@ -106,6 +141,9 @@ export default function AnalyticsDashboard() {
   const [eventList, setEventList] = useState<EventSummary[]>([]);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [heatmap, setHeatmap] = useState<WeekdayHeatmap[]>([]);
+  const [vitals, setVitals] = useState<VitalSummary[]>([]);
+  const [errors, setErrors] = useState<ErrorSummary[]>([]);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [todayStr, setTodayStr] = useState('');
 
   // PWA layout fix
@@ -148,6 +186,7 @@ export default function AnalyticsDashboard() {
   useEffect(() => {
     if (!mounted) return;
     setMetrics(getMetricSummary(rangeDays));
+    setComparison(getComparison(rangeDays));
     setTimeSeries(getTimeSeries(rangeDays));
     setRealtime(getRealtimeSeries(30));
     setTopPages(getTopPages(rangeDays));
@@ -163,6 +202,9 @@ export default function AnalyticsDashboard() {
     setEventList(getEvents(rangeDays));
     setSessions(getSessions(rangeDays));
     setHeatmap(getWeekdayHeatmap(rangeDays));
+    setVitals(getVitalsSummary(rangeDays));
+    setErrors(getErrorSummary(rangeDays));
+    setAnnotations(getAnnotations());
   }, [mounted, rangeDays, refreshKey]);
 
   const maxPageViews = Math.max(...timeSeries.map((p) => p.pageViews), 1);
@@ -174,6 +216,18 @@ export default function AnalyticsDashboard() {
       clearData();
       setRefreshKey((k) => k + 1);
     }
+  };
+
+  const handleAddNote = () => {
+    if (!newNote.trim()) return;
+    addAnnotation(newNote.trim());
+    setNewNote('');
+    setRefreshKey((k) => k + 1);
+  };
+
+  const handleRemoveNote = (id: string) => {
+    removeAnnotation(id);
+    setRefreshKey((k) => k + 1);
   };
 
   return (
@@ -222,7 +276,6 @@ export default function AnalyticsDashboard() {
 
       {/* Main content */}
       <div className="flex-1 min-w-0">
-        {/* Header */}
         <header className="bg-[#1e2025]/80 backdrop-blur border-b border-white/10 px-4 sm:px-6 py-3 sticky top-0 z-10">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
@@ -264,14 +317,14 @@ export default function AnalyticsDashboard() {
           {/* Overview Tab */}
           {activeTab === 'overview' && (
             <>
-              {/* Metric cards */}
+              {/* Metric cards with trend comparison */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 mb-6">
                 <MetricCard label="在线" value={metrics.currentVisitors.toString()} highlight="green" />
-                <MetricCard label="访客数" value={formatNumber(metrics.visitors)} />
-                <MetricCard label="访问次数" value={formatNumber(metrics.visits)} />
-                <MetricCard label="页面浏览" value={formatNumber(metrics.pageViews)} />
-                <MetricCard label="跳出率" value={`${metrics.bounceRate}%`} />
-                <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} />
+                <MetricCard label="访客数" value={formatNumber(metrics.visitors)} trend={<TrendBadge value={comparison.visitors} />} />
+                <MetricCard label="访问次数" value={formatNumber(metrics.visits)} trend={<TrendBadge value={comparison.visits} />} />
+                <MetricCard label="页面浏览" value={formatNumber(metrics.pageViews)} trend={<TrendBadge value={comparison.pageViews} />} />
+                <MetricCard label="跳出率" value={`${metrics.bounceRate}%`} trend={<TrendBadge value={comparison.bounceRate} invert />} />
+                <MetricCard label="平均时长" value={formatDuration(metrics.avgDuration)} trend={<TrendBadge value={comparison.avgDuration} />} />
               </div>
 
               {/* Trend chart */}
@@ -310,6 +363,45 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
 
+              {/* Annotations */}
+              <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
+                <h2 className="font-medium mb-4">注释（标记部署/活动/事件）</h2>
+                <div className="flex gap-2 mb-4">
+                  <input
+                    type="text"
+                    value={newNote}
+                    onChange={(e) => setNewNote(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddNote()}
+                    placeholder="输入注释内容，如：v2.0 上线"
+                    className="flex-1 bg-[#15161a] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500/50"
+                  />
+                  <button
+                    onClick={handleAddNote}
+                    className="px-4 py-2 bg-blue-500 rounded-lg text-sm hover:bg-blue-600 transition-colors"
+                  >
+                    添加
+                  </button>
+                </div>
+                {annotations.length > 0 && (
+                  <div className="space-y-2">
+                    {annotations.map((a) => (
+                      <div key={a.id} className="flex items-center justify-between text-sm bg-white/5 rounded-lg px-3 py-2">
+                        <div>
+                          <span className="text-gray-300">{a.note}</span>
+                          <span className="text-gray-500 ml-2 text-xs">{a.date}</span>
+                        </div>
+                        <button
+                          onClick={() => handleRemoveNote(a.id)}
+                          className="text-gray-500 hover:text-red-400 transition-colors"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Weekday heatmap */}
               <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6 mb-6">
                 <h2 className="font-medium mb-4">活跃热力图（周 × 小时）</h2>
@@ -332,7 +424,7 @@ export default function AnalyticsDashboard() {
                               key={dayIdx}
                               className="h-6 rounded-sm bg-blue-500"
                               style={{ opacity: Math.max(opacity, 0.05) }}
-                              title={`周{'日一二三四五六'[dayIdx]} ${h}时: ${cell?.count || 0} 次`}
+                              title={`周{['日','一','二','三','四','五','六'][dayIdx]} ${h}时: ${cell?.count || 0} 次`}
                             />
                           );
                         })}
@@ -344,10 +436,17 @@ export default function AnalyticsDashboard() {
 
               {/* Top pages + referrers */}
               <div className="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
-                <Panel title="热门页面">
+                <Panel title="热门页面（含停留时长）">
                   {topPages.length === 0 && <EmptyRow mounted={mounted} />}
                   {topPages.map((page) => (
-                    <Row key={page.path} label={page.path} value={formatNumber(page.pageViews)} bar={(page.pageViews / (topPages[0]?.pageViews || 1)) * 100} />
+                    <div key={page.path} className="space-y-1">
+                      <Row
+                        label={page.path}
+                        value={formatNumber(page.pageViews)}
+                        bar={(page.pageViews / (topPages[0]?.pageViews || 1)) * 100}
+                      />
+                      <p className="text-xs text-gray-500 pl-1">平均停留: {formatDuration(page.avgDuration)}</p>
+                    </div>
                   ))}
                 </Panel>
                 <Panel title="来源网站">
@@ -484,6 +583,55 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
+          {/* Vitals Tab */}
+          {activeTab === 'vitals' && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {vitals.map((v) => (
+                <div key={v.name} className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+                  <h3 className="font-medium text-lg mb-2">{v.name}</h3>
+                  <p className="text-xs text-gray-500 mb-4">{vitalDescription(v.name)}</p>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-400">平均值</span>
+                      <span className="font-mono">{formatVital(v.name, v.avg)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-400">P75</span>
+                      <span className="font-mono">{formatVital(v.name, v.p75)}</span>
+                    </div>
+                  </div>
+                  {v.p75 > 0 && (
+                    <div className="mt-3 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${vitalColor(v.name, v.p75)}`}
+                        style={{ width: `${Math.min((v.p75 / vitalThreshold(v.name)) * 100, 100)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Errors Tab */}
+          {activeTab === 'errors' && (
+            <div className="bg-[#1e2025] rounded-xl border border-white/10 p-4 sm:p-6">
+              <h2 className="font-medium mb-4">浏览器错误追踪</h2>
+              {errors.length === 0 && <EmptyRow mounted={mounted} />}
+              <div className="space-y-3">
+                {errors.map((e) => (
+                  <div key={e.message} className="bg-red-500/5 border border-red-500/20 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-red-400 text-sm font-mono truncate">{e.message}</span>
+                      <span className="text-xs text-gray-500 ml-4 shrink-0">{e.count} 次</span>
+                    </div>
+                    <p className="text-xs text-gray-500">最后发生: {new Date(e.lastSeen).toLocaleString('zh-CN')}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-gray-500 text-center mt-8 pb-4">
             数据存储在本地浏览器 · 类 Umami 隐私优先统计 {todayStr && `· ${todayStr}`}
           </p>
@@ -493,13 +641,50 @@ export default function AnalyticsDashboard() {
   );
 }
 
-function MetricCard({ label, value, highlight }: { label: string; value: string; highlight?: 'green' }) {
+function vitalDescription(name: string): string {
+  switch (name) {
+    case 'LCP': return '最大内容绘制（页面主内容加载时间）';
+    case 'CLS': return '累积布局偏移（视觉稳定性）';
+    case 'INP': return '交互到下一次绘制（响应性）';
+    case 'FCP': return '首次内容绘制';
+    case 'TTFB': return '首字节时间';
+    default: return '';
+  }
+}
+
+function formatVital(name: string, value: number): string {
+  if (value === 0) return '-';
+  if (name === 'CLS') return value.toFixed(3);
+  return `${Math.round(value)}ms`;
+}
+
+function vitalThreshold(name: string): number {
+  switch (name) {
+    case 'LCP': return 4000;
+    case 'CLS': return 0.25;
+    case 'INP': return 500;
+    case 'FCP': return 3000;
+    case 'TTFB': return 600;
+    default: return 1000;
+  }
+}
+
+function vitalColor(name: string, value: number): string {
+  const good = vitalThreshold(name) * 0.5;
+  const ok = vitalThreshold(name);
+  if (value <= good) return 'bg-green-500';
+  if (value <= ok) return 'bg-yellow-500';
+  return 'bg-red-500';
+}
+
+function MetricCard({ label, value, trend, highlight }: { label: string; value: string; trend?: React.ReactNode; highlight?: 'green' }) {
   return (
     <div className={`bg-[#1e2025] rounded-xl border border-white/10 p-3 sm:p-4 ${
       highlight === 'green' ? 'border-green-500/30 bg-green-500/5' : ''
     }`}>
       <p className={`text-xs mb-1 ${highlight === 'green' ? 'text-green-400' : 'text-gray-500'}`}>{label}</p>
       <p className="text-xl sm:text-2xl font-semibold">{value}</p>
+      {trend && <div className="mt-1">{trend}</div>}
     </div>
   );
 }
