@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const ROOT = resolve('src/vendor/parallax');
 const wrapper = resolve(ROOT, 'index.mjs');

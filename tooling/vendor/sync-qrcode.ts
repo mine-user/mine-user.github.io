@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const OUT = resolve('src/vendor/qrcode');
 const PACKAGES = ['qrcode', 'dijkstrajs', '@types/qrcode'] as const;

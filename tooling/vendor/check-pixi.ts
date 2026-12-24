@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const ROOT = resolve('src/vendor/pixi');
 const walk = (dir: string): string[] =>

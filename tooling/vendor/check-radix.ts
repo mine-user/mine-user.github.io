@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const ROOT = resolve('src/vendor/radix');
 const FRAMEWORK = new Set(['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime']);

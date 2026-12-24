@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import ts from 'typescript';
+import * as ts from './ts-api';
 
 const OUT = resolve('src/vendor/motion');
 const PACKAGES = ['motion', 'framer-motion', 'motion-dom', 'motion-utils'] as const;
