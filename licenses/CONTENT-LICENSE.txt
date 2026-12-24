@@ -1,0 +1,19 @@
+站点内容许可（仅覆盖内容，不覆盖代码）
+
+除另有说明外，本仓库与站点 www.zhang-wentao.tech 中的文字、图片、插画、头像、
+设计素材、音乐相关的标题与文案等「内容」，采用
+
+    Creative Commons Attribution-NonCommercial 4.0 International
+    （CC BY-NC 4.0）
+
+授权。你可以转载、改编、非商业性使用，但需要署名并注明是否修改；
+你不可以把内容用于商业目的（含付费产品、广告变现、带货等）。
+
+协议全文：https://creativecommons.org/licenses/by-nc/4.0/legalcode
+中文摘要：https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans
+
+注意：
+- 本文件只覆盖「内容」。站点代码见仓库根目录 LICENSE（AGPL-3.0-only）。
+- src/vendor/** 与 src/features/avatar/live2d/** 下的第三方代码、SDK 与模型
+  保留各自上游许可，不适用本文件，逐包清单见 src/vendor/PROVENANCE.md。
+- 站内出现的第三方人物形象、音频若来自外部，权利归原权利人。

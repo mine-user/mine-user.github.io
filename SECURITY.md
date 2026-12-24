@@ -1,21 +1,55 @@
-# Security Policy
+# 安全策略
 
-## Supported Versions
+## 支持范围
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+只维护**最新一次发布**（仓库 Releases 里最新的 `v*` 标签）与 `main` 分支。旧版本不再单独出补丁，升级到最新版本即可获得修复。
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| 版本 | 是否维护 |
+| --- | --- |
+| 最新 release / `main` | 维护 |
+| 更早的 release | 不再维护 |
 
-## Reporting a Vulnerability
+## 报告漏洞
 
-Use this section to tell people how to report a vulnerability.
+**请不要开公开 issue**，也不要先发到社交平台。任选一种私下渠道：
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+1. 邮件：`mine@139.com`（标题带 `[security]` 前缀）
+2. GitHub 私密漏洞报告：仓库 **Security → Advisories → Report a vulnerability**
+
+报告里请尽量包含：受影响的地址或代码路径、复现步骤、影响判断（泄露什么 / 能做什么）、环境（设备、iOS 或浏览器版本、是否主屏 PWA）。有 PoC 更好，没有也能受理。
+
+## 响应时间
+
+个人项目，尽力而为，但会给明确进度：
+
+| 阶段 | 目标 |
+| --- | --- |
+| 确认收到 | 72 小时内 |
+| 初步判断（是否受理、影响面） | 7 天内 |
+| 修复或缓解 | 受理后 30 天内 |
+
+超过 7 天没有回音可以再发一封追问。
+
+## 在范围内
+
+- 站点前端与服务端逻辑：`src/`、CSP 与安全响应头、Service Worker 缓存策略；
+- 支付链路：打赏下单、回调验签（微信 APIv3 / 支付宝 RSA2）、订单令牌；
+- 部署与供应链：`.github/workflows/`、构建产物、`src/vendor/` 内的固定副本；
+- 凭据泄露：任何进了仓库、日志或构建产物里的密钥。
+
+## 不在范围内
+
+- 第三方依赖自身的已知漏洞 —— 请报给上游，本仓库靠 Dependabot 跟踪；
+- 拒绝服务、压测、扫描器刷量；
+- 内容与版权问题（见 README 的许可协议）；
+- 社会工程、物理接触、需要受害者配合的钓鱼；
+- 只影响你自己设备的中间人攻击（自签证书等）。
+
+## 已知设计取舍（不算漏洞，但欢迎讨论）
+
+- GitHub Pages 版留言走**浏览器直连** webhook：配置了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 时该地址会进入公开 JS。这是静态托管的必然结果，README 已说明；如果你发现更严重的滥用方式（例如可被用来刷爆机器人），欢迎报告。
+- 打赏的金额与订单状态以服务端回调为准，前端展示不作为凭据。
+
+## 安全港
+
+善意研究、不碰真实用户数据、不破坏可用性、不对外披露未修复问题，本项目不会追究。修复后如你愿意，可以在 release notes 里署名致谢。

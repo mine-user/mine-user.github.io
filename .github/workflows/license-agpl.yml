@@ -1,0 +1,30 @@
+name: license-agpl
+
+on:
+  push:
+    paths:
+      - .github/workflows/license-agpl.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch AGPL text
+        run: curl -fsSL --retry 3 --max-time 30 https://www.gnu.org/licenses/agpl-3.0.txt -o /tmp/agpl.txt
+      - name: Apply license change
+        run: node tooling/license-agpl.mjs /tmp/agpl.txt
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q tooling/license-agpl.mjs .github/workflows/license-agpl.yml
+          git add -A
+          git commit -m "chore(license): 代码协议由 BSD-4-Clause 改为 AGPL-3.0，内容协议补全"
+          git push origin HEAD:chore/repo-policy

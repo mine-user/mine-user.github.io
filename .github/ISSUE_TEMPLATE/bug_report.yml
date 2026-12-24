@@ -1,0 +1,55 @@
+name: 问题反馈
+description: 站点显示、交互或 PWA 行为异常
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前先排除缓存：桌面端硬刷新（Ctrl/Cmd + Shift + R），主屏应用从后台**完全划掉**再打开。
+        安全相关问题请勿在此提交，见 [SECURITY.md](https://github.com/mine-user/mine-user.github.io/blob/main/SECURITY.md)。
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 现象
+      description: 发生了什么，期望是什么
+      placeholder: 关闭打赏弹窗后，屏幕最底部残留一条深色直条，期望页面铺满。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. iPhone 主屏应用打开站点
+        2. 点「打赏」→「前往支付」
+        3. 从支付页返回并关闭弹窗
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: 环境
+      options:
+        - iOS 主屏应用（PWA）
+        - iOS Safari
+        - Android Chrome
+        - 桌面浏览器
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 站点版本
+      description: 页脚或 Releases 里的版本号，例如 v0.1.10
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统版本
+      placeholder: iPhone 16 Pro Max / iOS 26.2
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏
+      description: 直接拖进来即可；录屏对视口、动画类问题帮助最大
