@@ -18,7 +18,7 @@ GitHub Actions
 
 - **GitHub Pages 是唯一对外形态**：`output: 'export'` 的纯静态产物。境内访客经 DNS 中国内地线路进入 DCDN、由 DCDN 回源 Pages；境外访客直连 Pages。访问任意 `/api/*` 都是 404，服务端能力只在预览环境存在。
 - **静态版的功能差异**：打赏用聚合收款码（电脑端二维码、移动端识别环境跳转）；留言在配置 Webhook 后由浏览器直连；音乐播放本地曲库。
-- **Vercel 只做预览**：PR 触发 Preview 构建（规则集的 `required_deployments` 依赖它），保留全栈形态与 `/api/*` 供验证，不绑定生产域名。
+- **Vercel 只做预览**：PR 触发 Preview 构建，保留全栈形态与 `/api/*` 供验证，不绑定生产域名（规则集停用前由 `required_deployments` 依赖它，现在只作人工验证参考）。
 - **自动发版**：push `main` 即递增版本、发布到 GitHub Packages（`@mine-user/personal-site-nextjs`）并创建 Release。
 
 ## Vercel（仅预览）
@@ -41,8 +41,8 @@ GitHub Actions
 - 触发：push `main` / `workflow_dispatch`（可选 `increment`：patch / minor / major）；`concurrency: main-release`。
 - gate 作业跳过 HEAD 标题含 `[skip ci]` 或 `[skip release]` 的提交（即版本号自动提交）。
 - 版本规则：patch / minor 满 50 进位；若算出的版本在 GitHub Packages 已存在则继续 +1（自愈）。
-- 步骤：安装依赖 → `type:check` → `lint` → 写入 `npm.pkg.github.com` 凭证 → 校验 `RELEASE_PAT` → 算版本 → 改写发布元数据（`name` 改为 `@mine-user/personal-site-nextjs`，删除 `private`）→ `npm publish` → 回写版本号并推送（`chore(release): vX.Y.Z [skip ci]`，推送前 `fetch + rebase origin/main` 并重试 3 次）→ `gh release create`。
-- 前置条件：Actions → General → Workflow permissions 设为 Read and write；配置 `RELEASE_PAT`（classic 需 `repo` + `workflow`，fine-grained 需 Contents: write），且该账号在规则集 bypass 名单内。缺 `RELEASE_PAT` 时会在**发包前**失败，不会白烧一个不可回退的包版本。
+- 步骤：安装依赖 → `type:check` → `lint` → 写入 `npm.pkg.github.com` 凭证 → 算版本 → 改写发布元数据（`name` 改为 `@mine-user/personal-site-nextjs`，删除 `private`）→ `npm publish` → 回写版本号并推送（`chore(release): vX.Y.Z [skip ci]`，推送前 `fetch + rebase origin/main` 并重试 3 次）→ `gh release create`。
+- 前置条件：Actions → General → Workflow permissions 设为 Read and write；回写版本号用内置 `GITHUB_TOKEN`，不需要任何仓库 secret。前提是仓库规则集（Settings → Rules）里的 `main` 保持**已禁用**：内置 Actions App 无法加入规则集的 bypass 名单（UI 无此项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`），规则集一旦重新启用，回写会在**发包之后**被拒（该版本号作废，下次运行按自愈逻辑自动补号）。
 
 ## 火山 DCDN 与 DNS 智能解析
 

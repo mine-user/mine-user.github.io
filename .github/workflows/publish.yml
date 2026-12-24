@@ -10,7 +10,7 @@
 #   所以先把包发出去，再把版本号推回 main、建 Release。反过来（先提交后发包）一旦发包失败，
 #   仓库里就留下一个没有对应包的版本号，且没有自愈路径。
 #   配套自愈见「计算新版本号」：算出的号若在注册表已存在就再 +1，因此
-#   「上次包发成功但 push 被分支保护拒了」这种中断，下一次运行会自动补号继续，不会卡死。
+#   「上次包发成功但 push 被拒了」这种中断，下一次运行会自动补号继续，不会卡死。
 #
 # 死循环防护（两道，别删）：
 #   本工作流会往 main 推提交。GITHUB_TOKEN 产生的事件不会再生成工作流运行，但这层保护
@@ -24,15 +24,16 @@
 # 前置条件：
 #   1) Settings → Actions → General → Workflow permissions = Read and write，
 #      否则发包/建 Release 都报 403 Resource not accessible by integration。
-#   2) 必须配置 secret RELEASE_PAT（回写版本号用）。原因：本仓库规则集（Settings → Rules）
-#      不允许 GITHUB_TOKEN 直推 main，而规则集的 bypass 名单只接受「已安装到该仓库/组织的
-#      GitHub App」—— GitHub Actions 属内置 App，UI 列表里没有、API 也拒绝（会报
-#      "Actor GitHub Actions integration must be part of the ruleset source or owner organization"）。
-#      所以回写改用 PAT 推送：classic PAT 需 repo + workflow scope（fine-grained 需该仓库
-#      Contents: write），且 PAT 所属账号要在规则集 bypass 名单内。
+#   2) 回写版本号用内置 GITHUB_TOKEN，不需要任何仓库 secret。代价与前提：仓库规则集
+#      （Settings → Rules）里的 main 必须保持「已禁用」。内置 Actions App 进不了规则集的
+#      bypass 名单（UI 里没有这一项，API 会报 "Actor GitHub Actions integration must be part
+#      of the ruleset source or owner organization"），所以规则集一旦重新启用，回写这份
+#      提交就会被拒 —— 那时要么把回写改回 PAT，要么先停用规则集。
+#      停用后 main 就不再强制「必须走 PR / 必需状态检查 / 签名提交 / Vercel 预览部署」，
+#      只剩仓库写权限本身作为门槛。
 #   3) 所有 action 固定到完整 commit SHA（本仓库策略），且都属 runs.using: node24 那代：
 #      actions/checkout v7.0.1 / oven-sh/setup-bun v2.2.0 / actions/cache v6.1.0。
-#   4) 发包与建 Release 仍用内置 GITHUB_TOKEN。给「工作流之外」装包才需要 classic PAT
+#   4) 发包与建 Release、回写提交都用内置 GITHUB_TOKEN。给「工作流之外」装包才需要 classic PAT
 #      （GPR 不支持 fine-grained PAT）。
 #   5) 与 main.yml 共存：同一次用户 push 会既部署 Pages 又发一个 npm 版本；本工作流自己的
 #      版本号提交带 [skip ci]，不会重复触发 Pages 部署。
@@ -101,9 +102,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # Release 正文要按「上一个 tag 起」列提交，需要历史与 tag
-          # 不要把 GITHUB_TOKEN 凭据留在仓库里：v7 用 includeIf 引入 $RUNNER_TEMP 下的
-          # 凭据文件，它在 push 时会盖掉 URL 里的 RELEASE_PAT，回写仍以 github-actions[bot]
-          # 身份被规则集拒绝（bypass 不接受内置 GitHub Actions App）。
+          # 凭据不进仓库：v7 用 includeIf 引入 $RUNNER_TEMP 下的凭据文件，回写那一步会自己
+          # 用 GITHUB_TOKEN 设置 origin，两套凭据互不覆盖。
           persist-credentials: false
 
       - name: 安装 Bun
@@ -144,51 +144,6 @@ jobs:
           } > "$RUNNER_TEMP/npmrc"
           # 经 $GITHUB_ENV 传给后续步骤：job 级 env 不接受 runner 上下文
           echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/npmrc" >> "$GITHUB_ENV"
-
-      # 放在发包之前：GPR 版本号一旦发出不可回退，缺 PAT 时若先发包再失败在回写，
-      # 就会白烧一个版本号（已实际发生过多次）。
-      - name: 校验回写推送凭据
-        env:
-          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
-        run: |
-          set -euo pipefail
-          if [ -z "$RELEASE_PAT" ]; then
-            echo "secrets.RELEASE_PAT 未配置：规则集不允许 GITHUB_TOKEN 直推 main，版本号回写必须用 PAT。"
-            echo "创建 classic PAT（repo + workflow）或 fine-grained PAT（该仓库 Contents: write），"
-            echo "加入 Settings → Secrets and variables → Actions → New repository secret，命名 RELEASE_PAT。"
-            exit 1
-          fi
-          # PAT 所属账号必须在仓库规则集 bypass 名单里（always），否则回写推送必被拒。
-          # 先验明身份再发包，避免再白烧一个不可回退的 GPR 版本号。
-          USER_JSON=$(curl -sS -H "Authorization: Bearer $RELEASE_PAT" https://api.github.com/user)
-          PAT_ID=$(printf '%s' "$USER_JSON" | jq -r '.id // empty')
-          PAT_LOGIN=$(printf '%s' "$USER_JSON" | jq -r '.login // empty')
-          if [ -z "$PAT_ID" ]; then
-            echo "RELEASE_PAT 无效或已过期：$USER_JSON"
-            exit 1
-          fi
-          echo "RELEASE_PAT 身份：$PAT_LOGIN（id=$PAT_ID）"
-          RULESETS=$(curl -sS -H "Authorization: Bearer $RELEASE_PAT" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/rulesets" | jq -r 'if type == "array" then .[].id else empty end')
-          if [ -z "$RULESETS" ]; then
-            echo "读不到仓库规则集（RELEASE_PAT 可能缺 administration 读权限），跳过 bypass 校验。"
-          else
-            BYPASS_OK=false
-            for RS in $RULESETS; do
-              if curl -sS -H "Authorization: Bearer $RELEASE_PAT" \
-                "https://api.github.com/repos/$GITHUB_REPOSITORY/rulesets/$RS" \
-                | jq -e --argjson id "$PAT_ID" \
-                  'any(.bypass_actors[]?; .actor_type == "User" and .actor_id == $id and .bypass_mode == "always")' >/dev/null; then
-                BYPASS_OK=true
-              fi
-            done
-            if [ "$BYPASS_OK" != true ]; then
-              echo "RELEASE_PAT 账号（$PAT_LOGIN，id=$PAT_ID）不在规则集 bypass 名单（always）里，回写推送会被拒。"
-              echo "已在发包前中止，避免白烧 GPR 版本号。"
-              exit 1
-            fi
-            echo "规则集 bypass 校验通过"
-          fi
 
       - name: 计算新版本号
         id: ver
@@ -284,7 +239,7 @@ jobs:
         id: push
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
-          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           BRANCH="${GITHUB_REF_NAME:?push 事件应有分支名}"
@@ -299,10 +254,9 @@ jobs:
             exit 0
           fi
           git commit -m "chore(release): v$NEW_VERSION [skip ci]"
-          # checkout 若留下 GITHUB_TOKEN 凭据，它会盖掉 URL 里的 RELEASE_PAT，推送仍以
-          # github-actions[bot] 身份被规则集拒绝。v7 走 includeIf 引入 $RUNNER_TEMP 下的
-          # 凭据文件（旧版写 http.<host>.extraheader），两种都清掉，再把 origin 换成 PAT。
-          # 注意：--get-regexp 匹配的是规范化后的小写 key（includeIf → includeif）
+          # 回写用的是内置 GITHUB_TOKEN。checkout 若留下凭据（v7 走 includeIf，旧版写
+          # http.<host>.extraheader）会盖掉 URL 里的 token，两种都清掉，再把 origin 换成带
+          # token 的地址。注意：--get-regexp 匹配的是规范化后的小写 key（includeIf → includeif）
           for key in $(git config --local --name-only --get-regexp '^(http\..*\.extraheader|includeif\..*\.path)$' || true); do
             git config --local --unset-all "$key" || true
           done
@@ -313,7 +267,7 @@ jobs:
           else
             echo "已清空 checkout 注入的凭据配置"
           fi
-          git remote set-url origin "https://x-access-token:${RELEASE_PAT}@github.com/${GITHUB_REPOSITORY}.git"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           # 运行期间远端可能被 Music snapshot 等工作流推进（快照提交），直接 push 会被拒；
           # 先 fetch + rebase 到最新远端再推送，失败重试 3 次。
           for i in 1 2 3; do
@@ -408,7 +362,7 @@ jobs:
           echo "403 Resource not accessible by integration → Settings → Actions → General → Workflow permissions 改成 Read and write"
           echo "401 → GITHUB_TOKEN 只对触发 workflow 的仓库有效，PKG_SCOPE 必须等于 owner（@mine-user）"
           echo "type:check / lint 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
-          echo "包已发但回写被拒 → 规则集不允许 GITHUB_TOKEN 直推 main；确认 secrets.RELEASE_PAT 已配置、且该 PAT 账号在规则集 bypass 名单内（下次运行会自动补一号）"
+          echo "包已发但回写被拒 → 规则集 Settings → Rules 里的 main 又被启用了；内置 GITHUB_TOKEN 无法 bypass 规则集，必须重新停用（或把回写改回 PAT）。该版本号作废，下次运行会自动补号"
           echo "gh release create 报 tag 已存在 → 本步骤已先 view 判存在；若仍冲突，说明 tag 指向旧提交，删该 tag 后重跑"
           echo "attest 步骤失败 → permissions 需 id-token: write 与 attestations: write，且仓库必须 public（私有库的 attestation 要 GitHub Enterprise）"
           echo "npm publish 报 404/不能发 tarball → 确认 tarball 内的 publishConfig.registry 已写入（改写发布元数据那一步），以及 NPM_CONFIG_USERCONFIG 指向的 npmrc 有 //npm.pkg.github.com/:_authToken"

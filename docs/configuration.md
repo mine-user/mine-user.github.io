@@ -89,8 +89,9 @@ GitHub Pages 没有服务端运行时，而对外形态就是 Pages，所以留�
 | 工作流 | 位置 | 名称 | 用途 |
 | --- | --- | --- | --- |
 | `main.yml`（Pages 部署） | Environment `pages-build` | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | Pages 版留言直连飞书；**构建后内联进公开 JS，不是保密值** |
-| `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages 并创建 Release |
-| `publish.yml`（自动发版） | Repository secrets | `RELEASE_PAT`（必需） | 回写版本号提交用。规则集不允许 `GITHUB_TOKEN` 直推 `main`，也不接受内置 Actions App 作为 bypass，只能用 PAT |
+| `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
+
+> 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。前提是仓库规则集（Settings → Rules）里的 `main` 保持**已禁用** —— 内置 Actions App 无法加入规则集的 bypass 名单（UI 无此项，API 报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`），规则集一旦重新启用，回写那份提交就会被拒。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用，可以删除。
 
 ## 站点配置模块（`src/config/site/`）
 
