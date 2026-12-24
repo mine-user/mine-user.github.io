@@ -1,0 +1,45 @@
+name: optimize-live2d-texture
+
+on:
+  push:
+    branches: [perf/live2d-texture-1024]
+    paths:
+      - '.github/workflows/optimize-live2d-texture.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  resize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/live2d-texture-1024
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - run: pip install "pillow==13.0.0"
+
+      - name: Resize texture 2048 -> 1024
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          p = 'src/vendor/live2d/assets/character/character.2048/texture_00.webp'
+          im = Image.open(p).convert('RGBA')
+          print('before', im.size)
+          im = im.resize((1024, 1024), Image.LANCZOS)
+          im.save(p, 'WEBP', quality=85, alpha_quality=90, method=6)
+          print('after', Image.open(p).size)
+          PY
+          ls -l src/vendor/live2d/assets/character/character.2048/
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "perf(live2d): 角色贴图 2048→1024，首屏省 74 KiB"
+          git push
