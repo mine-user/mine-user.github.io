@@ -203,12 +203,15 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
       utm_source: text(utm.source, 255),
       utm_medium: text(utm.medium, 255),
       utm_campaign: text(utm.campaign, 255),
+      utm_term: text(utm.term, 255),
+      utm_content: text(utm.content, 255),
     };
   });
 
   if (rows.length === 0) return new Response(null, { status: 204, headers: cors });
 
-  // 会话先落库：同一会话的每次上报都是幂等 upsert，只刷新 updated_at
+  // 会话先落库：同一会话的每次上报都是幂等 upsert，只刷新 updated_at / last_seen_at。
+  // last_seen_at 是会话时长的唯一依据（见 parity 迁移的 analytics_summary）。
   const sessionResponse = await rest('analytics_session', {
     method: 'POST',
     headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -223,6 +226,7 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
       country: text(session.country, 2),
       created_at: now,
       updated_at: now,
+      last_seen_at: now,
     }),
   });
   if (!sessionResponse.ok) throw new Error(`session upsert failed: ${await sessionResponse.text()}`);
@@ -274,7 +278,7 @@ async function health(cors: Record<string, string>): Promise<Response> {
     backend: 'supabase-postgres',
     persistence: true,
     capabilities: { collect: true, query: true },
-    version: 1,
+    version: 2,
     db: 'up',
   };
 
@@ -332,6 +336,18 @@ async function route(request: Request): Promise<Response> {
   if (!(await requireAdmin(request))) return json(401, { error: 'unauthorized' }, cors);
   if (!allowRequest(`query:${ip}`, 60, 60_000)) return json(429, { error: 'rate-limited' }, cors);
 
+  const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 10, 1), 50);
+
+  // 实时在线的窗口不是时间范围，所以放在拿 from/to 之前
+  if (routeName === 'active') {
+    const minutes = Math.min(Math.max(Number(url.searchParams.get('minutes')) || 5, 1), 60);
+    const rows = await rpc<Array<{ analytics_active: number }>>('analytics_active', {
+      p_site: SITE_ID,
+      p_minutes: minutes,
+    });
+    return json(200, { active: Number(rows[0]?.analytics_active ?? rows[0] ?? 0) }, cors);
+  }
+
   const range = parseRange(url);
   if (!range) return json(400, { error: 'invalid-range' }, cors);
   const scope = { p_site: SITE_ID, p_from: range.from, p_to: range.to };
@@ -339,7 +355,7 @@ async function route(request: Request): Promise<Response> {
   switch (routeName) {
     case 'stats': {
       const rows = await rpc<Array<Record<string, number>>>('analytics_summary', scope);
-      const row = rows[0] ?? { pageviews: 0, visitors: 0, visits: 0, bounces: 0 };
+      const row = rows[0] ?? {};
       const visits = Number(row.visits ?? 0);
       return json(
         200,
@@ -349,14 +365,17 @@ async function route(request: Request): Promise<Response> {
           visits,
           bounces: Number(row.bounces ?? 0),
           bouncerate: visits > 0 ? Number(row.bounces ?? 0) / visits : 0,
+          totaltime: Number(row.totaltime ?? 0),
         },
         cors,
       );
     }
     case 'pageviews': {
+      const unitParam = url.searchParams.get('unit');
+      const unit = unitParam === 'month' || unitParam === 'day' ? unitParam : 'hour';
       const rows = await rpc<Array<{ bucket: string; total: number }>>('analytics_pageviews', {
         ...scope,
-        p_unit: url.searchParams.get('unit') === 'day' ? 'day' : 'hour',
+        p_unit: unit,
       });
       return json(200, rows.map((row) => ({ x: row.bucket, y: Number(row.total) })), cors);
     }
@@ -365,10 +384,25 @@ async function route(request: Request): Promise<Response> {
       if (!DIMENSIONS.includes(dimension)) {
         return json(400, { error: 'invalid-type', allowed: DIMENSIONS }, cors);
       }
-      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 10, 1), 50);
       const rows = await rpc<Array<{ label: string; total: number }>>('analytics_metrics', {
         ...scope,
         p_dimension: dimension,
+        p_limit: limit,
+      });
+      return json(200, rows.map((row) => ({ x: row.label, y: Number(row.total) })), cors);
+    }
+    // 入口/退出/渠道：三张 Umami 首屏就有的表，各自一个 SQL 函数，避免在 metrics 里堆特例
+    case 'entry':
+    case 'exit':
+    case 'channels': {
+      const functionName =
+        routeName === 'entry'
+          ? 'analytics_entry_pages'
+          : routeName === 'exit'
+            ? 'analytics_exit_pages'
+            : 'analytics_channels';
+      const rows = await rpc<Array<{ label: string; total: number }>>(functionName, {
+        ...scope,
         p_limit: limit,
       });
       return json(200, rows.map((row) => ({ x: row.label, y: Number(row.total) })), cors);
