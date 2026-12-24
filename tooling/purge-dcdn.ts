@@ -13,10 +13,11 @@
  *
  * 用法：
  *   VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
- *     --base https://www.zhang-wentao.tech --paths-file purge-paths.txt
+ *     --base https://www.zhang-wentao.tech,https://zhang-wentao.tech --paths-file purge-paths.txt
  *
  * 参数：
- *   --base        站点根地址（必填，结尾斜杠会被去掉）
+ *   --base        站点根地址（必填，可逗号分隔多个，结尾斜杠会被去掉）。www 与裸域是两个
+ *                 独立加速域名，而 DCDN 不支持泛域名刷新，只能把每个域名逐个列出来。
  *   --paths-file  相对路径清单，一行一个（通常由 out/ 下的 *.html 生成）
  *   --extra       额外固定路径，逗号分隔；默认 sw.js,service-worker/sw.js,manifest.webmanifest
  *   --batch       单次请求的 URL 上限，默认 100（接口上限 1000，留余量）
@@ -193,8 +194,13 @@ async function main(): Promise<void> {
     return;
   }
 
-  const base = (args['base'] ?? '').replace(/\/+$/, '');
-  if (base === '') throw new Error('缺少 --base（站点根地址，例如 https://www.example.com）');
+  const bases = (args['base'] ?? '')
+    .split(',')
+    .map((item) => item.trim().replace(/\/+$/, ''))
+    .filter((item) => item !== '');
+  if (bases.length === 0) {
+    throw new Error('缺少 --base（站点根地址，例如 https://www.example.com；多个用英文逗号分隔）');
+  }
 
   const fromFile = args['paths-file']
     ? readFileSync(args['paths-file'], 'utf8').split(/\r?\n/)
@@ -204,17 +210,21 @@ async function main(): Promise<void> {
     .map((item) => item.trim())
     .filter((item) => item !== '');
 
+  const paths = [...fromFile, ...extra]
+    .map((path) => path.trim())
+    .filter((path) => path !== '' && !path.startsWith('#'));
+
+  // 同一份路径清单要在每个加速域名下各刷一遍；清单里本身就带协议的 URL 原样保留、不重复。
   const urls = Array.from(
     new Set(
-      [...fromFile, ...extra]
-        .map((path) => path.trim())
-        .filter((path) => path !== '' && !path.startsWith('#'))
-        .map((path) => (path.startsWith('http') ? path : toUrl(base, path))),
+      paths.flatMap((path) =>
+        path.startsWith('http') ? [path] : bases.map((base) => toUrl(base, path)),
+      ),
     ),
   );
 
   const batchSize = Number(args['batch'] ?? '100');
-  console.log(`[purge-dcdn] 待刷新 ${urls.length} 个 URL，每批 ${batchSize} 个`);
+  console.log(`[purge-dcdn] 域名 ${bases.join(' ')}，待刷新 ${urls.length} 个 URL，每批 ${batchSize} 个`);
 
   if (args['dry-run'] === 'true') {
     urls.forEach((url) => console.log(`  ${url}`));

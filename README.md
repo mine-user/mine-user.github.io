@@ -169,14 +169,15 @@ DCDN 里两处配置分工不同，配反了就等于没配：
 
 ### 5. 发版后自动刷新（可选）
 
-HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新预热来推进去。`.github/workflows/dcdn-purge.yml` 仍然保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新。
+HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新预热来推进去。`.github/workflows/dcdn-purge.yml` 仍然保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新——`www` 与裸域是两个独立加速域名，两个都会刷。
 
 - 配 Actions Secrets `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）才会真的刷。
 - 没配就走静默跳过：工作流显示 `success`，但控制台「刷新预热 → 操作记录」里是空的。**别拿绿勾当刷新成功**。
 - 手工补刷：控制台「刷新预热」提交，或本地执行（先 `--dry-run` 看清单）：
 
 ```bash
-VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run
+VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
+  --base https://www.zhang-wentao.tech,https://zhang-wentao.tech --paths-file purge-paths.txt --dry-run
 ```
 
 ### 6. 验证

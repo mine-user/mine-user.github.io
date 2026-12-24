@@ -62,13 +62,14 @@ GitHub Actions
 - 判据只看火山的 `server-timing: cdn-cache;desc=HIT/MISS`；`x-cache` / `age` 是 Pages 那层 Fastly 透传的，不能用来判断火山是否命中。
 - **发版后自动刷新（可选）**：HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新来推进去。`.github/workflows/dcdn-purge.yml` 由 `workflow_run` 在 Pages 部署
   run 成功后触发（也可手动 `workflow_dispatch`），调 DCDN 的 `CreatePurgePrefetchTask`（`tooling/purge-dcdn.ts`），把这一版产出的 HTML 逐个按
-  URL 刷新。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL，刷了也没意义。
+  URL 刷新（`www` 与裸域是两个独立加速域名，DCDN 不支持泛域名刷新，两个域名各刷一份）。只刷 HTML：`_next/static/**` 带内容哈希，新版是全新 URL，刷了也没意义。
   - 需要的 Actions Secrets（缺任一则整个作业静默跳过，不影响部署；此时工作流仍显示 `success`，「刷新预热 → 操作记录」里却是空的，别拿绿勾当刷新成功）：
     - `VOLC_ACCESS_KEY`：IAM 子账号的 Access Key ID；
     - `VOLC_SECRET_KEY`：对应的 Secret Access Key。
     - 该子账号只授「全站加速 → 刷新预热」权限，并把可操作域名限定到本加速域名。
   - 手工补刷：控制台「刷新预热」提交 URL 或目录；或本地先看清单再发：
-    `VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts --base https://www.zhang-wentao.tech --paths-file purge-paths.txt --dry-run`
+    `VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
+    --base https://www.zhang-wentao.tech,https://zhang-wentao.tech --paths-file purge-paths.txt --dry-run`
   - 额度：单次请求上限 1000 个 URL（脚本按 100 一批切分），账号每日有刷新条数上限，
     本站在几十个 HTML 量级，正常发版不会触顶。
 - 回源头 `x-dcdn-client-ip` 取 `${client_ip}` 只在回源 Vercel 时有意义；当前回源 Pages，Pages 不读这个头，`DCDN_ORIGIN_SECRET` 那条链路暂时处于未启用状态。
