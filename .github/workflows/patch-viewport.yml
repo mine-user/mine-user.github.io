@@ -1,0 +1,28 @@
+name: patch-viewport
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-viewport.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Apply patch
+        run: node tooling/patch-viewport-restore.mjs
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q tooling/patch-viewport-restore.mjs .github/workflows/patch-viewport.yml
+          git add -A
+          git commit -m "fix(pwa): 从外部 App 返回后重新拉伸视口，消除底部残留直条"
+          git push origin HEAD:fix/pwa-viewport-restore
