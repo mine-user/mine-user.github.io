@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   getMetricSummary,
   getTimeSeries,
@@ -36,6 +36,18 @@ export default function AnalyticsDashboard() {
   const [rangeDays, setRangeDays] = useState<number>(30);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // 页面挂载时放开 body 滚动，卸载时恢复原状（不影响其他页面）
+  useEffect(() => {
+    const originalHtmlOverflow = document.documentElement.style.overflow;
+    const originalBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'auto';
+    document.body.style.overflow = 'auto';
+    return () => {
+      document.documentElement.style.overflow = originalHtmlOverflow;
+      document.body.style.overflow = originalBodyOverflow;
+    };
+  }, []);
+
   const metrics = useMemo(() => getMetricSummary(rangeDays), [rangeDays, refreshKey]);
   const timeSeries = useMemo(() => getTimeSeries(rangeDays), [rangeDays, refreshKey]);
   const topPages = useMemo(() => getTopPages(rangeDays), [rangeDays, refreshKey]);
@@ -54,9 +66,9 @@ export default function AnalyticsDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div className="analytics-root min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
       {/* Header */}
-      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
@@ -106,7 +118,7 @@ export default function AnalyticsDashboard() {
 
         {/* Metrics Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
-          <MetricCard label="访客数" value={formatNumber(metrics.visitors)} /> 
+          <MetricCard label="访客数" value={formatNumber(metrics.visitors)} />
           <MetricCard label="访问次数" value={formatNumber(metrics.visits)} />
           <MetricCard label="页面浏览" value={formatNumber(metrics.pageViews)} />
           <MetricCard label="跳出率" value={`${metrics.bounceRate}%`} />
@@ -237,7 +249,7 @@ export default function AnalyticsDashboard() {
         </div>
 
         {/* Footer note */}
-        <p className="text-xs text-gray-400 dark:text-gray-500 text-center mt-8">
+        <p className="text-xs text-gray-400 dark:text-gray-500 text-center mt-8 pb-6">
           数据存储在本地浏览器中 · 类似 Umami 的隐私优先统计 · {new Date().toLocaleDateString('zh-CN')}
         </p>
       </main>
