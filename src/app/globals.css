@@ -3,6 +3,7 @@
 @import "../styles/tw-animate.css";
 @import "../styles/tailwind-theme.css";
 @import "../styles/index.css";
+@import "../styles/intro.css";
 
 @source "../**/*.{ts,tsx}";
 /* 内置的第三方源码副本里全是类名字面量（tailwind-merge 的配置表就是上千条工具类），
