@@ -6,11 +6,13 @@
  *  - 浏览器直插等于把 site_id、事件结构、时间这些校验放在客户端，等于没校验；
  *  - 服务端一次校验 + 一次批量插入，脏数据在服务端就被丢掉。
  * 所以写入只走本函数（service_role，绕过 RLS），
- * 读取走 Supabase Auth + RLS（看板登录后直查表），聚合走迁移里的 SQL 函数。
+ * 聚合走迁移里的 SQL 函数；漏斗/留存/分享在 ./insights.ts，
+ * HTTP、CORS、鉴权仍留在本文件，靠 deps 注入避免两套实现。
  *
  * 部署：supabase functions deploy analytics --no-verify-jwt
  * 密钥：supabase secrets set ANALYTICS_SITE_ID=... ANALYTICS_ORIGINS=...
  */
+import { funnel, publicShare, retention, shares, type Deps } from './insights.ts';
 
 const env = (key: string, fallback = '') => Deno.env.get(key) ?? fallback;
 
@@ -59,7 +61,7 @@ function corsHeaders(request: Request): Record<string, string> | null {
   if (!ALLOWED_ORIGINS.includes(origin)) return null;
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
     'access-control-allow-headers': 'content-type, authorization',
     'access-control-max-age': '600',
     vary: 'origin',
@@ -143,7 +145,7 @@ async function requireAdmin(request: Request): Promise<boolean> {
 const text = (value: unknown, max: number) =>
   typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null;
 
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 拆成 path + query：域名混进路径列会把维度撕碎 */
 function splitUrl(raw: unknown): { path: string; query: string | null } {
@@ -175,7 +177,7 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
 
   const session = (payload.session ?? {}) as Record<string, unknown>;
   const sessionId = typeof session.id === 'string' ? session.id : '';
-  if (!SESSION_ID.test(sessionId)) return json(400, { error: 'invalid-session' }, cors);
+  if (!UUID.test(sessionId)) return json(400, { error: 'invalid-session' }, cors);
 
   const events = Array.isArray(payload.events) ? payload.events.slice(0, MAX_EVENTS) : [];
   if (events.length === 0) return new Response(null, { status: 204, headers: cors });
@@ -210,6 +212,11 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
 
   if (rows.length === 0) return new Response(null, { status: 204, headers: cors });
 
+  // 访客标识只接受规范 uuid，格式不对就当没有（留存宁可不计也不造假）
+  const visitorId = typeof session.visitor === 'string' && UUID.test(session.visitor)
+    ? session.visitor
+    : null;
+
   // 会话先落库：同一会话的每次上报都是幂等 upsert，只刷新 updated_at / last_seen_at。
   // last_seen_at 是会话时长的唯一依据（见 parity 迁移的 analytics_summary）。
   const sessionResponse = await rest('analytics_session', {
@@ -218,6 +225,7 @@ async function collect(request: Request, cors: Record<string, string>): Promise<
     body: JSON.stringify({
       id: sessionId,
       site_id: SITE_ID,
+      visitor_id: visitorId,
       browser: text(session.browser, 20),
       os: text(session.os, 20),
       device: text(session.device, 20),
@@ -278,7 +286,7 @@ async function health(cors: Record<string, string>): Promise<Response> {
     backend: 'supabase-postgres',
     persistence: true,
     capabilities: { collect: true, query: true },
-    version: 2,
+    version: 3,
     db: 'up',
   };
 
@@ -303,6 +311,8 @@ async function health(cors: Record<string, string>): Promise<Response> {
 
 // ───────────── 路由 ─────────────
 
+const deps: Deps = { json, rpc, rest, parseRange };
+
 async function route(request: Request): Promise<Response> {
   const url = new URL(request.url);
   // 只认最后一段：Edge Function 的路径前缀由平台决定（/functions/v1/analytics/...），
@@ -316,6 +326,15 @@ async function route(request: Request): Promise<Response> {
 
   if (routeName === 'health') return health(cors);
 
+  // 公开报表：token 就是凭据，不能要求登录，必须放在管理员校验之前
+  if (routeName === 'public') {
+    if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);
+    if (!allowRequest(`public:${clientIp(request)}`, 60, 60_000)) {
+      return json(429, { error: 'rate-limited' }, cors);
+    }
+    return publicShare(url, cors, deps);
+  }
+
   const ip = clientIp(request);
 
   if (routeName === 'collect') {
@@ -328,6 +347,13 @@ async function route(request: Request): Promise<Response> {
       return json(429, { error: 'rate-limited' }, cors);
     }
     return collect(request, cors);
+  }
+
+  // 分享链接管理：GET 列表 / POST 新建 / DELETE 删除，全部管理员专属
+  if (routeName === 'share') {
+    if (!(await requireAdmin(request))) return json(401, { error: 'unauthorized' }, cors);
+    if (!allowRequest(`share:${ip}`, 30, 60_000)) return json(429, { error: 'rate-limited' }, cors);
+    return shares(request, url, SITE_ID, cors, deps);
   }
 
   if (request.method !== 'GET') return json(405, { error: 'method-not-allowed' }, cors);
@@ -407,6 +433,10 @@ async function route(request: Request): Promise<Response> {
       });
       return json(200, rows.map((row) => ({ x: row.label, y: Number(row.total) })), cors);
     }
+    case 'funnel':
+      return funnel(url, scope, cors, deps);
+    case 'retention':
+      return retention(url, scope, cors, deps);
     default:
       return json(404, { error: 'not-found' }, cors);
   }
