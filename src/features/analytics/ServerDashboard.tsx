@@ -37,7 +37,16 @@ const CHIP_OFF = `${CHIP} text-gray-400 hover:bg-white/5 hover:text-gray-200`;
  */
 export function ServerDashboard() {
   const [days, setDays] = useState(7);
-  const { status, data, error, active, reload } = useServerAnalytics(days);
+  const { status, data: fetched, error, active, reload } = useServerAnalytics(days);
+
+  /**
+   * 退出登录后必须把已经拉到的数据一起藏起来。
+   *
+   * 只看 `data` 是不够的：token 被 signOut 清掉之后 hook 里那批数据还在内存里，
+   * 面板会继续渲染，「退出登录」就变成了只换个按钮文字。
+   * 这里按登录态把它挡在渲染之外，等于同步撤掉屏幕上的数据。
+   */
+  const data = status === 'signed-out' || status === 'disabled' ? null : fetched;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 text-gray-200">
