@@ -51,8 +51,10 @@ jobs:
           echo "HTML 文件数：$(wc -l < "$RUNNER_TEMP/purge-paths.txt")"
           head -20 "$RUNNER_TEMP/purge-paths.txt"
 
+      # www 与裸域是两个独立加速域名（配置互不共享），而 DCDN 不支持泛域名刷新，
+      # 所以两个域名都要显式列出来，脚本会为每个域名各刷一份同样的 HTML 清单。
       - name: 提交 DCDN 刷新任务
         env:
           VOLC_ACCESS_KEY: ${{ secrets.VOLC_ACCESS_KEY }}
           VOLC_SECRET_KEY: ${{ secrets.VOLC_SECRET_KEY }}
-        run: bun run tooling/purge-dcdn.ts --base https://www.zhang-wentao.tech --paths-file "$RUNNER_TEMP/purge-paths.txt"
+        run: bun run tooling/purge-dcdn.ts --base "https://www.zhang-wentao.tech,https://zhang-wentao.tech" --paths-file "$RUNNER_TEMP/purge-paths.txt"
