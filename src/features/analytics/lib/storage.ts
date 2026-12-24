@@ -2,12 +2,15 @@ import type {
   AnalyticsData,
   PageView,
   AnalyticsEvent,
+  ScriptError,
+  WebVital,
+  Annotation,
   MetricSummary,
+  MetricComparison,
   TimeSeriesPoint,
   RealtimePoint,
   TopPage,
   TopReferrer,
-  TopCountry,
   DeviceBreakdown,
   BrowserBreakdown,
   OsBreakdown,
@@ -19,6 +22,8 @@ import type {
   SessionRecord,
   EventSummary,
   WeekdayHeatmap,
+  VitalSummary,
+  ErrorSummary,
 } from './types';
 
 const STORAGE_KEY = 'mine_analytics_data';
@@ -29,28 +34,35 @@ function generateId(): string {
 }
 
 function safeLoad(): AnalyticsData {
-  if (typeof window === 'undefined') return { pageViews: [], events: [] };
+  if (typeof window === 'undefined') return { pageViews: [], events: [], errors: [], vitals: [], annotations: [] };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pageViews: [], events: [] };
-    return JSON.parse(raw) as AnalyticsData;
+    if (!raw) return { pageViews: [], events: [], errors: [], vitals: [], annotations: [] };
+    const data = JSON.parse(raw) as AnalyticsData;
+    // 向后兼容：旧数据没有 errors/vitals/annotations 字段时补空
+    return {
+      pageViews: data.pageViews || [],
+      events: data.events || [],
+      errors: data.errors || [],
+      vitals: data.vitals || [],
+      annotations: data.annotations || [],
+    };
   } catch {
-    return { pageViews: [], events: [] };
+    return { pageViews: [], events: [], errors: [], vitals: [], annotations: [] };
   }
 }
 
 function safeSave(data: AnalyticsData): void {
   if (typeof window === 'undefined') return;
   try {
-    if (data.pageViews.length > MAX_ENTRIES) {
-      data.pageViews = data.pageViews.slice(-MAX_ENTRIES);
-    }
-    if (data.events.length > MAX_ENTRIES) {
-      data.events = data.events.slice(-MAX_ENTRIES);
-    }
+    if (data.pageViews.length > MAX_ENTRIES) data.pageViews = data.pageViews.slice(-MAX_ENTRIES);
+    if (data.events.length > MAX_ENTRIES) data.events = data.events.slice(-MAX_ENTRIES);
+    if (data.errors.length > MAX_ENTRIES) data.errors = data.errors.slice(-MAX_ENTRIES);
+    if (data.vitals.length > MAX_ENTRIES) data.vitals = data.vitals.slice(-MAX_ENTRIES);
+    if (data.annotations.length > 500) data.annotations = data.annotations.slice(-500);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
-    // storage full or unavailable
+    // storage full
   }
 }
 
@@ -91,9 +103,7 @@ function getOsName(): string {
 
 function getScreenSize(): string {
   if (typeof window === 'undefined') return '';
-  const w = window.screen.width;
-  const h = window.screen.height;
-  return `${w}x${h}`;
+  return `${window.screen.width}x${window.screen.height}`;
 }
 
 function getLanguage(): string {
@@ -138,7 +148,6 @@ export function trackPageView(path: string, referrer: string): void {
   data.pageViews.push(pageView);
   safeSave(data);
 
-  // Update duration of previous page view in same session
   if (data.pageViews.length >= 2) {
     const prev = data.pageViews[data.pageViews.length - 2];
     if (prev.duration === 0) {
@@ -161,25 +170,70 @@ export function trackEvent(name: string, properties?: Record<string, string | nu
   safeSave(data);
 }
 
+export function captureError(message: string, stack?: string): void {
+  if (typeof window === 'undefined') return;
+  const data = safeLoad();
+  const error: ScriptError = {
+    id: generateId(),
+    message,
+    stack: stack?.slice(0, 500),
+    path: window.location.pathname,
+    timestamp: Date.now(),
+  };
+  data.errors.push(error);
+  safeSave(data);
+}
+
+export function trackWebVital(name: WebVital['name'], value: number): void {
+  if (typeof window === 'undefined') return;
+  const data = safeLoad();
+  const vital: WebVital = {
+    id: generateId(),
+    name,
+    value: Math.round(value * 100) / 100,
+    path: window.location.pathname,
+    timestamp: Date.now(),
+  };
+  data.vitals.push(vital);
+  safeSave(data);
+}
+
+export function addAnnotation(note: string): void {
+  if (typeof window === 'undefined') return;
+  const data = safeLoad();
+  const now = Date.now();
+  const annotation: Annotation = {
+    id: generateId(),
+    date: new Date().toISOString().split('T')[0]!,
+    note,
+    timestamp: now,
+  };
+  data.annotations.push(annotation);
+  safeSave(data);
+}
+
+export function removeAnnotation(id: string): void {
+  if (typeof window === 'undefined') return;
+  const data = safeLoad();
+  data.annotations = data.annotations.filter((a) => a.id !== id);
+  safeSave(data);
+}
+
 // --- Query API ---
 
 export function getData(): AnalyticsData {
   return safeLoad();
 }
 
-/** 当前在线人数（最近 5 分钟活跃） */
 export function getCurrentVisitors(): number {
   const data = safeLoad();
   const fiveMinAgo = Date.now() - 5 * 60 * 1000;
   const recent = data.pageViews.filter((v) => v.timestamp >= fiveMinAgo);
-  // unique by referrer+path+day approximation
-  const unique = new Set(recent.map((v) => `${v.referrer}-${v.path}-${new Date(v.timestamp).toDateString()}`));
-  return unique.size;
+  return new Set(recent.map((v) => `${v.referrer}-${v.path}-${new Date(v.timestamp).toDateString()}`)).size;
 }
 
-export function getMetricSummary(days: number = 30): MetricSummary {
+function computeMetrics(cutoff: number): Omit<MetricSummary, 'currentVisitors'> {
   const data = safeLoad();
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
 
   const uniqueVisitors = new Set(
@@ -188,10 +242,8 @@ export function getMetricSummary(days: number = 30): MetricSummary {
   const visits = new Set(views.map((v) => new Date(v.timestamp).toDateString())).size;
   const totalPageViews = views.length;
 
-  const avgDuration =
-    views.length > 0 ? views.reduce((sum, v) => sum + v.duration, 0) / views.length : 0;
+  const avgDuration = views.length > 0 ? views.reduce((sum, v) => sum + v.duration, 0) / views.length : 0;
 
-  // Bounce rate: single-page sessions / total sessions (by day)
   const pathByDay = new Map<string, Set<string>>();
   views.forEach((v) => {
     const day = new Date(v.timestamp).toDateString();
@@ -207,7 +259,34 @@ export function getMetricSummary(days: number = 30): MetricSummary {
     pageViews: totalPageViews,
     bounceRate: Math.round(bounceRate * 10) / 10,
     avgDuration: Math.round(avgDuration / 1000),
-    currentVisitors: getCurrentVisitors(),
+  };
+}
+
+export function getMetricSummary(days: number = 30): MetricSummary {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  return { ...computeMetrics(cutoff), currentVisitors: getCurrentVisitors() };
+}
+
+/** 与上一周期对比，返回增长率（百分比，正值/负值） */
+export function getComparison(days: number = 30): MetricComparison {
+  const now = Date.now();
+  const currentCutoff = now - days * 24 * 60 * 60 * 1000;
+  const prevCutoff = now - days * 2 * 24 * 60 * 60 * 1000;
+
+  const current = computeMetrics(currentCutoff);
+  const prev = computeMetrics(prevCutoff);
+
+  const pct = (curr: number, prevVal: number) => {
+    if (prevVal === 0) return curr > 0 ? 100 : 0;
+    return Math.round(((curr - prevVal) / prevVal) * 1000) / 10;
+  };
+
+  return {
+    visitors: pct(current.visitors, prev.visitors),
+    pageViews: pct(current.pageViews, prev.pageViews),
+    visits: pct(current.visits, prev.visits),
+    bounceRate: pct(current.bounceRate, prev.bounceRate),
+    avgDuration: pct(current.avgDuration, prev.avgDuration),
   };
 }
 
@@ -217,27 +296,18 @@ export function getTimeSeries(days: number = 30): TimeSeriesPoint[] {
 
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = date.toISOString().split('T')[0]!;
     const dayStart = new Date(dateStr).getTime();
     const dayEnd = dayStart + 24 * 60 * 60 * 1000;
 
-    const dayViews = data.pageViews.filter(
-      (v) => v.timestamp >= dayStart && v.timestamp < dayEnd
-    );
-
+    const dayViews = data.pageViews.filter((v) => v.timestamp >= dayStart && v.timestamp < dayEnd);
     const uniqueVisitors = new Set(dayViews.map((v) => `${v.referrer}-${v.path}`)).size;
 
-    result.push({
-      date: dateStr,
-      visitors: uniqueVisitors,
-      pageViews: dayViews.length,
-    });
+    result.push({ date: dateStr, visitors: uniqueVisitors, pageViews: dayViews.length });
   }
-
   return result;
 }
 
-/** 实时流量：最近 30 分钟，按分钟分桶 */
 export function getRealtimeSeries(minutes: number = 30): RealtimePoint[] {
   const data = safeLoad();
   const now = Date.now();
@@ -246,22 +316,15 @@ export function getRealtimeSeries(minutes: number = 30): RealtimePoint[] {
   for (let i = minutes - 1; i >= 0; i--) {
     const minuteStart = now - i * 60 * 1000;
     const minuteEnd = minuteStart + 60 * 1000;
-    const label = new Date(minuteStart).toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const label = new Date(minuteStart).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
 
-    const bucket = data.pageViews.filter(
-      (v) => v.timestamp >= minuteStart && v.timestamp < minuteEnd
-    );
-
+    const bucket = data.pageViews.filter((v) => v.timestamp >= minuteStart && v.timestamp < minuteEnd);
     result.push({
       minute: label,
       visitors: new Set(bucket.map((v) => `${v.referrer}-${v.path}`)).size,
       pageViews: bucket.length,
     });
   }
-
   return result;
 }
 
@@ -271,11 +334,8 @@ export function getTopPages(days: number = 30, limit: number = 10): TopPage[] {
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
 
   const pageMap = new Map<string, { pageViews: number; visitors: Set<string>; totalDuration: number }>();
-
   views.forEach((v) => {
-    if (!pageMap.has(v.path)) {
-      pageMap.set(v.path, { pageViews: 0, visitors: new Set(), totalDuration: 0 });
-    }
+    if (!pageMap.has(v.path)) pageMap.set(v.path, { pageViews: 0, visitors: new Set(), totalDuration: 0 });
     const entry = pageMap.get(v.path)!;
     entry.pageViews++;
     entry.visitors.add(v.referrer);
@@ -317,29 +377,17 @@ export function getDeviceBreakdown(days: number = 30): DeviceBreakdown[] {
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
   const counts: Record<string, number> = { desktop: 0, mobile: 0, tablet: 0 };
-  views.forEach((v) => {
-    counts[v.device || 'desktop']++;
-  });
-
-  return (Object.entries(counts) as [DeviceBreakdown['type'], number][]).map(([type, count]) => ({
-    type,
-    count,
-  }));
+  views.forEach((v) => { counts[v.device || 'desktop']++; });
+  return (Object.entries(counts) as [DeviceBreakdown['type'], number][]).map(([type, count]) => ({ type, count }));
 }
 
 export function getBrowserBreakdown(days: number = 30, limit: number = 5): BrowserBreakdown[] {
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
   const counts = new Map<string, number>();
-  views.forEach((v) => {
-    const b = v.browser || 'Other';
-    counts.set(b, (counts.get(b) || 0) + 1);
-  });
-
+  views.forEach((v) => { const b = v.browser || 'Other'; counts.set(b, (counts.get(b) || 0) + 1); });
   return Array.from(counts.entries())
     .map(([browser, count]) => ({ browser, count }))
     .sort((a, b) => b.count - a.count)
@@ -350,13 +398,8 @@ export function getOsBreakdown(days: number = 30, limit: number = 5): OsBreakdow
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
   const counts = new Map<string, number>();
-  views.forEach((v) => {
-    const os = v.os || 'Other';
-    counts.set(os, (counts.get(os) || 0) + 1);
-  });
-
+  views.forEach((v) => { const os = v.os || 'Other'; counts.set(os, (counts.get(os) || 0) + 1); });
   return Array.from(counts.entries())
     .map(([os, count]) => ({ os, count }))
     .sort((a, b) => b.count - a.count)
@@ -367,13 +410,8 @@ export function getScreenBreakdown(days: number = 30, limit: number = 8): Screen
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
   const counts = new Map<string, number>();
-  views.forEach((v) => {
-    const s = v.screen || 'unknown';
-    counts.set(s, (counts.get(s) || 0) + 1);
-  });
-
+  views.forEach((v) => { const s = v.screen || 'unknown'; counts.set(s, (counts.get(s) || 0) + 1); });
   return Array.from(counts.entries())
     .map(([resolution, count]) => ({ resolution, count }))
     .sort((a, b) => b.count - a.count)
@@ -384,13 +422,8 @@ export function getLanguageBreakdown(days: number = 30, limit: number = 5): Lang
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
   const counts = new Map<string, number>();
-  views.forEach((v) => {
-    const lang = v.language ? v.language.split('-')[0] : 'unknown';
-    counts.set(lang, (counts.get(lang) || 0) + 1);
-  });
-
+  views.forEach((v) => { const lang = v.language ? v.language.split('-')[0] : 'unknown'; counts.set(lang, (counts.get(lang) || 0) + 1); });
   return Array.from(counts.entries())
     .map(([language, count]) => ({ language, count }))
     .sort((a, b) => b.count - a.count)
@@ -401,7 +434,6 @@ export function getUtmSources(days: number = 30, limit: number = 10): UtmSourceB
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff && v.utmSource);
-
   const map = new Map<string, { visitors: Set<string>; pageViews: number }>();
   views.forEach((v) => {
     const s = v.utmSource!;
@@ -410,7 +442,6 @@ export function getUtmSources(days: number = 30, limit: number = 10): UtmSourceB
     entry.pageViews++;
     entry.visitors.add(v.path);
   });
-
   return Array.from(map.entries())
     .map(([source, stats]) => ({ source, visitors: stats.visitors.size, pageViews: stats.pageViews }))
     .sort((a, b) => b.pageViews - a.pageViews)
@@ -421,14 +452,8 @@ export function getUtmMediums(days: number = 30, limit: number = 10): UtmMediumB
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff && v.utmMedium);
-
   const map = new Map<string, Set<string>>();
-  views.forEach((v) => {
-    const m = v.utmMedium!;
-    if (!map.has(m)) map.set(m, new Set());
-    map.get(m)!.add(v.path);
-  });
-
+  views.forEach((v) => { const m = v.utmMedium!; if (!map.has(m)) map.set(m, new Set()); map.get(m)!.add(v.path); });
   return Array.from(map.entries())
     .map(([medium, visitors]) => ({ medium, visitors: visitors.size }))
     .sort((a, b) => b.visitors - a.visitors)
@@ -439,14 +464,8 @@ export function getUtmCampaigns(days: number = 30, limit: number = 10): UtmCampa
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff && v.utmCampaign);
-
   const map = new Map<string, Set<string>>();
-  views.forEach((v) => {
-    const c = v.utmCampaign!;
-    if (!map.has(c)) map.set(c, new Set());
-    map.get(c)!.add(v.path);
-  });
-
+  views.forEach((v) => { const c = v.utmCampaign!; if (!map.has(c)) map.set(c, new Set()); map.get(c)!.add(v.path); });
   return Array.from(map.entries())
     .map(([campaign, visitors]) => ({ campaign, visitors: visitors.size }))
     .sort((a, b) => b.visitors - a.visitors)
@@ -457,12 +476,8 @@ export function getEvents(days: number = 30, limit: number = 10): EventSummary[]
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const events = data.events.filter((e) => e.timestamp >= cutoff);
-
   const counts = new Map<string, number>();
-  events.forEach((e) => {
-    counts.set(e.name, (counts.get(e.name) || 0) + 1);
-  });
-
+  events.forEach((e) => { counts.set(e.name, (counts.get(e.name) || 0) + 1); });
   return Array.from(counts.entries())
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count)
@@ -473,8 +488,6 @@ export function getSessions(days: number = 30, limit: number = 10): SessionRecor
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
-  // Group by date+referrer as rough session ID
   const sessions = new Map<string, PageView[]>();
   views.forEach((v) => {
     const day = new Date(v.timestamp).toDateString();
@@ -482,12 +495,11 @@ export function getSessions(days: number = 30, limit: number = 10): SessionRecor
     if (!sessions.has(key)) sessions.set(key, []);
     sessions.get(key)!.push(v);
   });
-
   return Array.from(sessions.entries())
     .map(([key, pages]) => {
       const sorted = pages.sort((a, b) => a.timestamp - b.timestamp);
-      const first = sorted[0];
-      const last = sorted[sorted.length - 1];
+      const first = sorted[0]!;
+      const last = sorted[sorted.length - 1]!;
       return {
         id: key,
         path: first.path,
@@ -504,29 +516,56 @@ export function getSessions(days: number = 30, limit: number = 10): SessionRecor
     .slice(0, limit);
 }
 
-/** 每周 x 每小时热力图 */
 export function getWeekdayHeatmap(days: number = 90): WeekdayHeatmap[] {
   const data = safeLoad();
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
   const views = data.pageViews.filter((v) => v.timestamp >= cutoff);
-
-  // 7 days x 24 hours grid
   const grid: WeekdayHeatmap[] = [];
   for (let d = 0; d < 7; d++) {
-    for (let h = 0; h < 24; h++) {
-      grid.push({ day: d, hour: h, count: 0 });
-    }
+    for (let h = 0; h < 24; h++) grid.push({ day: d, hour: h, count: 0 });
   }
-
   views.forEach((v) => {
     const date = new Date(v.timestamp);
-    const day = date.getDay();
-    const hour = date.getHours();
-    const entry = grid[day * 24 + hour];
+    const entry = grid[date.getDay() * 24 + date.getHours()];
     if (entry) entry.count++;
   });
-
   return grid;
+}
+
+export function getVitalsSummary(days: number = 30): VitalSummary[] {
+  const data = safeLoad();
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const vitals = data.vitals.filter((v) => v.timestamp >= cutoff);
+  const names: WebVital['name'][] = ['LCP', 'CLS', 'INP', 'FCP', 'TTFB'];
+
+  return names.map((name) => {
+    const values = vitals.filter((v) => v.name === name).map((v) => v.value).sort((a, b) => a - b);
+    if (values.length === 0) return { name, avg: 0, p75: 0 };
+    const avg = values.reduce((s, v) => s + v, 0) / values.length;
+    const p75 = values[Math.floor(values.length * 0.75)]!;
+    return { name, avg: Math.round(avg * 100) / 100, p75: Math.round(p75 * 100) / 100 };
+  });
+}
+
+export function getErrorSummary(days: number = 30, limit: number = 10): ErrorSummary[] {
+  const data = safeLoad();
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const errors = data.errors.filter((e) => e.timestamp >= cutoff);
+  const map = new Map<string, { count: number; lastSeen: number }>();
+  errors.forEach((e) => {
+    if (!map.has(e.message)) map.set(e.message, { count: 0, lastSeen: 0 });
+    const entry = map.get(e.message)!;
+    entry.count++;
+    if (e.timestamp > entry.lastSeen) entry.lastSeen = e.timestamp;
+  });
+  return Array.from(map.entries())
+    .map(([message, stats]) => ({ message, count: stats.count, lastSeen: stats.lastSeen }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
+
+export function getAnnotations(): Annotation[] {
+  return safeLoad().annotations.sort((a, b) => b.timestamp - a.timestamp);
 }
 
 export function clearData(): void {
