@@ -24,6 +24,17 @@ export const SITE_ANALYTICS_DOMAINS = `${SITE_HOSTNAME},${SITE_DOMAIN}`;
  * 而 pwa.ts 会被 src/app/sw.ts 用 esbuild 单独打包——SW 里没有 process.env，
  * 一旦在此读环境变量，在浏览器里就是 ReferenceError。
  * CSP 白名单与 SW 直连清单都从这一个常量派生，换地址只改这一行。
+ *
+ * 目标实例（火山引擎托管的 Supabase，cn-beijing）：
+ *   https://br-happy-cow-d72f3970.supabase.aidap-global.cn-beijing.volces.com
+ * 域名字段没有对 .supabase.co 做任何硬编码（deployment.ts 只看 SITE_ANALYTICS_SERVER_ENABLED），
+ * 所以换成这个托管域不需改动任何判定逻辑，只需在下面填两行。
+ *
+ * 打开前必须先确认两件事，否则不要填：
+ *  1) 实例是否开放 /functions/v1（Deno Edge Functions）——写入端就是它，
+ *     只有 /rest/v1 + /auth/v1 的话采集就跑不起来；
+ *  2) anon key 拿到并填到 SITE_ANALYTICS_ANON_KEY。
+ * 两件都齐再把 SERVER 设为 `${上面地址}/functions/v1/analytics`。
  */
 export const SITE_ANALYTICS_SERVER = '';
 
