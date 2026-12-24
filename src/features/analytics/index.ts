@@ -8,6 +8,8 @@ export {
   trackWebVital,
   addAnnotation,
   removeAnnotation,
+  exportData,
+  importData,
   getData,
   getMetricSummary,
   getComparison,
