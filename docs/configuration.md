@@ -57,7 +57,9 @@
 | `main.yml`（Pages 部署） | Environment `pages-build` | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
 
-> 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。前提是仓库规则集（Settings → Rules）里的 `main` 保持**已禁用** —— 内置 Actions App 无法加入规则集的 bypass 名单（UI 无此项，API 报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`），规则集一旦重新启用，回写那份提交就会被拒。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用，可以删除。
+> 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
+>
+> 如果将来想重建 `main` 的保护，必须同时改回写方式（换成 PAT，或把 Actions 以带 bypass 权限的身份接入），否则发版会卡在「回写版本号」那一步；同理，只要有人重新启用一条会拦住直推的规则集，`publish.yml` 就会红。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
 
 ## 站点配置模块（`src/config/site/`）
 

@@ -14,6 +14,8 @@
 | 没声音 / 自动切歌 | `public/music/audio/` 下文件是否存在、格式是否被浏览器支持（推荐 mp3 / m4a）；缺失时会提示并跳过 |
 | 歌词不显示 | `public/music/lyrics/<id>.lrc` 是否与曲目 ID 同名、是否为有效 LRC |
 | 页面控制台报 CSP 拦截 | 新加的跨域资源要先进 `SITE_PWA.csp`（或留言 Webhook 的 `CONTACT_WEBHOOK_ORIGIN`），再重新构建；`meta` 形态的 CSP 不认 `frame-ancestors`，别往那里写 |
+| 发版在「回写版本号」失败 | `main` 上又出现了拦住直推的规则集，而回写用的是内置 `GITHUB_TOKEN`（原规则集已删除，此前一直靠「没有规则集」跑通）。要么删掉 / 停用该规则集，要么把回写换成 PAT 或接入带 bypass 权限的身份 |
+| 打赏二维码扫不出收银台 / 收银台 404 | 聚合收款码链接失效或被平台换过：改 `src/config/site/donation.ts` 默认值，或用 `NEXT_PUBLIC_DONATION_PAY_URL` 覆盖；构建期求值，改完要重新部署 |
 
 ## CDN 缓存与分流
 

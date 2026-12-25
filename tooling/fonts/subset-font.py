@@ -14,8 +14,15 @@
   src/assets/fonts/douyin-sans-rest.woff2   其余片
   src/styles/index.css                     两条 @font-face 的 unicode-range（--update-css 时改写）
 
-字符来源：默认扫描 `src/` 下的源码与 JSON（先剔掉注释，注释里的字不渲染，不该占首屏），
-外加常用标点、数字、空白与「〇一二三四五六七八九十」。改了文案后重跑本脚本即可。
+字符来源：
+  1) 默认扫描 `src/` 下的源码与 JSON（先剔掉注释，注释里的字不渲染，不该占首屏）；
+  2) 本地曲库的**元数据**（`public/music/*.json` 与 `music-source/*/*.json` 的歌名 / 歌手）：
+     曲名显示在首屏的音乐胶囊里，属于「用户数据」，但它是随仓库发布的固定集合，不是运行时
+     才出现的随机文本。漏掉它就会为了两个字（例如「晨光」）触发其余片 —— 实测首访多下
+     728 KB，比整站 JS 还多。歌词（.lrc）不进文案片：它只在用户点开时才渲染。
+  3) 常用标点、数字、空白与「〇一二三四五六七八九十」。
+
+改了文案或曲库后重跑本脚本即可（`--update-css` 连 CSS 的 unicode-range 一起改）。
 
 用法：
   pip install "fonttools==4.69.1" brotli
@@ -38,6 +45,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import io
 import os
 import re
@@ -51,6 +59,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
 SRC_DIR = os.path.join(REPO, "src")
+PUBLIC_DIR = os.path.join(REPO, "public")
+MUSIC_SOURCE_DIR = os.path.join(REPO, "music-source")
+# 首屏会显示、但不是站点文案的「用户数据」元数据（歌名 / 歌手）。歌词不进，理由见文档字符串。
+FIRST_SCREEN_DATA_GLOBS = (
+    os.path.join(PUBLIC_DIR, "music", "*.json"),
+    os.path.join(MUSIC_SOURCE_DIR, "*", "*.json"),
+)
 FONT_DIR = os.path.join(REPO, "src", "assets", "fonts")
 SRC_TTF = os.path.join(FONT_DIR, "douyin-sans.ttf")
 COPY_WOFF2 = os.path.join(FONT_DIR, "douyin-sans-copy.woff2")
@@ -137,6 +152,13 @@ def collect_chars(extra_files: list[str]) -> set[str]:
             try:
                 with io.open(path, encoding="utf-8") as fh:
                     chars |= set(strip_comments(fh.read(), ext))
+            except (UnicodeDecodeError, OSError):
+                continue
+    for pattern in FIRST_SCREEN_DATA_GLOBS:
+        for path in sorted(glob.glob(pattern)):
+            try:
+                with io.open(path, encoding="utf-8") as fh:
+                    chars |= set(fh.read())
             except (UnicodeDecodeError, OSError):
                 continue
     for path in extra_files:

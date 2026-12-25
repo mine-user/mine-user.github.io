@@ -25,7 +25,7 @@
 | 形态 | Next.js 16 App Router 纯静态导出（`output: 'export'`）+ 可安装 PWA（iOS 主屏 / 桌面 WCO） |
 | 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，境内走火山 DCDN）· `mine-user.github.io`（301 跳到自定义域名） |
 | 镜像 | [gitee.com/mine-user/mine-user](https://gitee.com/mine-user/mine-user)（同步可能滞后，以 GitHub 为准） |
-| 交付 | GitHub Actions 负责静态部署、DCDN 刷新与自动发版；`main` 受规则集保护（走 PR、线性历史、签名提交、CodeQL） |
+| 交付 | GitHub Actions 负责静态部署、DCDN 刷新与自动发版；`main` 没有任何规则集 / 分支保护，走 PR 与线性历史靠约定，真正的门禁在 `publish.yml` 发包前的 `type:check` → `lint` → `build` |
 | 授权 | 代码 AGPL-3.0-only，内容 CC BY-NC 4.0，`src/vendor` 保留上游许可 |
 
 ## 能力一览
@@ -146,7 +146,7 @@ DCDN 里两处配置分工不同，配反了就等于没配：
 
 1. 响应头是域名级、整站生效：控制台只有「操作类型 / 名称 / 取值类型 / 取值 / 跨域校验」五列，没有路径或后缀条件，而 DCDN 也没有按路径下发响应头的入口。
 2. 缓存规则的「强制缓存」只改边缘的过期时间，**不改写给浏览器的响应头**：关掉响应头之后，`/_next/static/**` 返回的仍是 Pages 下发的 `Cache-Control: max-age=600`（拿带参数的 URL 绕开缓存键实测确认）。
-3. 火山边缘**不做条件回源**：带 `If-None-Match` / `If-Modified-Since` 的请求依然回 `200` 全量，不是 `304`。所以「`no-cache` + 删 `ETag`」换不来零字节重验证，只换来全站零浏览器缓存——首页 47 KB HTML 加全部 `_next/static`（未压缩合计约 6.3 MB）每次导航全量重下。
+3. 火山边缘**不做条件回源**：带 `If-None-Match` / `If-Modified-Since` 的请求依然回 `200` 全量，不是 `304`。所以「`no-cache` + 删 `ETag`」换不来零字节重验证，只换来全站零浏览器缓存——首页 HTML（约 57 KB）与首屏引用的 15 个 ESM chunk 加 CSS（未压缩约 0.7 MB、gzip 后约 0.21 MB）每次访问都要重下，`_next/static` 里的字体、图标与 Live2D 模型（整目录未压缩合计约 8.5 MB）也失去浏览器缓存，全压在 DCDN 边缘命中上。
 
 关掉之后两侧的真实行为：
 
@@ -185,10 +185,12 @@ HTML 边缘不缓存、浏览器侧只缓存 10 分钟，发版后不需要靠�
 ```bash
 # HTML：期望 cache-control: max-age=600，且带 etag
 curl -sI https://www.zhang-wentao.tech/ | grep -iE "cache-control|etag"
-# 静态资源：同样 max-age=600 + etag，且边缘命中（desc=HIT、edge;dur=0）
-curl -sI https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js | grep -iE "cache-control|etag|server-timing"
+# 静态资源：chunk 文件名带内容哈希、每次构建都会变，所以先从首页 HTML 里取一个
+CHUNK=$(curl -s https://www.zhang-wentao.tech/ | grep -o '/_next/static/chunks/[^"]*\.js' | head -1)
+# 期望同样 max-age=600 + etag，且边缘命中（desc=HIT、edge;dur=0）
+curl -sI "https://www.zhang-wentao.tech${CHUNK}" | grep -iE "cache-control|etag|server-timing"
 # 自证响应头没被改写：带参数绕开缓存键，取到的是源站那份
-curl -sI "https://www.zhang-wentao.tech/_next/static/chunks/turbopack-2lihmh2pdnr2x.js?cb=$(date +%s)" | grep -iE "cache-control|etag"
+curl -sI "https://www.zhang-wentao.tech${CHUNK}?cb=$(date +%s)" | grep -iE "cache-control|etag"
 # 境内确实走 DCDN
 curl -sI https://www.zhang-wentao.tech/ | grep -i "^server"
 ```
@@ -216,7 +218,7 @@ docs/                  配置、部署、模块与排障文档
 ## 质量与协作
 
 - **门禁**：`type:check` → `lint` → `build`，发版工作流在发包前跑一遍，失败不会白烧一个版本号。
-- **分支保护**：`main` 受规则集约束（走 PR、线性历史、签名提交、CodeQL、部署检查），合入即触发部署与发版。
+- **分支保护**：`main` 目前**没有**规则集 / 分支保护（原规则集已删除，这样内置 `GITHUB_TOKEN` 才能回写版本号）。走 PR、线性历史、签名提交全靠自觉；真正拦住坏提交的是 `publish.yml` 发包前跑的门禁，合入 `main` 即触发部署与发版。
 - **依赖**：Dependabot 每周一 09:00（Asia/Shanghai）提 PR，次版本与补丁合并成一个 PR；`next` / `react` 的主版本留人工升级。
 - **提交与 PR**：PR 模板要求填写影响面（部署配置 / PWA 视口 / 依赖）与回滚方式；issue 走表单，安全问题走私密渠道。
 - **安全**：漏洞报告流程与响应时限见 [SECURITY.md](SECURITY.md)，不要开公开 issue。
