@@ -1,5 +1,6 @@
 /**
- * 浏览器支持判定（服务端检测，供 src/proxy.ts 调用）。
+ * 浏览器支持判定（首帧脚本 src/scripts/browser-check.js 的内联实现与此保持一致；
+ * 静态托管没有服务端拦截通道）。
  *
  * 最低版本基线来自 src/config/site 的 SITE_BROWSER_MINIMUMS，
  * 与 package.json 的 browserslist 保持一致；改基线时两处一起改。

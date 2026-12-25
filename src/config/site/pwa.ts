@@ -3,7 +3,7 @@
  * PWA / Service Worker 配置：路径、主题色、注册行为、生命周期与 SW CSP 白名单。
  * SW 源码由 esbuild 单独编译，只能通过相对路径引用本文件——这里必须保持
  * 零静态资源 import、零 process.env 读取；manifest 的图标与截图见 ./assets.ts。
- * 部署形态判断（是否静态导出）由消费方自行完成，见 pwa-registration.tsx。
+ * 站点只有 GitHub Pages 静态托管一种形态，注册行为见 pwa-registration.tsx。
  */
 export const SITE_PWA = {
   /** manifest 的 theme_color / background_color */
@@ -11,20 +11,19 @@ export const SITE_PWA = {
   /** Safari 顶部工具栏着色 */
   browserThemeColor: '#1d1e20',
 
-  /** SW 源码路径（相对仓库根目录）与对外脚本地址 */
+  /** SW 源码路径（相对仓库根目录） */
   swSrc: 'src/app/sw.ts',
-  swUrl: '/service-worker/sw.js',
   /**
-   * 静态导出（GitHub Pages）版的注册脚本地址：站点根副本（CI 把
-   * out/service-worker/sw.js 复制到 out/sw.js）。Serwist route 产物位于
-   * /service-worker/ 子目录，静态托管会剥离其 Service-Worker-Allowed: /
-   * 响应头，浏览器据此把脚本最大作用域限制为 /service-worker/，注册
-   * scope '/' 必然被拒（SecurityError）；副本位于站点根，作用域不受限。
-   * 主站（Vercel，可自定义响应头）不启用此地址，保持 swUrl 原值。
+   * 注册脚本地址：站点根副本（CI 把 out/service-worker/sw.js 复制到 out/sw.js）。
+   * Serwist route 产物位于 /service-worker/ 子目录，静态托管会剥离其
+   * Service-Worker-Allowed: / 响应头，浏览器据此把脚本最大作用域限制为
+   * /service-worker/，注册 scope '/' 必然被拒（SecurityError）；副本位于站点根，
+   * 作用域不受限。
    * 注意：本文件被 sw.ts（esbuild 单独编译，读不到 process.env）引用，
-   * 必须保持零环境变量读取；部署形态的实际判定在 pwa-registration.tsx。
+   * 必须保持零环境变量读取。
    */
   staticExportSwUrl: '/sw.js',
+  /** 作用域：站点根（含子路径部署时的 basePath，由消费方拼接） */
   scope: '/',
   /**
    * 文档请求离线且无缓存时的兜底页。路由目录为 src/app/offline-fallback.html，
@@ -52,11 +51,10 @@ export const SITE_PWA = {
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  apiPrefix: '/api/',
 
   /**
-   * CSP 跨域白名单的单一数据源：next.config.ts 据此分别生成页面 CSP 与 SW CSP，
-   * 避免两处手写重复导致漂移。按用途分档，页面与 SW 各取所需：
+   * CSP 跨域白名单的单一数据源：src/lib/csp.ts 据此组装页面 CSP，
+   * 避免两处手写重复导致漂移。按用途分档：
    *  - script / frame：页面加载 <script> 与 iframe 需要的来源；
    *  - connectShared：页面与 SW 都要 fetch 的来源；
    *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）。

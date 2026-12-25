@@ -22,9 +22,8 @@ function publicUrl(url: string): string {
  *
  * 路由目录为 browser-unsupported.html，规范地址 /browser-unsupported.html（Route Handler，无尾斜杠），
  * 与 SITE_BROWSER_UNSUPPORTED_PATH 一致。
- * 由两处链路跳入（路径需保持一致）：
- *  - src/proxy.ts        服务端按 UA 拦截页面导航
- *  - src/scripts/browser-check.js        客户端语法能力兜底
+ * 跳入链路（静态托管没有服务端拦截通道，唯一的入口是首帧脚本）：
+ *  - src/scripts/browser-check.js        按 UA 与语法能力兜底跳转
  *
  * 注意：下方「支持的最低版本」文案需与 src/config/site 的 SITE_BROWSER_MINIMUMS
  * 保持一致（本页不引用运行时配置）。
@@ -39,7 +38,7 @@ const UNSUPPORTED_HTML = `<!doctype html>
     <meta name="color-scheme" content="dark" />
     <title>浏览器版本过低 · 张文涛</title>
     <style>
-      /* 与主站统一使用抖音美好体，URL 由构建期的 ?url 注入。 */
+      /* 与首页统一使用抖音美好体，URL 由构建期的 ?url 注入。 */
       @font-face {
         font-family: 'Douyin Sans';
         font-style: normal;

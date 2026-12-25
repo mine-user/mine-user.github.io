@@ -1,19 +1,13 @@
 import type { ContactInput } from './schema';
-import type { ApiErrorBody, ContactResponse } from './types';
-import {
-  CONTACT_WEBHOOK_SECRET,
-  CONTACT_WEBHOOK_URL,
-  IS_PAGES_DEPLOY,
-  SITE_NAME,
-  SITE_URL,
-} from '@/config/site';
+import type { ContactResponse } from './types';
+import { CONTACT_WEBHOOK_SECRET, CONTACT_WEBHOOK_URL, SITE_NAME, SITE_URL } from '@/config/site';
 import {
   buildBotPayload,
   detectProvider,
   isWebhookBodySuccess,
   type NotificationEvent,
   type WebhookProvider,
-} from '@/server/notify/providers';
+} from '@/lib/notify/providers';
 
 export class ContactError extends Error {
   constructor(
@@ -77,9 +71,9 @@ function resolveWebhookError(provider: WebhookProvider, detail: string): string 
 }
 
 /**
- * GitHub Pages 静态托管没有 /api 路由，留言由浏览器直接 POST 到飞书机器人 Webhook。
- * 消息体与主站服务端共用 buildBotPayload（含 toBotSafeText 访客文本消毒），
- * 避免 Pages 版通知格式与主站漂移。
+ * 静态托管没有 /api 路由，留言由浏览器直接 POST 到站长配置的机器人 Webhook
+ * （当前适配飞书自定义机器人：open.feishu.cn 返回 CORS 头，可直连）。
+ * 消息体由 buildBotPayload 统一构造（含 toBotSafeText 访客文本消毒）。
  */
 async function sendContactViaWebhook(input: ContactInput): Promise<ContactResponse> {
   const provider = detectProvider(CONTACT_WEBHOOK_URL);
@@ -144,30 +138,9 @@ async function sendContactViaWebhook(input: ContactInput): Promise<ContactRespon
 }
 
 export async function sendContact(input: ContactInput): Promise<ContactResponse> {
-  // GitHub Pages 静态托管对任何 POST 一律返回 405（即使路径不存在）。
-  // Pages 版配置了直连 Webhook 时由浏览器直接 POST 给站长；未配置时维持旧行为，
-  // 短路抛出明确错误（不发注定失败的请求，联系弹窗的错误态会把 message 展示给访客）。
-  if (IS_PAGES_DEPLOY) {
-    if (CONTACT_WEBHOOK_URL) return sendContactViaWebhook(input);
-    throw new ContactError('留言功能仅在主站可用，请访问正式站点', 503, 'STATIC_HOST');
+  // 没有服务端可以兜底：未配置 Webhook 时直接给出明确原因，不发注定失败的请求。
+  if (!CONTACT_WEBHOOK_URL) {
+    throw new ContactError('留言通道尚未配置，请通过 GitHub 或邮箱联系站长', 503, 'NOT_CONFIGURED');
   }
-
-  const response = await fetch('/api/contact', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const error = (data as ApiErrorBody | null)?.error;
-    throw new ContactError(
-      error?.message ?? '提交失败，请稍后重试',
-      response.status,
-      error?.code,
-    );
-  }
-
-  return data as ContactResponse;
+  return sendContactViaWebhook(input);
 }

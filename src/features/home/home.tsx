@@ -28,11 +28,6 @@ const ContactDialog = lazy(() =>
     default: Component,
   })),
 );
-const DonateDialog = lazy(() =>
-  import('@/features/donate/donate-dialog').then(({ DonateDialog: Component }) => ({
-    default: Component,
-  })),
-);
 
 const Home: React.FC = () => {
   const preloadSkip = useSyncExternalStore(
@@ -41,7 +36,6 @@ const Home: React.FC = () => {
     getPreloadSkipServerSnapshot,
   );
   const [contactOpen, setContactOpen] = useState(false);
-  const [donateOpen, setDonateOpen] = useState(false);
 
   const handleContactOpenChange = (open: boolean) => {
     setContactOpen(open);
@@ -73,9 +67,6 @@ const Home: React.FC = () => {
                 onContactClick={() => {
                   setContactOpen(true);
                 }}
-                onDonateClick={() => {
-                  setDonateOpen(true);
-                }}
               />
             </div>
           </main>
@@ -86,16 +77,6 @@ const Home: React.FC = () => {
             <ContactDialog
               open={contactOpen}
               onOpenChange={handleContactOpenChange}
-            />
-          </Suspense>
-        )}
-        {donateOpen && (
-          <Suspense fallback={null}>
-            <DonateDialog
-              open={donateOpen}
-              onOpenChange={(open) => {
-                setDonateOpen(open);
-              }}
             />
           </Suspense>
         )}
