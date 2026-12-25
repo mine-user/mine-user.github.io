@@ -232,7 +232,7 @@ jobs:
 
       - name: 发布到 GitHub Packages
         # 发上面那份 .tgz：注册表里的内容与被签字节完全一致。
-        # tarball 内 package.json 已带 publishConfig.registry，不必再指目录、也不涉皅 git 状态。
+        # tarball 内 package.json 已带 publishConfig.registry，不必再指目录、也不涉及 git 状态。
         run: npm publish "${{ steps.pack.outputs.tgz }}" --access public
 
       - name: 回写版本号并推分支
