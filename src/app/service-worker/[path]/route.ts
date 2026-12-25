@@ -27,7 +27,7 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
       '.next/static/**/*.{js,css,html,ico,apng,png,avif,jpg,jpeg,jfif,pjpeg,pjp,gif,svg,webp,woff,woff2,json,webmanifest,moc3}',
     ],
     // 离线兜底页为手动条目，不走 modifyURLPrefix / manifestTransforms：
-    // 路由目录 src/app/offline-fallback.html 的规范地址带尾斜杠（主站与 Pages 一致），
+    // 路由目录 src/app/offline-fallback.html 的规范地址带尾斜杠，
     // 直接预缓存规范地址，避免打到 404 或 301 重定向导致 precache 失败。
     additionalPrecacheEntries: [
       {

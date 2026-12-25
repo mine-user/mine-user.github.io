@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 
 type ILinksProps = BasicsProps & {
   onContactClick: () => void;
-  onDonateClick: () => void;
 };
 
 /** 与 .intro-fade 配合：首个 100 ms，之后每个 +40 ms */
@@ -52,7 +51,7 @@ const ActionTrigger: React.FC<ITriggerProps> = ({ Icon, label, iconClassName, st
  * 首屏入口按铮：入场改为逐项 CSS 推进（原先用 motion variants，
  * staggerChildren 0.1 + delayChildren 0.6，元素要等水合才可见）。
  */
-export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick, onDonateClick }) => (
+export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick }) => (
   <div
     className={cn(
       'flex flex-wrap justify-center gap-x-4 gap-y-1 max-sm:w-full max-sm:max-w-[22rem] max-sm:px-2 max-sm:gap-x-1',
@@ -69,19 +68,6 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
             label={label}
             style={itemStyle(i)}
             onClick={onContactClick}
-          />
-        );
-      }
-
-      if (id === 'donate') {
-        return (
-          <ActionTrigger
-            key={i}
-            Icon={Icon}
-            label={label}
-            iconClassName="size-4 text-[#ecf6ff]/85"
-            style={itemStyle(i)}
-            onClick={onDonateClick}
           />
         );
       }

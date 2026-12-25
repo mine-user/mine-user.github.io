@@ -1,4 +1,16 @@
-import { isHttpUrl } from '@/lib/http/url';
+/**
+ * 是否是一个可用的绝对 HTTP(S) 地址。
+ * 只有纯静态站点里的浏览器端与通知适配器会用到，不需要单独的 http 工具模块。
+ */
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || !value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * 通知接收端适配器。

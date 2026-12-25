@@ -6,7 +6,6 @@ import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { SitePreloader } from '@/components/site-preloader';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
 import { SITE_LANG } from '@/config/site';
-import { IS_PAGES_DEPLOY } from '@/config/site/export';
 import { buildPageCsp } from '@/lib/csp';
 
 import './globals.css';
@@ -26,18 +25,16 @@ export default function RootLayout({
       <head>
         {/* 禁止浏览器把页面自动翻译成其他语言，避免中文文案被改写 */}
         <meta name="google" content="notranslate" />
-        {/* GitHub Pages 无法自定义响应头：静态导出版本以 meta 下发 CSP
-            （frame-ancestors 等仅响应头有效的指令被浏览器忽略，故不生成）；
-            主站由 next.config headers() 以响应头下发，两条链路互不影响。
-            以 SITE_BASE_PATH（NEXT_PUBLIC_*，客户端同值）作部署信号，避免
-            服务端/客户端求值不一致导致 hydration 后 meta 被移除。
-            API 全部同源（Pages 版走构建期预生成的静态 JSON），无需放行跨域。 */}
-          {IS_PAGES_DEPLOY && (
-          <meta
-            httpEquiv="Content-Security-Policy"
-            content={buildPageCsp({ allowUpgradeInsecureRequests: true })}
-          />
-        )}
+        {/* 静态托管（GitHub Pages）无法自定义响应头：CSP 只能以 meta 下发
+            （frame-ancestors 等仅响应头有效的指令被浏览器忽略，故不生成）。
+            移出 Vercel 形态后这里无条件输出，客户端/服务端求值一致，
+            hydration 不会改写或移除该标签。 */}
+        <meta
+          httpEquiv="Content-Security-Policy"
+          content={buildPageCsp({ allowUpgradeInsecureRequests: true })}
+        />
+        {/* 点击劫持：frame-ancestors 只能走响应头，静态托管下没有这个通道，
+            站点也不提供被嵌入的场景，故不再单独生成。 */}
         <HeadScripts />
         {/* 新字体由 index.css 的 @font-face 按需加载，font-display: swap
             保证首屏先用回退字体绘制，不做预加载以免拖慢关键资源 */}

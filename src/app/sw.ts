@@ -8,7 +8,7 @@ import type {
   RuntimeCaching,
   SerwistGlobalConfig,
 } from 'serwist';
-import { CacheFirst, ExpirationPlugin, NetworkOnly, Serwist } from 'serwist';
+import { CacheFirst, ExpirationPlugin, Serwist } from 'serwist';
 
 // SW 由 esbuild 单独编译，不能用 tsconfig 路径别名，使用相对路径引入配置。
 import { SITE_PWA } from '../config/site/pwa';
@@ -53,17 +53,6 @@ function matchEntry(
 }
 
 const runtimeCaching: RuntimeCaching[] = [
-  // 支付、留言与状态接口必须实时：放在 defaultCache 之前，避免落入通用 NetworkFirst 缓存。
-  // Pages 版 API 前缀带部署 basePath（__BASE_PATH__）；构建期预生成的静态 JSON
-  // （歌单/歌词/捐赠配置）排除在外，让它们落入 defaultCache 享受离线缓存。
-  {
-    matcher: (options) =>
-      !isMediaRequest(options) &&
-      options.sameOrigin &&
-      options.url.pathname.startsWith(`${__BASE_PATH__}${SITE_PWA.apiPrefix}`) &&
-      !options.url.pathname.endsWith('.json'),
-    handler: new NetworkOnly(),
-  },
   // 带哈希的构建产物（JS chunk / CSS / 字体 / 形象纹理）：缓存优先，命中就不再发请求。
   //
   // 为什么要在 defaultCache 之前插这一条：源站是 GitHub Pages，只能统一发

@@ -4,8 +4,7 @@
 
 ## 影响面
 
-- [ ] 部署配置（`.github/workflows/`、`vercel.json`、`next.config.ts`、Pages 静态导出）
-- [ ] 对外接口（`src/app/api/`：支付、留言、状态查询）
+- [ ] 部署配置（`.github/workflows/`、`next.config.ts`、Pages 静态导出）
 - [ ] PWA / Service Worker / 视口（`src/scripts/`、`src/app/sw.ts`、`src/styles/`）
 - [ ] 依赖版本（`package.json` / `bun.lock`）
 - [ ] 仅文档、注释或仓库配置

@@ -16,7 +16,7 @@ export const dynamic = 'force-static';
  * manifest 的路径字段统一加部署前缀：
  * GitHub Pages 项目站点托管在 /<repo>/ 子路径下，PWA 的 scope / start_url
  * 若仍为根路径 /，安装校验会因 SW scope 不匹配而失败。
- * SITE_BASE_PATH 在主站 / 本地构建为空串（保持 '/' 原值）。
+ * SITE_BASE_PATH 在自定义域名与本地构建时为空串（保持 '/' 原值）。
  */
 const withBase = (path: string) =>
   SITE_BASE_PATH && path.startsWith('/') && !path.startsWith(`${SITE_BASE_PATH}/`)

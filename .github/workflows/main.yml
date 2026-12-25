@@ -4,15 +4,13 @@
 # Source 必须选择「GitHub Actions」，否则 deploy 阶段会报错。
 #
 # 与本项目（bun.lock + package.json 全部脚本基于 bun）对齐：
-#  - 依赖安装使用 bun install --frozen-lockfile（与 vercel.json 一致）；
+#  - 依赖安装使用 bun install --frozen-lockfile；
 #  - 构建执行 bun run build（即 bun run --bun next build）。
 #
-# 说明：GitHub Pages 只能托管静态文件，因此构建前移除 src/app/api/
-# —— 该目录全部为 force-dynamic 路由，与 output: 'export' 不兼容。
-# Pages 版打赏改用站长上传的聚合收款码（纯静态，无需服务端与支付密钥）；
+# 说明：仓库里只有静态站点，没有服务端运行时（无 API 路由 / 中间件 / 响应头），
+# next.config.ts 固定 output: 'export'，产物直接是一次性上传的静态文件。
 # 留言在配置了 NEXT_PUBLIC_CONTACT_WEBHOOK_URL 后由浏览器直连飞书机器人
 # Webhook，详见 README；本地音乐曲库（public/music/）随构建产物打包。
-# 本地 / Vercel 构建不受此步骤影响（主站保留官方收银台）。
 #
 # 供应链证明（artifact attestation）：构建结束后为站点产物签发构建来源证明
 # （SLSA v1 provenance），并把被证明的文件作为工作流产物上传，任何人下载后可用
@@ -51,18 +49,13 @@ jobs:
     # 注意：不要给该 environment 配 required reviewers，否则每次部署需人工批准。
     environment: pages-build
     env:
-      # 开启 next.config.ts 的静态导出开关（output: 'export' + basePath + trailingSlash）
-      NEXT_STATIC_EXPORT: '1'
-      # 部署形态信号（客户端可见）：NEXT_STATIC_EXPORT 不是 NEXT_PUBLIC_*，
-      # 不会内联进客户端 bundle；客户端侧的形态判断（SW 注册走站点根副本）
-      # 用本变量，见 src/config/site/export.ts 的 SITE_DEPLOY。
-      NEXT_PUBLIC_SITE_DEPLOY: pages
       # 站点通过仓库根目录 CNAME 绑定自定义域名 www.zhang-wentao.tech，
       # 正式地址为域名根路径，不带 /<repo>/ 前缀 —— basePath 必须为空串，
       # 否则构建产物内的链接都会多出 /mine-user.github.io/ 一段。
+      # 该变量同时决定 next.config.ts 的 basePath 与客户端侧的 SW / 曲库路径。
       NEXT_PUBLIC_BASE_PATH: ''
-      # —— Pages 版留言直连飞书机器人（会内联进公开 JS，任何访客可提取）——
-      # 未配置时 Pages 版留言保持禁用（前端提示「仅在主站可用」）。
+      # —— 留言直连飞书机器人（会内联进公开 JS，任何访客可提取）——
+      # 未配置时留言入口按「通道未配置」提示。
       # 飞书机器人安全设置建议开启「签名校验」+「自定义关键词」，不要开 IP 白名单
       # （访客 IP 不可控）。Secrets / Variables 二选一配置即可，同名时 Secrets 优先。
       NEXT_PUBLIC_CONTACT_WEBHOOK_URL: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_URL || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_URL }}
@@ -76,7 +69,7 @@ jobs:
       - name: 安装 Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          # 与本地验证及 vercel.json 的 bunVersion 对齐，避免 latest 漂移
+          # 固定版本，避免 latest 漂移
           bun-version: 1.4.5
 
       - name: 缓存 Bun 依赖
@@ -97,9 +90,6 @@ jobs:
 
       - name: 安装依赖
         run: bun install --frozen-lockfile
-
-      - name: 移除服务端 API 路由
-        run: rm -rf src/app/api
 
       - name: 构建（Next.js 静态导出）
         run: bun run build

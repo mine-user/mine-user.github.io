@@ -2,17 +2,15 @@ import { CONTACT_WEBHOOK_ORIGIN, SITE_PWA } from '@/config/site';
 
 /**
  * 页面 CSP 组装的唯一实现，白名单单一来源是 SITE_PWA.csp。
- * 两处消费方：
- *  - next.config headers()：主站（Vercel）以响应头下发，含 frame-ancestors；
- *  - layout.tsx：GitHub Pages（静态导出）无法自定义响应头，
- *    以 <meta http-equiv> 下发 —— frame-ancestors / sandbox / report-uri
- *    在 meta 形态中会被浏览器忽略，故不生成。
+ *
+ * 静态托管（GitHub Pages）无法下发响应头，CSP 只能由 layout.tsx 的
+ * <meta http-equiv> 下发 —— frame-ancestors / sandbox / report-uri 在 meta 形态
+ * 会被浏览器忽略，因此不生成（点击劫持改用 X-Frame-Options 的等效手段：
+ * 站点本身无嵌入需求，且静态托管没有可下发该头的通道）。
  */
 export function buildPageCsp(options?: {
-  /** 是否追加 upgrade-insecure-requests（meta 形态固定追加） */
+  /** 是否追加 upgrade-insecure-requests（仅生产构建需要，本地 http 调试会打断） */
   allowUpgradeInsecureRequests?: boolean;
-  /** 是否包含 frame-ancestors（仅响应头形态有效） */
-  includeFrameAncestors?: boolean;
 }): string {
   const script = SITE_PWA.csp.script.join(' ');
   const connect = [...SITE_PWA.csp.connectShared, CONTACT_WEBHOOK_ORIGIN].filter(Boolean).join(' ');
@@ -20,18 +18,17 @@ export function buildPageCsp(options?: {
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-eval' 'unsafe-inline' ${script}`,
+    `script-src 'self' 'unsafe-eval' 'unsafe-inline' ${script}`.trimEnd(),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' ${connect}`,
+    `connect-src 'self' ${connect}`.trimEnd(),
     "worker-src 'self' blob:",
     frame ? `frame-src ${frame}` : "frame-src 'none'",
     "manifest-src 'self'",
-    ...(options?.includeFrameAncestors ? ["frame-ancestors 'none'"] : []),
-    'base-uri \'self\'',
-    'form-action \'self\'',
+    "base-uri 'self'",
+    "form-action 'self'",
     ...(options?.allowUpgradeInsecureRequests ? ['upgrade-insecure-requests'] : []),
   ].join('; ');
 }

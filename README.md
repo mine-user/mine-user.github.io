@@ -2,7 +2,7 @@
 
 # 张文涛 · 个人主页
 
-**一个能装进手机主屏的个人站点：Live2D 形象、真实支付收银台、本地曲库、境内 CDN 加速，以及一套自动发版的交付流程。**
+**一个能装进手机主屏的个人站点：Live2D 形象、本地曲库、境内 CDN 加速，纯静态托管，配一套自动发版的交付流程。**
 
 [![站点](https://img.shields.io/badge/online-www.zhang--wentao.tech-2ea44f)](https://www.zhang-wentao.tech)
 [![授权](https://img.shields.io/badge/license-AGPL--3.0-1f6feb)](LICENSE)
@@ -18,14 +18,14 @@
 
 ## 项目简介
 
-这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量与真实收款：对外服务的是 GitHub Pages 静态导出（境内访问经火山引擎 DCDN 回源加速），Vercel 只承担 PR 预览与全栈形态的构建验证，每一次合入 `main` 都会自动算版本号、发包并生成 Release。
+这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量：站点是 GitHub Pages 静态导出（境内访问经火山引擎 DCDN 回源加速），没有服务端运行时——没有 API 路由、中间件与响应头，需要「先算再返回」的能力全部改成构建期生成或浏览器端完成；每一次合入 `main` 都会自动算版本号、发包并生成 Release。
 
 | 维度 | 说明 |
 | --- | --- |
-| 形态 | Next.js 16 App Router 全栈站点 + 可安装 PWA（iOS 主屏 / 桌面 WCO） |
+| 形态 | Next.js 16 App Router 纯静态导出（`output: 'export'`）+ 可安装 PWA（iOS 主屏 / 桌面 WCO） |
 | 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，境内走火山 DCDN）· `mine-user.github.io`（301 跳到自定义域名） |
 | 镜像 | [gitee.com/mine-user/mine-user](https://gitee.com/mine-user/mine-user)（同步可能滞后，以 GitHub 为准） |
-| 交付 | GitHub Actions 负责静态部署与自动发版；Vercel 只出 PR 预览；`main` 受规则集保护（走 PR、线性历史、签名提交、CodeQL） |
+| 交付 | GitHub Actions 负责静态部署、DCDN 刷新与自动发版；`main` 受规则集保护（走 PR、线性历史、签名提交、CodeQL） |
 | 授权 | 代码 AGPL-3.0-only，内容 CC BY-NC 4.0，`src/vendor` 保留上游许可 |
 
 ## 能力一览
@@ -33,13 +33,12 @@
 | 能力 | 实现要点 |
 | --- | --- |
 | 首屏形象 | Live2D 看板（WebGL 能力检测 + SDK 动态加载）、视差背景、打字机签名、全局自定义光标、首屏进度圈 |
-| 留言 | react-hook-form + zod 校验，服务端按主机名自适应飞书 / 钉钉 / 企微机器人协议，带限流、蜜罐与失败回退通知 |
-| 打赏 | 对外用聚合收款码（静态版没有服务端回调）；微信支付 APIv3 + 支付宝 RSA2 的收银台代码保留在全栈形态，只在 Vercel 预览里能跑通 |
+| 留言 | react-hook-form + zod 校验 + 蜜罐，浏览器直连机器人 Webhook，按主机名自适应飞书 / 钉钉 / 企微协议 |
 | 音乐胶囊 | 右下角悬浮播放器，只播本地曲库，支持同步 LRC；构建前自动生成清单，不请求任何第三方音乐平台 |
 | PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
 | 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD 结构化数据 |
-| 兼容兜底 | 旧 UA 307 到零 JS 提示页、裸域 308 归一化、浏览器误判可一键放行 |
-| 安全 | 页面 / SW 分层 CSP（静态版经 `meta` 下发）、HSTS 与安全响应头（仅 Vercel 侧）、DCDN 回源鉴权（仅回源 Vercel 时生效）、支付回调验签 |
+| 兼容兜底 | 首帧脚本识别旧 UA 并跳零 JS 提示页，误判可一键放行 |
+| 安全 | CSP 经 `meta` 下发（白名单单一来源 `SITE_PWA.csp`）、自动化依赖与供应链证明（SLSA provenance）、内置 vendor 副本不拉 npm |
 
 ## 技术栈
 
@@ -49,10 +48,9 @@
 | 样式 | Tailwind CSS v4 · tw-animate-css · normalize.css |
 | 交互 | motion · parallax-js · pixi.js（Live2D 渲染）· Radix UI · lucide-react |
 | 表单 | react-hook-form · @hookform/resolvers · zod |
-| 支付 | 微信支付 APIv3 · 支付宝 RSA2 · qrcode |
 | PWA | Serwist（`@serwist/turbopack`） |
-| 运行时 | Bun 1.4.x（`vercel.json` 的 `bunVersion` 锁定，CI 固定 1.4.5） |
-| 部署 | GitHub Pages 静态导出为对外形态 · 火山引擎 DCDN 境内加速 · Vercel 只做 PR 预览（`vercel.json` 仍锁定 `bunVersion`）· GitHub Actions 自动发版 |
+| 运行时 | Bun 1.4.5（CI 固定版本，避免 latest 漂移） |
+| 部署 | GitHub Pages 静态导出（唯一形态）· 火山引擎 DCDN 境内加速 · GitHub Actions 自动发版与 DCDN 刷新 |
 
 ## 快速开始
 
@@ -68,7 +66,7 @@ bun run dev                        # http://localhost:3000
 | 命令 | 作用 |
 | --- | --- |
 | `bun run dev` | 开发服务器（启动前自动导入本地曲库） |
-| `bun run build` / `bun run start` | 生产构建与启动 |
+| `bun run build` | 生产构建（静态导出到 `out/`，产物直接可托管） |
 | `bun run type:check` | `tsc --noEmit` |
 | `bun run lint` / `bun run lint:fix` | ESLint，后者自动修复 |
 | `bun run music:import` | 把 `music-source/` 导入为 `public/music/` 曲库 |
@@ -79,19 +77,18 @@ bun run dev                        # http://localhost:3000
 
 三类配置，边界很硬：
 
-1. **公开站点信息** → `src/config/site/`（域名、文案、备案、打赏档位、PWA、曲库、CDN 约定）。会被客户端引用，**禁止写入任何密钥**。
-2. **服务端密钥** → 环境变量，统一走 `src/config/env.ts`；本地写 `.env.local`，线上配在 Actions Secrets（Pages 构建期注入）或 Vercel 预览环境变量。未配置的渠道自动降级为禁用，不影响其他功能。
-3. **构建期注入** → `NEXT_STATIC_EXPORT`、`NEXT_PUBLIC_SITE_DEPLOY`、`BUILD_ID` 等由工作流注入，用于切换「主站 / 静态版」两种形态。
+1. **公开站点信息** → `src/config/site/`（域名、文案、备案、PWA、曲库）。会被客户端引用，**禁止写入任何密钥**。
+2. **公开的构建期变量** → `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` / `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET` 等，本地写 `.env.local`，线上配在 Actions 的 Environment `pages-build`。这类值会内联进公开 JS，等同公开。
+3. **构建期注入** → `NEXT_PUBLIC_BASE_PATH`、`BUILD_ID` 由工作流注入。
 
-完整字段表（通知 Webhook、Pages 直连、微信 / 支付宝、订单签名、DCDN）：见 **[docs/configuration.md](docs/configuration.md)**。
+站点没有服务端运行时，因此不存在服务端密钥；留言 Webhook 与签名密钥是 `NEXT_PUBLIC_*`，会内联进公开 JS。完整字段表见 **[docs/configuration.md](docs/configuration.md)**。
 
 ## 部署
 
 | 目标 | 形态 | 关键点 |
 | --- | --- | --- |
-| GitHub Pages | 对外形态：静态导出（`main.yml`） | 删掉 `src/app/api` 后 `output: 'export'`；打赏用聚合收款码，留言由浏览器直连 Webhook |
+| GitHub Pages | 唯一形态：静态导出（`main.yml`） | `output: 'export'`；留言由浏览器直连 Webhook，无任何服务端能力 |
 | 火山 DCDN | 境内加速层 | DNS 分线路：境内 CNAME 到 DCDN，**默认线路指向 Pages**（自定义域名证书由 GitHub 托管）；完整配置见下文 [DCDN 配置](#dcdn-配置境内加速) |
-| Vercel | 只做 PR 预览 | `bunVersion: 1.4.x`；不要写 `engines.node`（会覆盖 Bun 运行时） |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
@@ -201,12 +198,11 @@ curl -sI https://www.zhang-wentao.tech/ | grep -i "^server"
 
 ```text
 src/
-  app/                 App Router；api、service-worker、offline-fallback、browser-unsupported 均为路由契约
+  app/                 App Router；service-worker、offline-fallback、browser-unsupported 均为路由契约
   components/          基础 UI 与全局交互（ui、site-interaction）
-  config/              env.ts（服务端密钥唯一入口）· site/（公开配置）· seo/（Metadata 装配）
-  features/            按业务域切分：home、avatar、profile、contact、donate、music、pwa
-  lib/                 http、logger、csp、browser-support 等跨业务工具
-  server/              Webhook 协议适配与去重
+  config/              site/（公开配置）· seo/（Metadata 装配）
+  features/            按业务域切分：home、avatar、profile、contact、music、pwa
+  lib/                 notify（Webhook 协议适配）、csp、logger、browser-support 等跨业务工具
   scripts/             首帧同步与兼容性脚本（构建为带 hash 的静态资源）
   vendor/              内置第三方副本与 Live2D 资源（各自保留上游许可）
 music-source/          本地曲库导入源（每首歌一个子目录）
@@ -221,7 +217,7 @@ docs/                  配置、部署、模块与排障文档
 - **门禁**：`type:check` → `lint` → `build`，发版工作流在发包前跑一遍，失败不会白烧一个版本号。
 - **分支保护**：`main` 受规则集约束（走 PR、线性历史、签名提交、CodeQL、部署检查），合入即触发部署与发版。
 - **依赖**：Dependabot 每周一 09:00（Asia/Shanghai）提 PR，次版本与补丁合并成一个 PR；`next` / `react` 的主版本留人工升级。
-- **提交与 PR**：PR 模板要求填写影响面（部署配置 / 对外接口 / PWA 视口 / 依赖）与回滚方式；issue 走表单，安全问题走私密渠道。
+- **提交与 PR**：PR 模板要求填写影响面（部署配置 / PWA 视口 / 依赖）与回滚方式；issue 走表单，安全问题走私密渠道。
 - **安全**：漏洞报告流程与响应时限见 [SECURITY.md](SECURITY.md)，不要开公开 issue。
 
 ## 文档
@@ -229,15 +225,14 @@ docs/                  配置、部署、模块与排障文档
 | 文档 | 内容 |
 | --- | --- |
 | [docs/configuration.md](docs/configuration.md) | 全量环境变量、Actions Secrets、`src/config/site` 模块表 |
-| [docs/deployment.md](docs/deployment.md) | Pages 对外形态 / Vercel 预览 / 自动发版 / DCDN 与 DNS、上线验证清单 |
-| [docs/modules.md](docs/modules.md) | 留言、打赏、音乐胶囊、PWA 与安全模块的实现细节 |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、Pages 与预览差异、CDN 分流排查表 |
+| [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DCDN 与 DNS、上线验证清单 |
+| [docs/modules.md](docs/modules.md) | 留言、音乐胶囊、PWA 与安全模块的实现细节 |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、CDN 缓存与分流排查表 |
 
 ## 隐私
 
 - 不引入第三方统计或广告脚本；访客数据不落库，留言只经机器人 Webhook 直达。
 - 音乐全部来自仓库内导入的本地曲库，不请求任何三方音乐平台。
-- 打赏只保留完成交易所必需的订单状态，不存储支付凭证。
 
 ## 许可
 
