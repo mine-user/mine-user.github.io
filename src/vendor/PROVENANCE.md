@@ -12,7 +12,7 @@
 | `src/vendor/tailwind-merge/index.ts` | 同上 | — | — | **本项目改写**：只导出 `twMerge`，见文件头注释 |
 | `src/styles/normalize.css` | normalize.css | 8.0.1 | MIT | 仅加 3 行来源注释，正文逐字节一致 |
 | `src/styles/tw-animate.css` | tw-animate-css | 1.3.8 | MIT | 同上 |
-| `src/vendor/radix/` | Radix UI 六组件所需的 38 包闭包（Radix + Floating UI + 滚动锁） | 逐包见 `radix/manifest.json` | MIT / 0BSD（各包 `LICENSE`） | 运行文件原样保留，仅重写包间导入 |
+| `src/vendor/radix/` | Radix UI 四组件所需的 27 包闭包（Radix 运行时依赖 + 滚动锁） | 逐包见 `radix/manifest.json` | MIT / 0BSD（各包 `LICENSE`） | 运行文件原样保留，仅重写包间导入 |
 | `src/vendor/pixi/` | PixiJS 6 的 11 个包，以及 `url` / `earcut` / `eventemitter3` 的运行时和类型闭包，共 36 包 | 逐包见 `pixi/manifest.json` | MIT / ISC / BSD-3-Clause（各包 `LICENSE`） | 保留 ESM、根类型与运行可达的 CJS 文件，重写包间导入 |
 | `src/vendor/motion/` | motion、framer-motion、motion-dom、motion-utils | 逐包见 `motion/manifest.json` | MIT | 只复制 `react` / `react-m` 可达的 ESM 与类型，重写包间导入 |
 | `src/vendor/qrcode/` | qrcode、dijkstrajs、@types/qrcode | 逐包见 `qrcode/manifest.json` | MIT | 只复制浏览器入口可达的 CJS 与类型，不带入 PNG/CLI 的 Node 分支 |
@@ -35,12 +35,12 @@
 - `src/vendor/radix/primitive/is-development.mjs`：**本项目改写**。上游这个子路径按
   `development` / `production` 条件导出，内置后改成等价的 `process.env.NODE_ENV` 常量，
   保留开发环境提示。
-- 五个直接入口的 `index.mjs` / `index.d.ts` / `index.d.mts`：**本项目生成的薄壳**，
+- 四个直接入口的 `index.mjs` / `index.d.ts` / `index.d.mts`：**本项目生成的薄壳**，
   业务代码不依赖各包 `dist/` 的具体布局。
-- `react` / `react-dom` / `react/jsx-runtime` 仍作为框架依赖保留，其余 38 包均随仓库分发。
+- `react` / `react-dom` / `react/jsx-runtime` 仍作为框架依赖保留，其余 27 包均随仓库分发。
 
 ```bash
-bun run tooling/vendor/check-radix.ts      # 400 个文件、561 个相对导入全部可解析，仅允许 React 裸导入
+bun run tooling/vendor/check-radix.ts      # 335 个文件、302 个相对导入全部可解析，仅允许 React 裸导入
 bun run tooling/vendor/sync-radix.ts       # 升级时临时装回 Radix 包后重同步
 ```
 
