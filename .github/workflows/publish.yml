@@ -29,7 +29,7 @@
 #      bypass 名单（UI 里没有这一项，API 会报 "Actor GitHub Actions integration must be part
 #      of the ruleset source or owner organization"），所以规则集一旦重新启用，回写这份
 #      提交就会被拒 —— 那时要么把回写改回 PAT，要么先停用规则集。
-#      停用后 main 就不再强制「必须走 PR / 必需状态检查 / 签名提交 / Vercel 预览部署」，
+#      停用后 main 就不再强制「必须走 PR / 必需状态检查 / 签名提交」，
 #      只剩仓库写权限本身作为门槛。
 #   3) 所有 action 固定到完整 commit SHA（本仓库策略），且都属 runs.using: node24 那代：
 #      actions/checkout v7.0.1 / oven-sh/setup-bun v2.2.0 / actions/cache v6.1.0。
@@ -109,7 +109,7 @@ jobs:
       - name: 安装 Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5 # 与 vercel.json / main.yml 对齐
+          bun-version: 1.4.5 # 与 main.yml / 本地验证对齐
 
       - name: 缓存 Bun 依赖
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -232,7 +232,7 @@ jobs:
 
       - name: 发布到 GitHub Packages
         # 发上面那份 .tgz：注册表里的内容与被签字节完全一致。
-        # tarball 内 package.json 已带 publishConfig.registry，不必再指目录、也不涉及 git 状态。
+        # tarball 内 package.json 已带 publishConfig.registry，不必再指目录、也不涉皅 git 状态。
         run: npm publish "${{ steps.pack.outputs.tgz }}" --access public
 
       - name: 回写版本号并推分支
