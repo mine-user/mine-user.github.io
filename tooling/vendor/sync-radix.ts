@@ -20,7 +20,6 @@ import * as ts from './ts-api';
 
 const ROOTS = [
   '@radix-ui/react-dialog',
-  '@radix-ui/react-tooltip',
   '@radix-ui/react-label',
   '@radix-ui/react-separator',
   '@radix-ui/react-slot',
