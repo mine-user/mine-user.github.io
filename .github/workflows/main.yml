@@ -148,7 +148,7 @@ jobs:
             echo "### 站点产物构建来源证明"
             echo ""
             echo "- 产物：\`pages-site.tar.gz\`（本次运行底部 Artifacts 下载）"
-            echo "- SHA-256：\`$(cut -d' ' -f1 "$RUNNER_TEMP/pages-site.sha256")\'"
+            echo "- SHA-256：\`$(cut -d' ' -f1 "$RUNNER_TEMP/pages-site.sha256")\`"
             echo "- 证明：${{ steps.attest.outputs.attestation-url }}"
             echo ""
             echo "\`\`\`bash"
