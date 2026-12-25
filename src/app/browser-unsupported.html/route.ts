@@ -1,17 +1,10 @@
 import { NextResponse } from 'next/server';
 
+import { publicAssetUrl } from '@/lib/asset-url';
+
 // 字体在构建期取 URL：Route Handler 直出的是纯 HTML，拿不到 CSS 里的哈希地址，
 // 只能用 ?url 让构建器在这里给出（本路由 force-static，构建期即求值）。
 import douyinSansUrl from '@/assets/fonts/douyin-sans.ttf?url';
-
-/**
- * Turbopack 在服务端模块里把 `?url` 资源解析成 `/server/assets/<name>`（编译产物内部目录，
- * 直接请求是 404），可公开访问的副本在 `/_next/static/media/<name>`，文件名与内容哈希一致。
- * 这里统一归一到公开路径；已经是公开路径时原样返回（幂等）。
- */
-function publicUrl(url: string): string {
-  return url.replace(/^\/(?:server\/assets|_next\/static\/media)\//, '/_next/static/media/');
-}
 
 /**
  * 浏览器版本过低提示页。
@@ -44,7 +37,7 @@ const UNSUPPORTED_HTML = `<!doctype html>
         font-style: normal;
         font-weight: 700;
         font-display: swap;
-        src: url(${publicUrl(douyinSansUrl)}) format('truetype');
+        src: url(${publicAssetUrl(douyinSansUrl)}) format('truetype');
       }
 
       * {
