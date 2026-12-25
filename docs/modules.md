@@ -7,6 +7,15 @@
 - **前端**：`src/features/contact/`（react-hook-form + zod + 蜜罐字段）。提交时由浏览器直接 POST 到站长配置的机器人 Webhook，签名（飞书「签名校验」）在浏览器内用 WebCrypto 计算，见 `src/config/site/contact.ts`。未配置 Webhook 时入口给出明确提示，不发注定失败的请求。
 - **通知适配**：`src/lib/notify/providers.ts` 按 Webhook 主机名自动识别飞书 / 钉钉 / 企微机器人协议，其余按通用 JSON POST；同一份构造逻辑也负责访客文本消毒（`toBotSafeText`）。
 
+## 打赏（聚合收款码）
+
+- **入口**：`src/features/profile/links.config.ts` 的 `ACTION_LINKS`（`donate`），与留言并列，属于固定入口。
+- **弹窗**：`src/features/donate/donate-dialog.tsx`，纯静态零后端——
+  - 电脑端：用仓库自带的 `src/vendor/qrcode` 把 `DONATION_AGGREGATE_PAY_URL`（拉卡拉聚合收款码的识别结果）在浏览器里画成二维码，微信 / 支付宝扫码都能付；
+  - 移动端：按 UA 识别微信 / 支付宝 / 其他手机浏览器，一键跳转同一个收银链接。
+- **到账**：由微信 / 支付宝 App 自行提示，本站不轮询、不落库——静态托管没有服务端可做回调。
+- **换码**：改 `src/config/site/donation.ts` 的默认值，或用 `NEXT_PUBLIC_DONATION_PAY_URL` 覆盖（构建期求值）。
+
 ## 音乐胶囊
 
 - **曲库目录** `public/music/`（由 `bun run music:import` 从 `music-source/` 生成，已 gitignore；`dev` / `build` 前自动生成）：
