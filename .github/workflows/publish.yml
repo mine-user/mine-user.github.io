@@ -82,7 +82,7 @@ jobs:
           set -euo pipefail
           subject=$(git log -1 --format=%s)
           if printf '%s' "$subject" | grep -qE '\[skip (ci|release)\]'; then
-            echo "跳过：HEAD 是自动提交（版本号 / 音乐快照）“$subject”"
+            echo "跳过：HEAD 是自动提交（版本号 / 音乐快照）「$subject」"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
