@@ -155,7 +155,18 @@ jobs:
           INC="${INPUT_INCREMENT:-patch}"
           case "$INC" in patch | minor | major) ;; *) echo "非法 increment：'$INC'"; exit 1 ;; esac
 
-          START=$(node -p "require('./package.json').version")
+          # 基线取「远端 main 的 package.json」，不是 checkout 里那一份：并发排队时本次
+          # checkout 可能已经是几轮前的提交，用旧基线算号会算出别人刚占掉的号，只剩下
+          # 「已发布就 +1」这条兜底，一次可能连跳好几个版本。
+          BASELINE_REF="origin/${GITHUB_REF_NAME}"
+          git fetch --no-tags origin "+refs/heads/${GITHUB_REF_NAME}:${BASELINE_REF}" >/dev/null 2>&1 || true
+          if git rev-parse --verify --quiet "${BASELINE_REF}:package.json" >/dev/null; then
+            START=$(git show "${BASELINE_REF}:package.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+            echo "基线来源：${BASELINE_REF}（远端 main）→ $START"
+          else
+            START=$(node -p "require('./package.json').version")
+            echo "基线来源：本地 checkout（远端读取失败）→ $START"
+          fi
           bump() { # 沿用 50 进制规则；先剥后缀
             local base="${1%%-*}" a b c rest
             base="${base%%+*}"
@@ -268,21 +279,44 @@ jobs:
             echo "已清空 checkout 注入的凭据配置"
           fi
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          # 运行期间远端可能被 Music snapshot 等工作流推进（快照提交），直接 push 会被拒；
-          # 先 fetch + rebase 到最新远端再推送，失败重试 3 次。
+          # 运行期间远端可能被别的工作流（音乐快照）或另一轮发版推进。这里待提交的差异
+          # 永远只有 package.json 的 version 一行，所以不要 rebase 旧提交 —— 远端若也被
+          # 上一轮发版改过同一行，rebase 就是确定性冲突，重试多少次结果都一样（v0.1.38
+          # 那次就是这么丢掉回写的）。改成每轮：fetch → 以 origin/$BRANCH 为基线重建这一条
+          # 改动 → push；远端已经写了更大的号时宁可不写，也不把版本号往回推。
           for i in 1 2 3; do
-            if git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
-              && git rebase "origin/$BRANCH" \
-              && git push origin "HEAD:$BRANCH"; then
+            if ! git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"; then
+              echo "fetch 失败（第 $i 次），5 秒后重试..."
+              sleep 5
+              continue
+            fi
+            REMOTE_VERSION=$(git show "origin/$BRANCH:package.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+            if [ "$REMOTE_VERSION" = "$NEW_VERSION" ]; then
+              echo "远端已经是 $NEW_VERSION（别处写了同一个号），无需回写"
+              echo "pushed_sha=$(git rev-parse "origin/$BRANCH")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$(printf '%s\n%s\n' "$REMOTE_VERSION" "$NEW_VERSION" | sort -V | tail -1)" != "$NEW_VERSION" ]; then
+              echo "::warning::远端版本 $REMOTE_VERSION 已高于本次的 $NEW_VERSION，跳过回写：Release 挂在远端 HEAD，版本序列会留一个洞"
+              echo "pushed_sha=$(git rev-parse "origin/$BRANCH")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # 丢掉本地那条基于旧基线的提交，改在远端 HEAD 上重建同一处改动
+            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            npm pkg set version="$NEW_VERSION"
+            git add package.json
+            if git diff --cached --quiet; then
+              echo "远端已是目标版本，无需提交"
+              echo "pushed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit -m "chore(release): v$NEW_VERSION [skip ci]"
+            if git push origin "HEAD:$BRANCH"; then
               echo "推送成功（第 $i 次尝试）"
               echo "pushed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            # rebase 冲突或中途失败时清理状态，避免影响下一次重试
-            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
-              git rebase --abort || true
-            fi
-            echo "推送被拒或 rebase 失败（第 $i 次），5 秒后重试..."
+            echo "推送被拒（第 $i 次），5 秒后重试..."
             sleep 5
           done
           echo "推送失败：重试 3 次仍未成功（远端可能被并发推进；下次运行会按「计算新版本号」自动补号继续）"
