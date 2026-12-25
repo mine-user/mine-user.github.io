@@ -2,6 +2,7 @@
 export * from './base-path';
 export * from './browser';
 export * from './contact';
+export * from './donation';
 export * from './identity';
 export * from './music';
 export * from './pwa';
