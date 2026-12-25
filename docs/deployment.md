@@ -19,8 +19,10 @@
 
 ## GitHub Pages（唯一对外形态）
 
-- **域名**：仓库根目录的 `CNAME`（`www.zhang-wentao.tech`）。正式地址是域名根路径，
-  CI 注入 `NEXT_PUBLIC_BASE_PATH=''`；子路径部署时才需要非空前缀。
+- **域名**：在仓库 Settings → Pages 的「Custom domain」里填 `www.zhang-wentao.tech`。
+  Actions 形态的 Pages 把域名记在仓库设置里，**仓库内没有 `CNAME` 文件**（那是旧的分支部署形态才会自动生成的文件），
+  换域名要改设置，不是改文件。正式地址是域名根路径，CI 注入 `NEXT_PUBLIC_BASE_PATH=''`；
+  子路径部署时才需要非空前缀。
 - **前置条件（一次性）**：仓库 Settings → Pages → Source 必须选「GitHub Actions」。
 - **构建**：`bun install --frozen-lockfile` → `bun run build`（`bun run --bun next build`，
   静态导出由 `next.config.ts` 决定），Bun 固定 1.4.5，`BUILD_ID` 取提交 SHA。
@@ -49,8 +51,9 @@
 
 `publish.yml` 在每次推送到 `main` 时递增版本号（patch 满 50 进位 minor、minor 满 50 进位 major）、
 发 GitHub Packages、回写 `package.json` 版本号、建 Release + tag。发版提交带 `[skip ci]`，
-不会重复触发 Pages 部署。回写用内置 `GITHUB_TOKEN`，代价是 `main` 的规则集必须保持停用，
-详见工作流文件头的说明。
+不会重复触发 Pages 部署。回写用内置 `GITHUB_TOKEN`，这要求 `main` 上没有会拦住它的
+规则集 —— 原来那条 `main` 规则集已删除，仓库当前**没有任何分支保护**；若重新建规则集，
+必须同时把回写换成 PAT 或接入带 bypass 权限的身份，否则发版会红。
 
 ## 上线验证清单
 

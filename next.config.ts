@@ -12,7 +12,8 @@ const allowedDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? '')
 // —— 部署形态：只有 GitHub Pages 静态托管一种 ——
 // GitHub Pages 只能托管静态文件，所以整站固定 output: 'export'，构建产物就是
 // 一批 HTML + 静态资源（无服务端运行时、无 API 路由、无中间件、无响应头）。
-// 站点通过仓库根目录 CNAME（www.zhang-wentao.tech）绑定自定义域名，
+// 自定义域名 www.zhang-wentao.tech 配在 Settings → Pages，仓库内没有 CNAME 文件
+// （那是旧的分支部署形态才会生成的文件）。
 // 正式地址无 /<repo>/ 前缀，CI 注入 NEXT_PUBLIC_BASE_PATH=''；该变量仍可显式
 // 覆盖（客户端 bundle 内联用，如临时验证子路径部署）。
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH
