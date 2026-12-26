@@ -1,7 +1,7 @@
 /**
  * 音乐胶囊曲库配置：
  * - local：随项目发布的本地音频、封面与歌词，由 tooling/music/import-local.ts 生成；
- * - qq：GitHub Actions 定时刷新凭证、拉取热歌榜并解析短期 CDN 地址，
+ * - qq：GitHub Actions 定时刷新凭证、拉取随机榜单并解析短期 CDN 地址，
  *   结果提交为 music-source/qq-playlist.json；构建时复制到 public/music，播放器只读静态快照。
  *
  * QQ Cookie/refresh_token 只保存在 GitHub Actions Secret 中，不进入浏览器、
@@ -11,7 +11,7 @@
 export type MusicSource = 'local' | 'qq';
 
 export interface MusicTrack {
-  /** 曲目唯一 ID（本地由文件名生成，QQ 使用 qq:<songmid>），同时作为歌词映射键 */
+  /** 曲目唯一 ID（本地由文件名生成，QQ 使用 qq-<songmid>），同时作为歌词映射键 */
   id: string;
   title: string;
   artist?: string;
@@ -37,7 +37,7 @@ export const SITE_MUSIC = {
   baseUrl: '/music',
   /** 本地曲目清单文件名（导入脚本生成） */
   playlistFile: 'playlist.json',
-  /** QQ 热歌榜静态快照文件名（GitHub Actions 生成并提交） */
+  /** QQ 随机榜单静态快照文件名（GitHub Actions 生成并提交） */
   qqPlaylistFile: 'qq-playlist.json',
   /** 歌词映射文件名（导入脚本生成） */
   lyricsFile: 'lyrics.json',

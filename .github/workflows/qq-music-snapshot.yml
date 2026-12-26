@@ -2,8 +2,8 @@
 # 每小时检查 QQ 凭证；剩余有效期不足 24 小时或手动强制时，用 refresh_token 续期。
 # 刷新后的完整凭证通过 GitHub App 短期令牌调 gh secret set 更新；
 # 内置 GITHUB_TOKEN 不能写 Actions Secret，也不应使用长期 PAT。
-# 榜单和短期音频直链提交到 music-source/qq-playlist.json；构建时由 music:import
-# 复制到 public/music/qq-playlist.json，再随 GitHub Pages 发布。
+# 榜单、短期音频直链和 QQ 歌词/元数据提交到 music-source/；构建时由 music:import
+# 复制到 public/music/qq-playlist.json 与 lyrics.json，再随 GitHub Pages 发布。
 #
 # 为什么不用实时 API / EdgeOne 函数：
 # GitHub Pages 只能托管静态文件，浏览器不能安全携带 QQ 凭证；本工作流只在 Actions
@@ -16,8 +16,9 @@
 # 可选 Secrets：
 #   QQ_MUSIC_COOKIE      旧版 Cookie；只能拉取，不能自动续期
 # 可选 Variables：
-#   QQ_TOP_ID            固定榜单 ID；默认 random，首次随机选热门榜后沿用快照
-#   QQ_MUSIC_LIMIT       每轮抓取数量，默认 50，最大 100
+#   QQ_TOP_ID            固定榜单 ID；默认 random，每次运行随机选择热门榜
+#   QQ_MUSIC_LIMIT       每轮抓取数量，默认 100，最大 100
+#   QQ_ROTATE_TOP        是否每次随机换榜，默认 true；设为 false 时沿用快照榜单
 name: QQ Music Snapshot
 
 on:
@@ -32,12 +33,12 @@ on:
         type: boolean
         default: false
       rotate_top:
-        description: 随机重新选择一个热门榜单
+        description: 每次运行随机选择一个热门榜单
         required: false
         type: boolean
-        default: false
+        default: true
       top_id:
-        description: 指定 QQ 榜单 ID；留空则沿用快照或随机选择
+        description: 指定 QQ 榜单 ID；留空且随机换榜开启时每次随机选择
         required: false
         type: string
         default: ''
@@ -45,7 +46,7 @@ on:
         description: 抓取歌曲数量（1-100）
         required: false
         type: string
-        default: '50'
+        default: '100'
 
 permissions:
   contents: write
@@ -83,15 +84,17 @@ jobs:
           QQ_MUSIC_CREDENTIAL: ${{ secrets.QQ_MUSIC_CREDENTIAL }}
           QQ_MUSIC_COOKIE: ${{ secrets.QQ_MUSIC_COOKIE }}
           QQ_TOP_ID: ${{ inputs.top_id || vars.QQ_TOP_ID || 'random' }}
-          QQ_MUSIC_LIMIT: ${{ inputs.limit || vars.QQ_MUSIC_LIMIT || '50' }}
+          QQ_MUSIC_LIMIT: ${{ inputs.limit || vars.QQ_MUSIC_LIMIT || '100' }}
+          QQ_LYRICS_DIR: music-source/qq
           QQ_CREDENTIAL_OUTPUT: ${{ runner.temp }}/qq-music-credential.json
           FORCE_REFRESH: ${{ inputs.force_refresh || false }}
-          ROTATE_TOP: ${{ inputs.rotate_top || false }}
+          ROTATE_TOP: ${{ inputs.rotate_top != false }}
         run: |
           set -euo pipefail
 
           args=(
             --output music-source/qq-playlist.json
+            --lyrics-dir "$QQ_LYRICS_DIR"
             --credential-output "$QQ_CREDENTIAL_OUTPUT"
             --top-id "$QQ_TOP_ID"
             --limit "$QQ_MUSIC_LIMIT"
@@ -102,6 +105,8 @@ jobs:
           fi
           if [ "$ROTATE_TOP" = "true" ]; then
             args+=(--rotate-top)
+          else
+            args+=(--no-rotate-top)
           fi
 
           python3 tooling/music/fetch-qq-toplist.py "${args[@]}"
@@ -138,7 +143,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
 
-          git add music-source/qq-playlist.json
+          git add music-source/qq-playlist.json music-source/qq
           if git diff --cached --quiet; then
             echo "快照无变化，跳过提交"
             exit 0
@@ -146,5 +151,5 @@ jobs:
 
           # 不能使用 [skip ci]：这次提交需要触发 Pages 构建。
           # [skip release] 仅让 publish.yml 的 gate 跳过自动发版，避免每小时发一个版本。
-          git commit -m "chore(music): update QQ hot playlist snapshot [skip release]"
+          git commit -m "chore(music): update QQ playlist snapshot and lyrics [skip release]"
           git push
