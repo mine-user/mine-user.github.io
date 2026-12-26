@@ -1,10 +1,21 @@
 'use client';
 
-import {
-  APP_HEIGHT_SCRIPT,
-  BROWSER_CHECK_SCRIPT,
-  DOMAIN_NORMALIZE_SCRIPT,
-} from '@/scripts/inline-scripts.gen';
+import { APP_HEIGHT_SCRIPT, BROWSER_CHECK_SCRIPT } from '@/scripts/inline-scripts.gen';
+
+const DOMAIN_NORMALIZE_SCRIPT = `(function () {
+  try {
+    var host = (window.location.hostname || '').toLowerCase();
+    var canonicalHost = 'www.zhang-wentao.tech';
+
+    if (host === canonicalHost) return;
+
+    if (host !== 'zhang-wentao.tech' && host !== 'mine-user.github.io') return;
+
+    var pathAndQuery =
+      window.location.pathname + window.location.search + window.location.hash;
+    window.location.replace('https://' + canonicalHost + pathAndQuery);
+  } catch (e) {}
+})();`;
 
 /**
  * 旧 HTML 引用已删除 chunk 时的自愈脚本（内联，不产生额外请求）。
