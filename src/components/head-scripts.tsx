@@ -1,6 +1,10 @@
 'use client';
 
-import { APP_HEIGHT_SCRIPT, BROWSER_CHECK_SCRIPT } from '@/scripts/inline-scripts.gen';
+import {
+  APP_HEIGHT_SCRIPT,
+  BROWSER_CHECK_SCRIPT,
+  DOMAIN_NORMALIZE_SCRIPT,
+} from '@/scripts/inline-scripts.gen';
 
 /**
  * 旧 HTML 引用已删除 chunk 时的自愈脚本（内联，不产生额外请求）。
@@ -78,6 +82,9 @@ export function HeadScripts() {
     <>
       {/* chunk 加载失败自愈：必须最先注册，才能接住后面所有脚本与 chunk 的失败 */}
       <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
+      {/* 域名归一化：裸域和旧 GitHub 域名统一到 https://www，保留路径与查询参数。
+          必须在业务 JS 前同步执行，避免裸域上的 PWA 注册和资源缓存落到另一个 origin。 */}
+      <script dangerouslySetInnerHTML={{ __html: DOMAIN_NORMALIZE_SCRIPT }} />
       {/* 内核语法能力检测：360 等浏览器会伪造高版本 Chrome UA，服务端按 UA 放行后
           旧内核解析 ES2022 产物会抛 SyntaxError 导致页面白屏，
           这里在一切脚本之前实测语法能力，不达标立即跳转到版本过低页。
