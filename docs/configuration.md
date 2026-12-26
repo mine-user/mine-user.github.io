@@ -37,7 +37,7 @@
 
 ## 本地音乐
 
-音乐胶囊只读本地曲库，没有对应环境变量。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成 `public/music/`（已 gitignore）。细节见 [modules.md](modules.md#音乐胶囊)。
+音乐胶囊读取本地曲库和 QQ 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。QQ 快照源文件 `music-source/qq-playlist.json` 由 GitHub Actions 生成并提交，导入脚本会复制到 `public/music/qq-playlist.json`；配置见 [music-source/README.md](../music-source/README.md#qq-音乐热歌榜-actions-快照)，细节见 [modules.md](modules.md#音乐胶囊)。
 
 ## 构建 / 部署变量
 
@@ -58,6 +58,10 @@
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
+| `qq-music-snapshot.yml`（QQ 快照） | Repository Secrets | `QQ_MUSIC_CREDENTIAL` | QQ 完整凭证 JSON；刷新后由工作流用 GitHub App 短期令牌写回同名 Secret |
+| `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_APP_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App ID 与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret |
+| `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
+| `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT` | 固定榜单 ID 与每轮曲目数量；不配置时首次随机选择热门榜并沿用快照 ID |
 
 > 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
 >
@@ -75,7 +79,7 @@
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
-| `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库配置（当前 `baseUrl: '/music'`、`enabled: true`） |
+| `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`qqPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 QQ 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
 | `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
 
 `src/config/seo/metadata.ts` 负责 `metadata` / `viewport`、OG 与 QQ 分享 Microdata 的装配。

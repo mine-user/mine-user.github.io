@@ -25,7 +25,8 @@
   - `lyrics/` 同名歌词 `<id>.lrc`；
   - `playlist.json`、`lyrics.json` 由导入脚本生成，**不要手改**。
 - **导入器** `tooling/music/import-local.ts`：把有授权的音频 / 歌词 / 封面 / 元数据按 `music-source/<歌曲>/` 放好，再跑 `bun run music:import`；只扫描现有曲库可加 `--scan`。脚本**不做任何网络请求**，也不抓取三方音乐平台音频。
-- **播放器** `src/features/music/music-player.tsx`：读取 `/music/playlist.json`（带 `SITE_BASE_PATH` 前缀），用本地 `<audio>` 播放；歌词按 `lyrics.json` 的 id → LRC 映射解析；文件缺失或格式不支持时提示并自动切下一首。
+- **QQ 音源**：`.github/workflows/qq-music-snapshot.yml` 每小时运行 `tooling/music/fetch-qq-toplist.py`，检查并刷新 `QQ_MUSIC_CREDENTIAL`，随机/沿用热门榜并解析短期 MP3 地址，提交 `music-source/qq-playlist.json`；`import-local.ts` 构建时将其复制到 `public/music/qq-playlist.json`。凭证只存在 GitHub Actions Secret；浏览器不接触 Cookie 或 refresh_token。
+- **播放器** `src/features/music/music-player.tsx`：并行读取 `/music/playlist.json` 与 `/music/qq-playlist.json`，用本地 `<audio>` 播放；本地歌词按 `lyrics.json` 的 id → LRC 映射解析；文件缺失、QQ 临时地址失效或格式不支持时提示并自动切下一首。无可用音频的 QQ 曲目可通过官方详情页兜底打开。
 - **Service Worker**：音频请求（`destination === 'audio'`）不经过 SW，交给浏览器原生缓存与 Range 请求。
 
 ## PWA / Service Worker
