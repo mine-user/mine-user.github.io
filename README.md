@@ -90,7 +90,6 @@ bun run dev                        # http://localhost:3000
 | --- | --- | --- |
 | GitHub Pages | 唯一形态：静态导出（`main.yml`） | `output: 'export'`；留言由浏览器直连 Webhook，无任何服务端能力 |
 | 腾讯云 EdgeOne | 当前生产边缘加速层 | `www` 与裸域均 CNAME 到 EdgeOne，以 HTTPS 443 回源 GitHub Pages；EdgeOne 负责边缘证书。GitHub DNS 检查与 Enforce HTTPS 因 CNAME 指向 EdgeOne 而不可用，属于当前架构下的预期状态 |
-| 火山引擎 DCDN | 迁移前边缘 / 观察期回滚方案 | 旧 CNAME、源站、证书和缓存规则暂保留；正式停用或删除需单独确认。完整迁移记录见 [docs/edgeone-migration.md](docs/edgeone-migration.md) |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
@@ -109,28 +108,12 @@ bun run dev                        # http://localhost:3000
 需要特别注意：
 
 - EdgeOne 证书由 EdgeOne 签发和续期；GitHub 自动证书不能导出私钥安装到 EdgeOne，只用于 EdgeOne 到 GitHub 的回源 TLS。
-- 公共 DNS 切换后可能有最长 10 分钟的递归缓存；本机解析仍显示旧 `vedcdnlb.com` 时，应通过公共 DNS 或 `curl --resolve` 验证，不要误判为 EdgeOne 配置失败。
+- 公共 DNS 切换后可能有最长 10 分钟的递归缓存；本机解析尚未收敛时，应通过公共 DNS 或 `curl --resolve` 验证，不要误判为 EdgeOne 配置失败。
 - EdgeOne 已为 `/_next/static/*` 配置 365 天节点缓存、强制缓存和浏览器缓存 TTL；HTML、`sw.js`、`robots.txt` 不匹配该规则。Service Worker 仍在浏览器侧缓存哈希静态资源。
-- `.github/workflows/edgeone-purge.yml` 在 Pages 部署后调用 EdgeOne `CreatePurgeTask` 刷新 HTML URL；需配置腾讯云 SecretId/SecretKey。旧 `dcdn-purge.yml` 仅在火山 DCDN 回滚观察期保留。
+- `.github/workflows/edgeone-purge.yml` 在 Pages 部署后调用 EdgeOne `CreatePurgeTask` 刷新 HTML URL；需配置腾讯云 SecretId/SecretKey。
 - EdgeOne 已开启 HTTP→HTTPS 301；裸域→www 仍由 GitHub Pages 源站返回 301，两段跳转职责分开。
 
-完整 DNS 旧值、回滚步骤、验证结果、EdgeOne 刷新密钥配置和火山停用条件见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
-
-### 火山 DCDN 回滚配置
-
-迁移前的火山 DCDN 配置仍作为观察期回滚参考：
-
-| 域名 | DCDN 源站 | 回源协议/端口 | 回源 Host | 回源 SNI | 回源重定向跟随 |
-| --- | --- | --- | --- | --- | --- |
-| `www.zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `www.zhang-wentao.tech` | `www.zhang-wentao.tech` | 关闭 |
-| `zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `zhang-wentao.tech` | 关闭 | 关闭 |
-
-旧 DNS CNAME 为：
-
-- `www`：`www.zhang-wentao.tech.c.vedcdnlb.com`
-- `@`：`zhang-wentao.tech.c.vedcdnlb.com`
-
-若 EdgeOne 观察期出现不可恢复的问题，可把两条 CNAME 改回上述值。火山 DCDN 的缓存规则、响应头结论、刷新工作流和手动验证命令仍保留在 [docs/deployment.md](docs/deployment.md) 与 [docs/troubleshooting.md](docs/troubleshooting.md)；在火山侧正式停用前，这些内容应理解为“回滚方案”，而不是当前生产配置。
+完整迁移记录、验证结果和 EdgeOne 刷新密钥配置见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
 
 ## 目录结构
 
@@ -161,8 +144,8 @@ docs/                  配置、部署、迁移、模块与排障文档
 | 文档 | 内容 |
 | --- | --- |
 | [docs/configuration.md](docs/configuration.md) | 全量环境变量、Actions Secrets、`src/config/site` 模块表 |
-| [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DNS、DCDN 回滚配置与上线验证清单 |
-| [docs/edgeone-migration.md](docs/edgeone-migration.md) | EdgeOne 迁移记录、当前配置、DNS 回滚值、验证结果与收尾待办 |
+| [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DNS、EdgeOne 配置与上线验证清单 |
+| [docs/edgeone-migration.md](docs/edgeone-migration.md) | EdgeOne 迁移记录、当前配置、DNS 状态、验证结果与收尾待办 |
 | [docs/modules.md](docs/modules.md) | 留言、音乐胶囊、PWA 与安全模块的实现细节 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、CDN 缓存与分流排查表 |
 

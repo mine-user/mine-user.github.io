@@ -1,8 +1,8 @@
 # EdgeOne 迁移记录
 
-> 状态：2026-12-27 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书、HTTP→HTTPS 301、`/_next/static/*` 节点/浏览器长缓存均已配置，EdgeOne 刷新自动化代码也已合入。火山引擎 DCDN 域名、回源配置和旧 CNAME 暂保留，作为观察期内的回滚路径；正式停用或删除仍需单独确认。
+> 状态：2026-12-27 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书、HTTP→HTTPS 301、`/_next/static/*` 节点/浏览器长缓存均已配置，EdgeOne 刷新自动化代码也已合入。仓库中的旧 DCDN 刷新工作流、脚本和回滚操作文档已移除；火山控制台中的 DCDN 资源是否停用或删除，仍需在控制台单独确认。
 
-本文记录生产边缘从火山引擎 DCDN 迁移到腾讯云 EdgeOne 的实际配置、验证结果与收尾项。旧文档中的 DCDN 配置仍可作为回滚参考；在火山侧正式停用或删除前，不把它们描述成已废弃的历史方案。
+本文记录生产边缘从火山引擎 DCDN 迁移到腾讯云 EdgeOne 的实际配置、验证结果与收尾项。
 
 ## 1. 当前生产链路
 
@@ -27,20 +27,18 @@
 
 EdgeOne 添加域名时没有单独的 SNI 输入框；当前 HTTPS 回源按回源 Host 建立 TLS。迁移后的实际回源响应已能取得 GitHub Pages 内容，但如果后续需要严格核对 SNI、回源 Host 或回源重定向策略，应在 EdgeOne「源站配置」和回源日志中再确认一次。
 
-## 2. DNS 变更与回滚值
+## 2. DNS 变更
 
-DNS 仍在火山引擎 TrafficRoute 管理，zone ID 为 `295956`。修改前的两条记录如下：
+DNS 仍在火山引擎 TrafficRoute 管理，zone ID 为 `295956`。当前两条主站记录为：
 
-| 主机记录 | 类型 | 旧记录值（DCDN 回滚值） | 新记录值（EdgeOne） |
-| --- | --- | --- | --- |
-| `www` | CNAME | `www.zhang-wentao.tech.c.vedcdnlb.com` | `www.zhang-wentao.tech.eo.dnse0.com` |
-| `@` | CNAME | `zhang-wentao.tech.c.vedcdnlb.com` | `zhang-wentao.tech.eo.dnse0.com` |
+| 主机记录 | 类型 | 当前记录值（EdgeOne） |
+| --- | --- | --- |
+| `www` | CNAME | `www.zhang-wentao.tech.eo.dnse0.com` |
+| `@` | CNAME | `zhang-wentao.tech.eo.dnse0.com` |
 
-两条记录的权重均保持为 1。DNS TTL 为 600 秒；公共递归 DNS 可能在切换后 10 分钟内仍返回旧 CNAME，不能仅凭本机 `Resolve-DnsName` 或浏览器缓存判断失败。
+两条记录的权重均保持为 1。DNS TTL 为 600 秒；公共递归 DNS 可能在切换后 10 分钟内仍返回旧缓存，不能仅凭本机 `Resolve-DnsName` 或浏览器缓存判断失败。
 
-回滚时把上述两条 CNAME 改回旧值即可。火山 DCDN 域名、源站、证书和缓存规则在观察期内不要删除；是否停用火山服务、处理欠费或删除域名，需要单独确认。
-
-TrafficRoute 中还存在 `_github-pages-challenge-mine-user.zhang-wentao.tech`、`edgeonereclaim.zhang-wentao.tech`、`umami.zhang-wentao.tech` 等记录。本次只修改了 `www` 与 `@` 两条主站 CNAME，没有删除或改动其他子域记录。
+TrafficRoute 中还存在 `_github-pages-challenge-mine-user.zhang-wentao.tech`、`edgeonereclaim.zhang-wentao.tech`、`umami.zhang-wentao.tech` 等记录。本次只修改了 `www` 与 `@` 两条主站 CNAME，没有删除或改动其他子域记录。TrafficRoute 本身仍承担当前 EdgeOne CNAME 的解析，不能随 DCDN 加速域名一起删除。
 
 ## 3. 已验证行为
 
@@ -117,26 +115,16 @@ EdgeOne 刷新自动化已通过 PR #89 合入：
 
 可选配置 `EDGEONE_ZONE_ID` Actions Variable；脚本默认使用当前站点 ID。建议使用仅具备 EdgeOne 缓存刷新权限的子账号密钥。未配置密钥时脚本会打印跳过信息并正常退出，因此工作流绿色不代表已真实提交刷新任务；配置后应手动触发一次并检查 EdgeOne 控制台任务记录。
 
-旧 `.github/workflows/dcdn-purge.yml` 与 `tooling/purge-dcdn.ts` 暂保留，直到火山 DCDN 正式停用并确认不再需要回滚刷新。
-
 ## 5. GitHub 证书与旧域名
 
 GitHub Pages 自动证书只能用于 GitHub 自身的 Pages 服务，不能导出私钥安装到 EdgeOne。EdgeOne 访客侧证书由 EdgeOne 免费证书或用户上传的自有证书承担；GitHub 证书只用于 EdgeOne 到 GitHub 的回源 TLS。
 
 由于 `www` 的公共 DNS 已指向 EdgeOne，GitHub Pages 后台仍可能显示 DNS 检查中或检查失败，`Enforce HTTPS` 也可能不可用。这是 CNAME 指向边缘网络的预期状态，不影响 EdgeOne 证书和 HTTPS 访问。只有需要临时恢复 GitHub 自动签发/强制 HTTPS 时，才把 DNS 切回 GitHub；验证后应恢复 EdgeOne CNAME。
 
-`mine-user.github.io` 的 DNS 由 GitHub 控制，不能迁入 EdgeOne。GitHub/Fastly 边缘可能仍缓存旧的 HTTP、裸域或旧 query 跳转；EdgeOne 或火山 DCDN 刷新都不能清理这层缓存。首帧脚本只能在 HTML 到达浏览器后做客户端导航兜底，不能拦截边缘 301。
+`mine-user.github.io` 的 DNS 由 GitHub 控制，不能迁入 EdgeOne。GitHub/Fastly 边缘可能仍缓存旧的 HTTP、裸域或旧 query 跳转；EdgeOne 刷新不能清理这层缓存。首帧脚本只能在 HTML 到达浏览器后做客户端导航兜底，不能拦截边缘 301。
 
-## 6. 观察期与停用火山的条件
+## 6. 火山资源清理状态
 
-建议至少观察一个完整发布周期，并确认以下项目后再考虑停用火山 DCDN：
+仓库已移除旧 DCDN 刷新工作流、脚本、Secrets 说明和回滚操作步骤。TrafficRoute DNS 区域仍需保留，因为当前 EdgeOne CNAME 由该区域托管。
 
-1. 公共 DNS 全部收敛到 EdgeOne，旧 CNAME 仅在回滚时使用；
-2. `www` 与裸域证书在主要节点稳定部署，无持续 TLS 握手失败；
-3. 裸域 301、path/query/hash 保留、子路径和随机 query 行为符合预期；
-4. `/_next/static/`、HTML、Service Worker 和发布后缓存失效策略已在 EdgeOne 侧确认；
-5. EdgeOne 刷新密钥已配置，`edgeone-purge.yml` 手动运行成功并能在控制台看到刷新任务；旧 DCDN 工作流可随 DCDN 停用一并删除；
-6. 旧 GitHub 域名的最终跳转链路无循环；
-7. 火山侧欠费、账单、域名删除和 DCDN 停用已单独确认。
-
-在这些条件满足前，保留火山 DCDN 域名、源站配置和旧 CNAME 记录值，作为快速回滚路径。
+火山控制台中的 DCDN 加速域名、源站、证书、缓存规则、账单和欠费状态未在本次仓库清理中删除；正式停用、删除域名或处理账单前，需要在火山控制台逐项确认。

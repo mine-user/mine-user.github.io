@@ -55,15 +55,10 @@ function matchEntry(
 const runtimeCaching: RuntimeCaching[] = [
   // 带哈希的构建产物（JS chunk / CSS / 字体 / 形象纹理）：缓存优先，命中就不再发请求。
   //
-  // 为什么要在 defaultCache 之前插这一条：源站是 GitHub Pages，只能统一发
-  // Cache-Control: max-age=600；DCDN 的自定义 HTTP 响应头是整域名生效（官方文档：
-  // 「该域名下的所有资源都将遵循相同的 HTTP 响应头规则」），缓存规则只改**边缘**
-  // 过期时间、不碰浏览器头。于是这些本来就不可变的资源，在浏览器里也只活 10 分钟
-  // ——重复访问每次都要重新拿 1.4 MB（字体、chunk、形象纹理）。
-  //
-  // 这里用 CacheFirst 把浏览器侧这层补上：文件名带内容哈希，不存在拿到旧内容的风险；
-  // defaultCache 对同类资源多用 StaleWhileRevalidate，虽然秒出，但后台照样发请求，
-  // 该省的字节一个也省不下。
+  // 为什么要在 defaultCache 之前插这一条：EdgeOne 已为 /_next/static/* 配置长缓存，
+  // 但 Service Worker 仍负责 PWA 离线、受控资源的即时命中和重复访问时的请求收敛。
+  // 文件名带内容哈希，不存在拿到旧内容的风险；defaultCache 对同类资源多用
+  // StaleWhileRevalidate，虽然秒出，但后台照样发请求，该省的字节一个也省不下。
   {
     matcher: (options) =>
       !isMediaRequest(options) &&
