@@ -59,7 +59,7 @@
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
 | `qq-music-snapshot.yml`（QQ 快照） | Repository Secrets | `QQ_MUSIC_CREDENTIAL` | QQ 完整凭证 JSON；刷新后由工作流用 GitHub App 短期令牌写回同名 Secret |
-| `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_APP_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App ID 与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret |
+| `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
 | `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
 | `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
 
