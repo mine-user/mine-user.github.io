@@ -21,6 +21,26 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+/**
+ * 回源连接被重置或响应体中途中断时，Cache.put 读取响应流可能抛出 NetworkError。
+ * 此时请求结果可能已经返回给客户端，缓存写入失败只应降级为警告，不应产生未处理
+ * Promise rejection；其他缓存错误仍保持默认上报。
+ */
+function isCachePutNetworkError(reason: unknown): boolean {
+  if (!(reason instanceof DOMException) && !(reason instanceof Error)) return false;
+  const message = reason.message || String(reason);
+  return /Failed to execute 'put' on 'Cache'|Cache\.put\(\).*network error|Cache\.put encountered a network error/i.test(
+    message,
+  );
+}
+
+self.addEventListener('unhandledrejection', (event) => {
+  const rejection = event as Event & { reason?: unknown };
+  if (!isCachePutNetworkError(rejection.reason)) return;
+  event.preventDefault();
+  console.warn('[SW] 响应流中断，跳过本次缓存写入：', rejection.reason);
+});
+
 // —— 构建期注入的部署常量（由 service-worker/[path]/route.ts 的 esbuild define 提供）——
 // SW 由 esbuild 单独编译，process.env 不会注入，须以 define 写进产物：
 // CI 注入空串（自定义域名无前缀）；未注入时仅静态导出才按仓库名推导。
