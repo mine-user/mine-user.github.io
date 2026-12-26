@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""定时刷新 QQ 音乐凭证、抓取热门榜单并生成静态播放快照。
+"""定时刷新 QQ 音乐凭证、随机抓取榜单并生成静态播放快照。
 
 设计边界：
 - 只在 GitHub Actions 中运行，不提供浏览器可实时调用的 API；
 - 不把 Cookie、refresh_token、完整凭证写入快照或日志；
 - 生成的 qq-playlist.json 只包含公开元数据和短期 QQ CDN 音频地址；
+- QQ 歌词和元数据按 music-source/qq/<歌曲 ID>/ 目录落盘，供本地导入脚本统一生成歌词映射；
 - 凭证刷新成功后，把新凭证写到临时文件，由工作流通过 GitHub App 令牌调用 GitHub Secrets API 更新。
 
 用法：
     python3 tooling/music/fetch-qq-toplist.py \
       --output music-source/qq-playlist.json \
+      --lyrics-dir music-source/qq \
       --credential-output /tmp/qq-credential.json
 """
 
@@ -21,6 +23,7 @@ import json
 import os
 import random
 import re
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
@@ -34,9 +37,11 @@ from qqmusic_api.modules.song import SongFileInfo, SongFileType
 QQ_CDN_BASE = "https://isure.stream.qqmusic.qq.com/"
 QQ_SONG_PAGE = "https://y.qq.com/n/ryqq/songDetail/{mid}"
 DEFAULT_TOP_ID = 26
-DEFAULT_LIMIT = 50
+DEFAULT_LIMIT = 100
+DEFAULT_QQ_SOURCE_DIR = "music-source/qq"
 REFRESH_THRESHOLD_SECONDS = 24 * 60 * 60
 PREFERRED_CHART_KEYWORDS = ("热歌", "飙升", "新歌", "流行", "华语", "排行")
+LYRIC_FETCH_CONCURRENCY = 8
 
 
 def parse_args() -> argparse.Namespace:
@@ -54,13 +59,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--top-id",
         default=os.getenv("QQ_TOP_ID", "random"),
-        help="榜单 ID；random 表示首次随机选择一个热门榜，之后沿用快照中的 ID",
+        help="榜单 ID；random 表示每次运行随机选择一个热门榜，指定正整数时固定榜单",
     )
     parser.add_argument(
         "--limit",
         type=int,
-        default=int(os.getenv("QQ_MUSIC_LIMIT", "50")),
-        help="抓取歌曲数量，最大 100",
+        default=int(os.getenv("QQ_MUSIC_LIMIT", str(DEFAULT_LIMIT))),
+        help="抓取歌曲数量，最大 100（默认 100）",
+    )
+    parser.add_argument(
+        "--lyrics-dir",
+        default=os.getenv("QQ_LYRICS_DIR", DEFAULT_QQ_SOURCE_DIR),
+        help="QQ 歌词与元数据的本地落盘目录（默认 music-source/qq）",
     )
     parser.add_argument(
         "--refresh-threshold",
@@ -71,10 +81,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--force-refresh", action="store_true", help="强制刷新凭证")
     parser.add_argument(
         "--rotate-top",
-        action="store_true",
-        help="随机重新选择榜单；默认沿用已提交快照中的榜单",
+        action=argparse.BooleanOptionalAction,
+        default=os.getenv("QQ_ROTATE_TOP", "true").strip().lower() != "false",
+        help="每次运行随机重新选择榜单；使用 --no-rotate-top 时沿用快照中的榜单",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.limit < 1 or args.limit > 100:
+        parser.error("--limit 必须在 1 到 100 之间")
+    return args
 
 
 def write_github_output(key: str, value: str) -> None:
@@ -259,6 +273,71 @@ def song_artist_names(song: Any) -> str:
     )
 
 
+def safe_track_id(mid: str) -> str:
+    """生成可作为文件名和歌词映射键的 QQ 曲目 ID。"""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "-", str(mid or "").strip())
+    return f"qq-{cleaned}" if cleaned else "qq-unknown"
+
+
+def write_text_atomic(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(content, encoding="utf-8")
+    temporary.replace(path)
+
+
+def prepare_qq_source_dir(lyrics_dir: Path) -> None:
+    """清理上一轮生成的 QQ 歌词目录，避免随机歌单切换后残留旧歌曲文件。"""
+    if lyrics_dir.exists():
+        shutil.rmtree(lyrics_dir)
+    lyrics_dir.mkdir(parents=True, exist_ok=True)
+
+
+async def fetch_and_save_lyric(
+    client: Client,
+    song: Any,
+    track: dict[str, Any],
+    lyrics_dir: Path,
+    semaphore: asyncio.Semaphore,
+) -> bool:
+    mid = str(song.mid or "")
+    track_id = str(track["id"])
+    if not mid:
+        return False
+
+    async with semaphore:
+        try:
+            lyric_response = await client.lyric.get_lyric(mid)
+        except Exception as exc:  # noqa: BLE001 - 单首歌词失败不应阻塞音频快照
+            print(f"[qq-music] 歌词获取失败 {track_id}: {type(exc).__name__}")
+            return False
+
+    lyric_text = (lyric_response.lyric or lyric_response.trans or "").strip()
+    if not lyric_text or not any(
+        line.lstrip().startswith("[") for line in lyric_text.splitlines()
+    ):
+        print(f"[qq-music] 暂无可用 LRC 歌词：{track_id}")
+        return False
+
+    song_dir = lyrics_dir / track_id
+    write_text_atomic(song_dir / "lyrics.lrc", lyric_text + "\n")
+
+    meta = {
+        "title": track.get("title", ""),
+        "artist": track.get("artist", ""),
+        "album": track.get("album", ""),
+        "source": "qq",
+        "qqMid": mid,
+        "pageUrl": track.get("pageUrl", ""),
+        "duration": track.get("duration"),
+    }
+    write_text_atomic(
+        song_dir / "meta.json",
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+    )
+    return True
+
+
 def build_track(song: Any, audio_url: str | None) -> dict[str, Any]:
     mid = str(song.mid or "")
     album = song.album
@@ -266,7 +345,7 @@ def build_track(song: Any, audio_url: str | None) -> dict[str, Any]:
     cover = song.cover_url(300) if hasattr(song, "cover_url") else ""
 
     track: dict[str, Any] = {
-        "id": f"qq:{mid}",
+        "id": safe_track_id(mid),
         "source": "qq",
         "title": song.title or song.name or "未知歌曲",
         "artist": song_artist_names(song),
@@ -286,7 +365,8 @@ async def fetch_snapshot(
     credential: Credential,
     top_id: int,
     limit: int,
-) -> tuple[list[dict[str, Any]], str, int | None]:
+    lyrics_dir: Path,
+) -> tuple[int, list[dict[str, Any]], str, int | None, int]:
     async with Client(credential=credential, platform=Platform.ANDROID) as client:
         try:
             detail = await client.top.get_detail(top_id, num=limit)
@@ -312,6 +392,7 @@ async def fetch_snapshot(
                 url_by_mid[item.mid] = urljoin(QQ_CDN_BASE, item.purl)
 
         tracks: list[dict[str, Any]] = []
+        playable_songs: list[tuple[Any, dict[str, Any]]] = []
         for song in songs:
             if not song.mid:
                 continue
@@ -320,7 +401,26 @@ async def fetch_snapshot(
             # 保留官方详情页会让静态播放器出现无法播放的行，因此这里直接跳过。
             if not audio_url:
                 continue
-            tracks.append(build_track(song, audio_url))
+            track = build_track(song, audio_url)
+            tracks.append(track)
+            playable_songs.append((song, track))
+
+        prepare_qq_source_dir(lyrics_dir)
+        semaphore = asyncio.Semaphore(LYRIC_FETCH_CONCURRENCY)
+        lyric_results = await asyncio.gather(
+            *(
+                fetch_and_save_lyric(
+                    client,
+                    song,
+                    track,
+                    lyrics_dir,
+                    semaphore,
+                )
+                for song, track in playable_songs
+            ),
+            return_exceptions=False,
+        )
+        lyric_count = sum(bool(result) for result in lyric_results)
 
         top_name = detail.info.name or detail.info.title_detail or "QQ 音乐热歌榜"
         audio_expires_at = None
@@ -329,7 +429,7 @@ async def fetch_snapshot(
                 time.time() + int(url_response.expiration),
                 tz=timezone.utc,
             ).isoformat()
-        return tracks, top_name, audio_expires_at
+        return top_id, tracks, top_name, audio_expires_at, lyric_count
 
 
 def write_snapshot(
@@ -385,6 +485,8 @@ async def main_async(args: argparse.Namespace) -> int:
         )
         write_github_output("credential_changed", "true")
 
+    lyrics_dir = Path(args.lyrics_dir)
+
     # 选榜和换链使用刷新后的凭证。
     async with Client(credential=credential, platform=Platform.ANDROID) as client:
         top_id, random_name = await resolve_top_id(
@@ -393,10 +495,11 @@ async def main_async(args: argparse.Namespace) -> int:
             output_path,
             rotate=args.rotate_top,
         )
-        tracks, top_name, audio_expires_at = await fetch_snapshot(
+        top_id, tracks, top_name, audio_expires_at, lyric_count = await fetch_snapshot(
             credential,
             top_id,
             args.limit,
+            lyrics_dir,
         )
 
     if not tracks:
@@ -412,7 +515,7 @@ async def main_async(args: argparse.Namespace) -> int:
     )
     print(
         f"[qq-music] 已写入 {output_path}：topId={top_id}，"
-        f"可播放曲目 {len(tracks)} 首"
+        f"可播放曲目 {len(tracks)} 首，歌词 {lyric_count} 份"
     )
     return 0
 
