@@ -91,22 +91,29 @@ interface LyricLine {
   text: string;
 }
 
-/** 去掉 LRC 行内的 [..] 标签（线性扫描，避免正则回溯） */
+type LyricsStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'unsupported' | 'error';
+type CachedLyrics = {
+  lines: readonly LyricLine[];
+  status: Extract<LyricsStatus, 'ready' | 'empty' | 'unsupported'>;
+};
+
+/** 去掉 LRC 行内的 [..] 时间/元数据标签和增强歌词的 <..> 逐字标签 */
 function stripLrcTags(line: string): string {
+  const withoutWordTags = line.replace(/<[^>]*>/g, '');
   let result = '';
   let cursor = 0;
-  while (cursor < line.length) {
-    const open = line.indexOf('[', cursor);
+  while (cursor < withoutWordTags.length) {
+    const open = withoutWordTags.indexOf('[', cursor);
     if (open < 0) {
-      result += line.slice(cursor);
+      result += withoutWordTags.slice(cursor);
       break;
     }
-    const close = line.indexOf(']', open + 1);
+    const close = withoutWordTags.indexOf(']', open + 1);
     if (close < 0) {
-      result += line.slice(cursor);
+      result += withoutWordTags.slice(cursor);
       break;
     }
-    result += line.slice(cursor, open);
+    result += withoutWordTags.slice(cursor, open);
     cursor = close + 1;
   }
   return result;
@@ -298,7 +305,7 @@ export const MusicPlayer: React.FC = () => {
   const pendingPlayRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const lyricsRef = useRef<HTMLDivElement>(null);
-  const lyricsCacheRef = useRef(new Map<string, readonly LyricLine[]>());
+  const lyricsCacheRef = useRef(new Map<string, CachedLyrics>());
   const failedSrcRef = useRef(new Set<string>());
 
   const [isDesktop, setIsDesktop] = useState(false);
@@ -306,7 +313,7 @@ export const MusicPlayer: React.FC = () => {
   const [listOpen, setListOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [lyricLines, setLyricLines] = useState<readonly LyricLine[]>([]);
-  const [lyricsStatus, setLyricsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [lyricsStatus, setLyricsStatus] = useState<LyricsStatus>('idle');
   const [lyricsLoadedKey, setLyricsLoadedKey] = useState<string>('');
   // 记录滚动位置以计算虚拟列表，避免频繁的 setState 60fps 触发重排
   const [scrollTop, setScrollTop] = useState(0);
@@ -406,15 +413,21 @@ export const MusicPlayer: React.FC = () => {
     };
   }, [isDesktop]);
 
-  // 歌词加载：当 playing 且歌词 key 变化时读取本地歌词映射，解析 LRC 格式
+  // 歌词加载：切换到当前曲目后即可读取，不要求音频已经开始播放；
+  // 这样暂停、音频加载失败或仅查看歌词面板时也能展示已有歌词。
   useEffect(() => {
-    if (!playing || !lyricKey) return;
+    if (!lyricKey) {
+      setLyricLines([]);
+      setLyricsLoadedKey('');
+      setLyricsStatus('idle');
+      return;
+    }
 
     const cached = lyricsCacheRef.current.get(lyricKey);
     if (cached) {
-      setLyricLines(cached);
+      setLyricLines(cached.lines);
       setLyricsLoadedKey(lyricKey);
-      setLyricsStatus('ready');
+      setLyricsStatus(cached.status);
       return;
     }
 
@@ -424,15 +437,28 @@ export const MusicPlayer: React.FC = () => {
     void (async () => {
       try {
         // 本地歌词映射（导入脚本从 music-source 的 .lrc 生成）
-        const lyricText = (await loadLyricsMap())?.[lyricKey] ?? '';
+        const lyricsMap = await loadLyricsMap();
         if (cancelled) return;
+
+        if (lyricsMap === null) {
+          setLyricLines([]);
+          setLyricsStatus('error');
+          return;
+        }
+
+        const lyricText = lyricsMap[lyricKey] ?? '';
         const lines = parseLrc(lyricText);
-        lyricsCacheRef.current.set(lyricKey, lines);
+        const status: CachedLyrics['status'] = !lyricText.trim()
+          ? 'empty'
+          : lines.length > 0
+            ? 'ready'
+            : 'unsupported';
+        const result: CachedLyrics = { lines, status };
+        lyricsCacheRef.current.set(lyricKey, result);
         setLyricLines(lines);
-        setLyricsStatus('ready');
+        setLyricsStatus(status);
       } catch {
         if (!cancelled) {
-          lyricsCacheRef.current.set(lyricKey, []);
           setLyricLines([]);
           setLyricsStatus('error');
         }
@@ -441,7 +467,7 @@ export const MusicPlayer: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [playing, lyricKey]);
+  }, [lyricKey]);
 
   const displayedLyrics = lyricsLoadedKey === lyricKey ? lyricLines : [];
   const activeLyricIndex = findActiveLyric(displayedLyrics, currentTime);
@@ -850,8 +876,12 @@ export const MusicPlayer: React.FC = () => {
               <p className="py-8 text-center text-xs text-white/45">加载中...</p>
             ) : lyricsStatus === 'error' ? (
               <p className="py-8 text-center text-xs text-white/45">歌词加载失败，请重试</p>
+            ) : lyricsStatus === 'empty' ? (
+              <p className="py-8 text-center text-xs text-white/45">暂无歌词</p>
+            ) : lyricsStatus === 'unsupported' ? (
+              <p className="py-8 text-center text-xs text-white/45">歌词格式暂不支持</p>
             ) : displayedLyrics.length === 0 ? (
-              <p className="py-8 text-center text-xs text-white/45">暂无歌词，或歌词格式不支持</p>
+              <p className="py-8 text-center text-xs text-white/45">暂无歌词</p>
             ) : (
               displayedLyrics.map((line, lineIndex) => (
                 <button
