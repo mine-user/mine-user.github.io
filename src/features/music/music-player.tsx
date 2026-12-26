@@ -25,12 +25,15 @@ const MODE_LABEL: Record<PlayMode, string> = {
   shuffle: '随机播放',
 };
 
-// 本地曲库：清单与资源全部随项目发布（public/music/），不请求任何三方音乐平台。
+// 本地曲库清单与 QQ 静态快照都随站点发布；播放器不实时请求 QQ 接口。
 const MUSIC_ROOT = `${SITE_BASE_PATH}${SITE_MUSIC.baseUrl}`;
 
-/** 把清单里的相对路径（audio/xxx.mp3）解析为带部署前缀的站点地址 */
-const resolveMusicAsset = (relativePath: string): string =>
-  `${MUSIC_ROOT}/${relativePath.replace(/^\/+/, '')}`;
+/** 把清单里的相对路径（audio/xxx.mp3）解析为带部署前缀的站点地址；绝对 URL 原样保留 */
+const resolveMusicAsset = (assetPath: string): string => {
+  if (/^https?:\/\//i.test(assetPath)) return assetPath;
+  if (assetPath.startsWith('/')) return `${SITE_BASE_PATH}${assetPath}`;
+  return `${MUSIC_ROOT}/${assetPath.replace(/^\/+/, '')}`;
+};
 
 const isMusicTrack = (value: unknown): value is MusicTrack => {
   if (!value || typeof value !== 'object') return false;
@@ -39,9 +42,23 @@ const isMusicTrack = (value: unknown): value is MusicTrack => {
     typeof track.id === 'string' &&
     track.id.length > 0 &&
     typeof track.title === 'string' &&
-    typeof track.audio === 'string' &&
-    track.audio.length > 0
+    ((typeof track.audio === 'string' && track.audio.length > 0) ||
+      (typeof track.pageUrl === 'string' && track.pageUrl.length > 0))
   );
+};
+
+const normalizeMusicTrack = (track: MusicTrack): MusicTrack => ({
+  ...track,
+  audio: track.audio ? resolveMusicAsset(track.audio) : undefined,
+  cover: track.cover ? resolveMusicAsset(track.cover) : undefined,
+});
+
+const readTrackArray = (value: unknown): unknown[] => {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object' && Array.isArray((value as { tracks?: unknown[] }).tracks)) {
+    return (value as { tracks: unknown[] }).tracks;
+  }
+  return [];
 };
 
 // 歌词映射（导入脚本生成的 lyrics.json）：模块级缓存，加载失败记为 null 不再重试
@@ -347,18 +364,37 @@ export const MusicPlayer: React.FC = () => {
     setTracks([]);
     void (async () => {
       try {
-        // 本地曲库清单（导入脚本生成，见 tooling/music/import-local.ts）
-        const res = await fetch(`${MUSIC_ROOT}/${SITE_MUSIC.playlistFile}`, {
-          cache: 'no-store',
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = (await res.json()) as unknown;
-        if (cancelled || !Array.isArray(raw)) return;
-        const list: MusicTrack[] = raw.filter(isMusicTrack).map((track) => ({
-          ...track,
-          audio: resolveMusicAsset(track.audio),
-          cover: track.cover ? resolveMusicAsset(track.cover) : undefined,
-        }));
+        const fetchJson = async (url: string): Promise<unknown> => {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        };
+
+        // 本地曲库由 import-local.ts 生成；QQ 榜单由 Actions 定时生成并提交。
+        // 快照缺失或过期时允许失败，只保留本地曲库。
+        const [localResult, qqResult] = await Promise.allSettled([
+          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.playlistFile}`),
+          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.qqPlaylistFile}`),
+        ]);
+
+        if (cancelled) return;
+
+        const localTracks =
+          localResult.status === 'fulfilled'
+            ? readTrackArray(localResult.value)
+                .filter(isMusicTrack)
+                .map(normalizeMusicTrack)
+            : [];
+        const qqTracks =
+          qqResult.status === 'fulfilled'
+            ? readTrackArray(qqResult.value)
+                .filter(isMusicTrack)
+                .map(normalizeMusicTrack)
+            : [];
+
+        const list = [...localTracks, ...qqTracks];
+        if (list.length === 0) throw new Error('empty playlist');
+
         setTracks(list);
         setIndex((prev) => (prev >= 0 && prev < list.length ? prev : 0));
       } catch {
@@ -479,7 +515,7 @@ export const MusicPlayer: React.FC = () => {
 
     consecutiveFailuresRef.current += 1;
     if (consecutiveFailuresRef.current > tracks.length) {
-      setNotice('本地音频加载失败，请检查 public/music 下的文件');
+      setNotice('音频加载失败，可能是本地文件缺失或 QQ 临时地址已过期');
       return;
     }
 
@@ -869,7 +905,14 @@ export const MusicPlayer: React.FC = () => {
                     type="button"
                     aria-current={active ? 'true' : undefined}
                     aria-label={track.title}
-                    onClick={() => switchTrack(idx, true)}
+                    onClick={() => {
+                      // 快照中没有可用直链时，打开 QQ 官方详情页作为兜底。
+                      if (!track.audio && track.pageUrl) {
+                        window.open(track.pageUrl, '_blank', 'noopener,noreferrer');
+                        return;
+                      }
+                      switchTrack(idx, true);
+                    }}
                     className={cn(
                       'flex h-full w-full items-center gap-2.5 px-2.5 text-left transition-colors',
                       active
@@ -911,6 +954,11 @@ export const MusicPlayer: React.FC = () => {
                         >
                           {track.title}
                         </span>
+                        {track.source === 'qq' ? (
+                          <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
+                            QQ
+                          </span>
+                        ) : null}
                       </span>
                       <span className="block truncate text-[10px] leading-tight text-white/45">
                         {track.artist || '未知歌手'}
