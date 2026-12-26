@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 
 import { SITE_BASE_PATH, SITE_MUSIC, type MusicTrack } from '@/config/site';
 
+import { mergeMusicTracks } from './merge-tracks';
+
 const STORAGE_KEY = 'site-music-index';
 const MODE_KEY = 'site-music-mode';
 
@@ -399,7 +401,8 @@ export const MusicPlayer: React.FC = () => {
                 .map(normalizeMusicTrack)
             : [];
 
-        const list = [...localTracks, ...qqTracks];
+        // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ 字段用于兜底。
+        const list = mergeMusicTracks(localTracks, qqTracks);
         if (list.length === 0) throw new Error('empty playlist');
 
         setTracks(list);
