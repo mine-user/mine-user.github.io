@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   basePath: basePath || undefined,
   reactStrictMode: true,
   generateBuildId,
-  // 不输出浏览器 source map：避免源码经 DCDN 公开，同时减小部署产物与上传体积
+  // 不输出浏览器 source map：避免源码经边缘网络公开，同时减小部署产物与上传体积
   productionBrowserSourceMaps: false,
   devIndicators: false,
   // 隐藏 X-Powered-By，减少无谓的响应头

@@ -1,6 +1,6 @@
 # 部署与发布
 
-> **2026-12-27 迁移状态**：生产 DNS 已从火山引擎 DCDN 切到腾讯云 EdgeOne，两个域名的 EdgeOne 免费证书、HTTP→HTTPS 301、`/_next/static/*` 长缓存和 EdgeOne 刷新工作流均已就绪。火山 DCDN 域名、源站配置和旧 CNAME 暂保留用于回滚；停用/删除 DCDN 前仍需单独确认。完整迁移记录、DNS 旧值、验证结果和收尾项见 [edgeone-migration.md](./edgeone-migration.md)。下文仍保留 DCDN 配置，作为观察期回滚方案和历史排障参考。
+> **2026-12-27 迁移状态**：生产 DNS 已切到腾讯云 EdgeOne，两个域名的 EdgeOne 免费证书、HTTP→HTTPS 301、`/_next/static/*` 长缓存和 EdgeOne 刷新工作流均已就绪。仓库内旧 DCDN 刷新代码与回滚步骤已移除；火山控制台资源的停用或删除需另行确认。完整迁移记录和验证结果见 [edgeone-migration.md](./edgeone-migration.md)。
 
 ## 架构总览
 
@@ -8,15 +8,14 @@
 源码 push → main
  ├─ main.yml       → bun install → bun run build（output: 'export'）→ 供应链证明 → GitHub Pages
  ├─ publish.yml    → 版本号 +1 → 发 GitHub Packages → 回写版本号 → 建 Release
- ├─ edgeone-purge.yml → 部署完成后刷新腾讯云 EdgeOne 缓存
- └─ dcdn-purge.yml → 观察期内保留：刷新旧火山引擎 DCDN 缓存
+ └─ edgeone-purge.yml → 部署完成后刷新腾讯云 EdgeOne 缓存
 
 访客
  ├─ `www.zhang-wentao.tech` / `zhang-wentao.tech` → 腾讯云 EdgeOne（HTTPS 边缘 + 回源 GitHub Pages）
  └─ 若 DNS 仍保留境外默认线路 → 可直接访问 GitHub Pages（当前归一化以 EdgeOne 配置为准）
 ```
 
-`www` 是正式 Canonical 域名；裸域在 EdgeOne 回源 GitHub 时由 GitHub 返回 `301` 到 www，EdgeOne 当前透传并缓存该跳转。旧 `mine-user.github.io` 域名受 GitHub DNS 与 Fastly 缓存约束，不能迁入 EdgeOne 或 DCDN。
+`www` 是正式 Canonical 域名；裸域在 EdgeOne 回源 GitHub 时由 GitHub 返回 `301` 到 www，EdgeOne 当前透传并缓存该跳转。旧 `mine-user.github.io` 域名受 GitHub DNS 与 Fastly 缓存约束，不能迁入 EdgeOne。
 
 站点只有**一种**部署形态：GitHub Pages 静态托管。`next.config.ts` 固定 `output: 'export'`，
 产物是一批 HTML + 静态资源，没有服务端运行时 —— 没有 API 路由、没有中间件、没有响应头，
@@ -69,27 +68,6 @@
 - EdgeOne 强制 HTTPS 已在站点级配置为 301；裸域到 www 仍由 GitHub Pages 源站返回 301，EdgeOne 透传。
 - 发布后的 EdgeOne 刷新由 `.github/workflows/edgeone-purge.yml` 执行，脚本为 `tooling/purge-edgeone.ts`。
   需配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`；未配置时工作流跳过刷新。
-  `.github/workflows/dcdn-purge.yml` 与 `tooling/purge-dcdn.ts` 仅在火山 DCDN 观察/回滚期保留。
-
-## 火山 DCDN 回滚配置
-
-观察期内若 EdgeOne 出现不可恢复问题，可把 TrafficRoute（zone ID `295956`）中的两条记录改回：
-
-| 主机记录 | 旧 CNAME |
-| --- | --- |
-| `www` | `www.zhang-wentao.tech.c.vedcdnlb.com` |
-| `@` | `zhang-wentao.tech.c.vedcdnlb.com` |
-
-旧 DCDN 域名配置为：
-
-- `www` 与裸域是两个独立加速域名，源站均为 `mine-user.github.io`、HTTPS 443。
-- `www`：回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
-- 裸域：回源 Host 保留 `zhang-wentao.tech`，SNI 关闭，回源重定向跟随关闭；
-  这样 GitHub 的裸域 → www 跳转不会被 DCDN 跟随成内部 200，而是作为 301 返回客户端。
-- 旧 DCDN 缓存规则只有一条：目录 `/_next/static/` 强制缓存 365 天；自适应缓存保持关闭。
-  HTML、`sw.js`、`robots.txt` 不匹配长 TTL 规则，保持 Pages 下发的短缓存。
-- 旧 DCDN 刷新工作流通过 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 调 `CreatePurgePrefetchTask`；
-  未配置 Secrets 时工作流会静默跳过，不能把绿色运行当成实际刷新成功。
 
 ## 自动发版
 
