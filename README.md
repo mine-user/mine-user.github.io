@@ -2,7 +2,7 @@
 
 # 张文涛 · 个人主页
 
-**一个能装进手机主屏的个人站点：Live2D 形象、本地曲库、境内 CDN 加速，纯静态托管，配一套自动发版的交付流程。**
+**一个能装进手机主屏的个人站点：Live2D 形象、本地曲库、边缘 CDN 加速，纯静态托管，配一套自动发版的交付流程。**
 
 [![站点](https://img.shields.io/badge/online-www.zhang--wentao.tech-2ea44f)](https://www.zhang-wentao.tech)
 [![授权](https://img.shields.io/badge/license-AGPL--3.0-1f6feb)](LICENSE)
@@ -18,14 +18,14 @@
 
 ## 项目简介
 
-这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量：站点是 GitHub Pages 静态导出（境内访问经火山引擎 DCDN 回源加速），没有服务端运行时——没有 API 路由、中间件与响应头，需要「先算再返回」的能力全部改成构建期生成或浏览器端完成；每一次合入 `main` 都会自动算版本号、发包并生成 Release。
+这是一个长期在跑的个人站点仓库，不是模板或演示工程，每一处都对应线上真实流量：站点是 GitHub Pages 静态导出，生产边缘已从火山引擎 DCDN 迁移到腾讯云 EdgeOne（全球可用区），没有服务端运行时——没有 API 路由、中间件与响应头，需要「先算再返回」的能力全部改成构建期生成或浏览器端完成；每一次合入 `main` 都会自动算版本号、发包并生成 Release。
 
 | 维度 | 说明 |
 | --- | --- |
 | 形态 | Next.js 16 App Router 纯静态导出（`output: 'export'`）+ 可安装 PWA（iOS 主屏 / 桌面 WCO） |
-| 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，www 与裸域均经火山 DCDN）· `mine-user.github.io`（GitHub 边缘 301 到 www；旧 Fastly 缓存可能短暂先到裸域或 HTTP） |
+| 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，www 与裸域均 CNAME 到 EdgeOne）· `mine-user.github.io`（GitHub 边缘 301 到 www；旧 Fastly 缓存可能短暂先到裸域或 HTTP） |
 | 镜像 | [gitee.com/mine-user/mine-user](https://gitee.com/mine-user/mine-user)（同步可能滞后，以 GitHub 为准） |
-| 交付 | GitHub Actions 负责静态部署、DCDN 刷新与自动发版；`main` 没有任何规则集 / 分支保护，走 PR 与线性历史靠约定，真正的门禁在 `publish.yml` 发包前的 `type:check` → `lint` → `build` |
+| 交付 | GitHub Actions 负责静态部署与自动发版；`main` 没有任何规则集 / 分支保护，走 PR 与线性历史靠约定，真正的门禁在 `publish.yml` 发包前的 `type:check` → `lint` → `build` |
 | 授权 | 代码 AGPL-3.0-only，内容 CC BY-NC 4.0，`src/vendor` 保留上游许可 |
 
 ## 能力一览
@@ -51,7 +51,7 @@
 | 表单 | react-hook-form · @hookform/resolvers · zod |
 | PWA | Serwist（`@serwist/turbopack`） |
 | 运行时 | Bun 1.4.5（CI 固定版本，避免 latest 漂移） |
-| 部署 | GitHub Pages 静态导出（唯一形态）· 火山引擎 DCDN 境内加速 · GitHub Actions 自动发版与 DCDN 刷新 |
+| 部署 | GitHub Pages 静态导出（唯一形态）· 腾讯云 EdgeOne 全球加速 · GitHub Actions 自动发版 |
 
 ## 快速开始
 
@@ -89,123 +89,48 @@ bun run dev                        # http://localhost:3000
 | 目标 | 形态 | 关键点 |
 | --- | --- | --- |
 | GitHub Pages | 唯一形态：静态导出（`main.yml`） | `output: 'export'`；留言由浏览器直连 Webhook，无任何服务端能力 |
-| 火山 DCDN | 当前生产边缘加速层 | `www` 与裸域均 CNAME 到 DCDN，DCDN 以 HTTPS 443 回源 GitHub Pages；DCDN 负责边缘证书。GitHub 的 DNS 检查与 Enforce HTTPS 因 CNAME 指向 DCDN 而不可用，属于当前架构下的预期状态；完整配置见下文 [DCDN 配置](#dcdn-配置边缘加速与域名归一化) |
+| 腾讯云 EdgeOne | 当前生产边缘加速层 | `www` 与裸域均 CNAME 到 EdgeOne，以 HTTPS 443 回源 GitHub Pages；EdgeOne 负责边缘证书。GitHub DNS 检查与 Enforce HTTPS 因 CNAME 指向 EdgeOne 而不可用，属于当前架构下的预期状态 |
+| 火山引擎 DCDN | 迁移前边缘 / 观察期回滚方案 | 旧 CNAME、源站、证书和缓存规则暂保留；正式停用或删除需单独确认。完整迁移记录见 [docs/edgeone-migration.md](docs/edgeone-migration.md) |
 | GitHub Packages | 自动发版（`publish.yml`） | 每次合入 `main` 递增版本、发包、建 Release |
 
 步骤、回源鉴权、发版规则与上线验证命令：见 **[docs/deployment.md](docs/deployment.md)**。
 
-## DCDN 配置（边缘加速与域名归一化）
+## EdgeOne 配置（当前生产边缘）
 
-当前生产链路是：访客访问 `www.zhang-wentao.tech` 或裸域 `zhang-wentao.tech`，火山引擎全站加速（DCDN）在边缘处理 HTTPS、缓存和裸域跳转，再以 HTTPS 443 回源 GitHub Pages。以下是配通这条链路的步骤；DNS 与 DCDN 控制台配置不需要改业务代码，GitHub Pages 自定义域名则在仓库设置中保存。
+当前链路是：访客访问 `www.zhang-wentao.tech` 或裸域 `zhang-wentao.tech`，EdgeOne 在边缘处理 HTTPS、缓存和裸域跳转，再以 HTTPS 443 回源 GitHub Pages。
 
-| 域名 | DCDN 源站 | 回源协议 / 端口 | 回源 Host | 回源 SNI | 回源重定向跟随 |
+| 域名 | EdgeOne 源站 | 回源协议/端口 | 回源 Host | 边缘 CNAME |
+| --- | --- | --- | --- | --- |
+| `www.zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `www.zhang-wentao.tech` | `www.zhang-wentao.tech.eo.dnse0.com` |
+| `zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `zhang-wentao.tech` | `zhang-wentao.tech.eo.dnse0.com` |
+
+两个域名均已申请并部署 EdgeOne 免费证书。裸域回源时保留裸域 Host，GitHub Pages 因 Custom domain 为 `www.zhang-wentao.tech` 返回 `301` 到 www；当前 EdgeOne 透传该跳转，路径、query 和 hash 保留。
+
+需要特别注意：
+
+- EdgeOne 证书由 EdgeOne 签发和续期；GitHub 自动证书不能导出私钥安装到 EdgeOne，只用于 EdgeOne 到 GitHub 的回源 TLS。
+- 公共 DNS 切换后可能有最长 10 分钟的递归缓存；本机解析仍显示旧 `vedcdnlb.com` 时，应通过公共 DNS 或 `curl --resolve` 验证，不要误判为 EdgeOne 配置失败。
+- 迁移前火山 DCDN 的 `/_next/static/` 365 天边缘缓存规则尚未等价搬到 EdgeOne；当前 EdgeOne 默认按源站 `Cache-Control` 处理。Service Worker 仍在浏览器侧缓存哈希静态资源。
+- `.github/workflows/dcdn-purge.yml` 只刷新旧火山 DCDN，不刷新 EdgeOne；EdgeOne 缓存需通过控制台或后续自动化接口处理。
+- HTTP→HTTPS 强制跳转尚未在 EdgeOne 单独配置；这是独立规则，不应与裸域→www 跳转混为一条。
+
+完整 DNS 旧值、回滚步骤、验证结果、待办项和火山停用条件见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
+
+### 火山 DCDN 回滚配置
+
+迁移前的火山 DCDN 配置仍作为观察期回滚参考：
+
+| 域名 | DCDN 源站 | 回源协议/端口 | 回源 Host | 回源 SNI | 回源重定向跟随 |
 | --- | --- | --- | --- | --- | --- |
 | `www.zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `www.zhang-wentao.tech` | `www.zhang-wentao.tech` | 关闭 |
 | `zhang-wentao.tech` | `mine-user.github.io` | HTTPS / 443 | `zhang-wentao.tech` | 关闭 | 关闭 |
 
-两个加速域名的配置互不共享，加速区域均为全球。`www` 是正式 Canonical 域名；裸域回源时保留裸域 Host，GitHub Pages 因 Custom domain 为 `www.zhang-wentao.tech` 而返回 `301` 到 www，DCDN 不跟随该跳转，而是把跳转响应缓存并返回给访客。
+旧 DNS CNAME 为：
 
-### 1. 添加加速域名
+- `www`：`www.zhang-wentao.tech.c.vedcdnlb.com`
+- `@`：`zhang-wentao.tech.c.vedcdnlb.com`
 
-控制台「全站加速 → 域名管理 → 添加域名」，分别添加 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech`，源站都填 `mine-user.github.io`。
-
-- `www` 的回源 Host 与 SNI 都必须是 `www.zhang-wentao.tech`。Pages 按 Host 选择站点；若写成 `mine-user.github.io` 或裸域 Host，可能得到 GitHub 的域名跳转，而不是正式站点响应。
-- 裸域的回源 Host 保留 `zhang-wentao.tech`、SNI 关闭，并保持「回源重定向跟随」关闭。这样 GitHub 返回的裸域 → www `301` 会由 DCDN 透传并缓存；若把裸域 Host 也改成 www，GitHub 可能直接返回站点内容，边缘就不再产生裸域跳转。
-- 两个域名的缓存、响应头、证书和跳转规则都要分别配置（控制台的域名级配置不共享、不支持继承）。
-
-### 2. DNS 解析
-
-当前生产配置中，`www.zhang-wentao.tech` 与 `zhang-wentao.tech` 都 CNAME 到各自的 DCDN 加速域名（形如 `*.c.vedcdnlb.com`）。若 DNS 控制台仍保留中国内地/境外分线路，境内线路必须指向 DCDN；境外是否保留 `mine-user.github.io` 默认线路，取决于是否还要让境外访客绕过 DCDN，不能再把“所有线路都必须指回 GitHub”当作当前架构的硬性前提。
-
-需要注意：GitHub Pages 的 Custom domain 是 `www.zhang-wentao.tech`，而该域名的公共 DNS 指向 DCDN，因此 GitHub 页面可能长期显示 DNS check in progress / DNS check failed，`Enforce HTTPS` 也会因为 GitHub 无法验证域名而不可用。这不是 DCDN 边缘 HTTPS 失效：DCDN 已负责访客侧证书和 HTTPS 升级。只有在需要恢复 GitHub 自动签发/强制 HTTPS 时，才临时把 DNS 切回 GitHub 完成验证，验证后再恢复 DCDN CNAME；不要为了打开 Enforce HTTPS 而长期把生产 DNS 留在 GitHub。
-
-### 3. 证书与旧 GitHub 域名
-
-在 DCDN 侧分别为 `www` 和裸域申请或上传边缘证书，并开启 HTTPS。DCDN 回源使用 HTTPS 443；源站 TLS 由 GitHub/Fastly 边缘终止，www 的 SNI 必须与 Pages Custom domain 一致。
-
-`mine-user.github.io` 是 GitHub 控制的 `github.io` 子域，不能把它的 DNS 迁入 DCDN，也不能让 DCDN 接管它的 CNAME。GitHub Pages 会按当前 Custom domain 把该域名跳转至 www，但 GitHub/Fastly 边缘可能缓存旧的裸域地址、HTTP 协议或旧查询参数；DCDN 刷新预热不会清理这层缓存。若旧域名仍返回 `http://zhang-wentao.tech` 或 `http://www...`，等待 GitHub 边缘缓存自然过期，或通过 GitHub Pages 配置变更触发重新发布/缓存失效。
-
-首帧脚本 `src/components/head-scripts.tsx` 也会在 HTML 已到达浏览器后，把 `zhang-wentao.tech` 与 `mine-user.github.io` 的页面导航到 `https://www.zhang-wentao.tech`，并保留 path、query 和 hash。它只能兜底客户端 HTML 导航，不能拦截 GitHub/DCDN 已经返回的 HTTP 301，也不能替代边缘跳转配置。
-
-### 4. 缓存与响应头
-
-DCDN 里两处配置分工不同，配反了就等于没配：
-
-- **缓存配置 → 缓存规则配置**：按路径生效，只放**一条**——「目录 `/_next/static/` → 强制缓存 365 天」。目录要写 `/_next/static/`（首尾都是 `/`）。
-- **缓存配置 → 自适应缓存**：保持 **未开启**。火山是「默认策略 / 强制缓存 / 源站优先」三档，没有「不缓存」这一档；一旦开了自适应缓存，边缘会跟着 Pages 的 `max-age=600` 把 HTML 也缓存住。
-- 其余路径（HTML、`sw.js`、`robots.txt`）不匹配任何规则 + 自适应缓存关闭 = **边缘不缓存，每次回源取最新**。
-- **高级配置 → HTTP 响应头**：**整项保持未开启**。它全域生效、没有路径条件，开了只能一刀切，理由见下。
-
-| 项 | 实际配置 |
-| --- | --- |
-| 自适应缓存 | 未开启 |
-| 缓存规则 | 1 条：目录 `/_next/static/`，强制缓存，365 天（只作用于边缘 TTL） |
-| HTTP 响应头 | 未开启：不设置 `Cache-Control`、不删 `ETag` |
-
-**为什么不要再开「HTTP 响应头」**（早期做法是「设 `Cache-Control: no-cache` + 删 `ETag`」，已按实测推翻）：
-
-1. 响应头是域名级、整站生效：控制台只有「操作类型 / 名称 / 取值类型 / 取值 / 跨域校验」五列，没有路径或后缀条件，而 DCDN 也没有按路径下发响应头的入口。
-2. 缓存规则的「强制缓存」只改边缘的过期时间，**不改写给浏览器的响应头**：关掉响应头之后，`/_next/static/**` 返回的仍是 Pages 下发的 `Cache-Control: max-age=600`（拿带参数的 URL 绕开缓存键实测确认）。
-3. 火山边缘**不做条件回源**：带 `If-None-Match` / `If-Modified-Since` 的请求依然回 `200` 全量，不是 `304`。所以「`no-cache` + 删 `ETag`」换不来零字节重验证，只换来全站零浏览器缓存——首页 HTML（约 57 KB）与首屏引用的 15 个 ESM chunk 加 CSS（未压缩约 0.7 MB、gzip 后约 0.21 MB）每次访问都要重下，`_next/static` 里的字体、图标与 Live2D 模型（整目录未压缩合计约 8.5 MB）也失去浏览器缓存，全压在 DCDN 边缘命中上。
-
-关掉之后两侧的真实行为：
-
-| 路径 | 浏览器侧 | 边缘 |
-| --- | --- | --- |
-| HTML、`sw.js`、`robots.txt` | `max-age=600` + `ETag`（Pages 下发，原样透传） | 不缓存，每次回源 |
-| `/_next/static/**` | `max-age=600` + `ETag` | 命中（365 天） |
-
-改动下发有分钟级延迟（裸域实测 2–3 分钟），但一旦生效就**对已缓存的边缘对象同样有效**——响应头按新配置回写，不需要刷新预热。
-
-代价说清楚：HTML 也进了浏览器缓存（10 分钟）。发布后的这段时间里，访客手里的旧 HTML 会去要上一版已删除的 hash chunk，表现为 404 / 白屏。兜底在首帧脚本里（`src/components/head-scripts.tsx`）：脚本或 chunk 加载失败时带 `_r` 参数重新导航一次，绕开浏览器缓存拿新 HTML，`sessionStorage` 10 秒冷却防循环。真要「静态资源一年 immutable」，只能把 `/_next/static` 拆到独立加速域名再用 `assetPrefix` 指过去——当前没做。
-
-> Pages 本身不能自定义响应头（`output: 'export'` 会丢弃 `next.config` 的 `headers()`），所以缓存控制只能在 DCDN 侧做。
->
-> 两个加速域名（`www` 与裸域）都要各核一遍。
->
-> 如果将来又要开响应头：输入自定义头名称时要点名称下拉 → 在「自定义响应头名称」框里**先点一下再输入** → 点下拉里的「添加」。直接回车会选成列表第一个预设头（`Content-Disposition`）。
-
-### 5. 发版后自动刷新（可选）
-
-HTML 在边缘不缓存、浏览器侧只有 10 分钟，发版已不依赖刷新预热来推进去。`.github/workflows/dcdn-purge.yml` 仍然保留着这条路：Pages 部署成功后由 `workflow_run` 触发，用 `tooling/purge-dcdn.ts` 调 DCDN 的 `CreatePurgePrefetchTask`，把这一版产出的 HTML 逐个刷新——`www` 与裸域是两个独立加速域名，两个都会刷。
-
-- 配 Actions Secrets `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子账号，只授「全站加速 → 刷新预热」，并把域名限定到本加速域名）才会真的刷。
-- 没配就走静默跳过：工作流显示 `success`，但控制台「刷新预热 → 操作记录」里是空的。**别拿绿勾当刷新成功**。
-- 手工补刷：控制台「刷新预热」提交，或本地执行（先 `--dry-run` 看清单）：
-
-```bash
-VOLC_ACCESS_KEY=… VOLC_SECRET_KEY=… bun run tooling/purge-dcdn.ts \
-  --base https://www.zhang-wentao.tech,https://zhang-wentao.tech --paths-file purge-paths.txt --dry-run
-```
-
-### 6. 验证
-
-HTML 边缘不缓存、浏览器侧只缓存 10 分钟，发版后不需要靠刷新预热来推新版本。
-
-```bash
-# HTML：期望 cache-control: max-age=600，且带 etag
-curl -sI https://www.zhang-wentao.tech/ | grep -iE "cache-control|etag"
-# 静态资源：chunk 文件名带内容哈希、每次构建都会变，所以先从首页 HTML 里取一个
-CHUNK=$(curl -s https://www.zhang-wentao.tech/ | grep -o '/_next/static/chunks/[^"\"]*\.js' | head -1)
-# 期望同样 max-age=600 + etag，且边缘命中（desc=HIT、edge;dur=0）
-curl -sI "https://www.zhang-wentao.tech${CHUNK}" | grep -iE "cache-control|etag|server-timing"
-# 自证响应头没被改写：带参数绕开缓存键，取到的是源站那份
-curl -sI "https://www.zhang-wentao.tech${CHUNK}?cb=$(date +%s)" | grep -iE "cache-control|etag"
-# 境内确实走 DCDN：关注 server、x-dsa-origin-status 与 server-timing
-curl -sI https://www.zhang-wentao.tech/ | grep -iE "^server|x-dsa-origin-status|server-timing"
-
-# 裸域 HTTP/HTTPS 都应跳到 https://www，并保留 path/query
-curl -sI "https://zhang-wentao.tech/posts/example?utm_source=test" | grep -iE "^HTTP/|^location"
-curl -sI "http://zhang-wentao.tech/posts/example?utm_source=test" | grep -iE "^HTTP/|^location"
-
-# 跟随完整链路：最终应为 200，且 URL 仍在 www
-curl -sS -L --max-redirs 10 -o /dev/null -w '%{http_code} %{num_redirects} %{url_effective}\n' \
-  "https://mine-user.github.io/posts/example?utm_source=test"
-```
-
-当前裸域跳转由 GitHub 源站返回 `301`、DCDN 缓存并透传；因此 `Location` 是 HTTPS www，状态码可能是 `301` 而不是 `308`。旧 GitHub 域名的第一跳可能仍是 `http://www...` 或旧裸域地址，只要最终跟随到 HTTPS www 且路径/参数不丢失即可；GitHub/Fastly 缓存过期前，不要把这一现象误判成 DCDN 配置失败。
-
-判据看火山自己的 `server-timing: cdn-cache;desc=HIT/MISS, origin;dur=…`：`HIT` 是边缘命中，`MISS` 才回源。`x-cache` / `age` 是 Pages 那层 Fastly 透传的，**不能**用来判断火山有没有缓存。
+若 EdgeOne 观察期出现不可恢复的问题，可把两条 CNAME 改回上述值。火山 DCDN 的缓存规则、响应头结论、刷新工作流和手动验证命令仍保留在 [docs/deployment.md](docs/deployment.md) 与 [docs/troubleshooting.md](docs/troubleshooting.md)；在火山侧正式停用前，这些内容应理解为“回滚方案”，而不是当前生产配置。
 
 ## 目录结构
 
@@ -221,7 +146,7 @@ src/
 music-source/          本地曲库导入源（每首歌一个子目录）
 public/music/          生成曲库（gitignore）
 tooling/               校验、曲库导入、PostCSS 插件、依赖同步脚本
-docs/                  配置、部署、模块与排障文档
+docs/                  配置、部署、迁移、模块与排障文档
 .github/               workflows、ISSUE_TEMPLATE、dependabot、FUNDING
 ```
 
@@ -236,7 +161,8 @@ docs/                  配置、部署、模块与排障文档
 | 文档 | 内容 |
 | --- | --- |
 | [docs/configuration.md](docs/configuration.md) | 全量环境变量、Actions Secrets、`src/config/site` 模块表 |
-| [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DCDN 与 DNS、上线验证清单 |
+| [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DNS、DCDN 回滚配置与上线验证清单 |
+| [docs/edgeone-migration.md](docs/edgeone-migration.md) | EdgeOne 迁移记录、当前配置、DNS 回滚值、验证结果与收尾待办 |
 | [docs/modules.md](docs/modules.md) | 留言、音乐胶囊、PWA 与安全模块的实现细节 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、CDN 缓存与分流排查表 |
 

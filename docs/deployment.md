@@ -1,19 +1,21 @@
 # 部署与发布
 
+> **2026-12-26 迁移状态**：生产 DNS 已从火山引擎 DCDN 切到腾讯云 EdgeOne，两个域名的 EdgeOne 免费证书均已部署。火山 DCDN 域名、源站配置和旧 CNAME 暂保留用于回滚；完整迁移记录、DNS 旧值、验证结果和待办见 [edgeone-migration.md](./edgeone-migration.md)。下文仍保留 DCDN 配置，作为观察期回滚方案和历史排障参考。
+
 ## 架构总览
 
 ```text
 源码 push → main
  ├─ main.yml       → bun install → bun run build（output: 'export'）→ 供应链证明 → GitHub Pages
  ├─ publish.yml    → 版本号 +1 → 发 GitHub Packages → 回写版本号 → 建 Release
- └─ dcdn-purge.yml → 部署完成后刷新火山引擎 DCDN 缓存
+ └─ dcdn-purge.yml → 部署完成后刷新旧火山引擎 DCDN 缓存（不刷新 EdgeOne）
 
 访客
- ├─ `www.zhang-wentao.tech` / `zhang-wentao.tech` → 火山引擎 DCDN（HTTPS 边缘 + 回源 GitHub Pages）
- └─ 若 DNS 仍保留境外默认线路 → 可直接访问 GitHub Pages（当前归一化以 DCDN 配置为准）
+ ├─ `www.zhang-wentao.tech` / `zhang-wentao.tech` → 腾讯云 EdgeOne（HTTPS 边缘 + 回源 GitHub Pages）
+ └─ 若 DNS 仍保留境外默认线路 → 可直接访问 GitHub Pages（当前归一化以 EdgeOne 配置为准）
 ```
 
-`www` 是正式 Canonical 域名；裸域在 DCDN 回源 GitHub 时由 GitHub 返回 `301` 到 www，DCDN 缓存并透传该跳转。旧 `mine-user.github.io` 域名受 GitHub DNS 与 Fastly 缓存约束，不能迁入 DCDN。
+`www` 是正式 Canonical 域名；裸域在 EdgeOne 回源 GitHub 时由 GitHub 返回 `301` 到 www，EdgeOne 当前透传并缓存该跳转。旧 `mine-user.github.io` 域名受 GitHub DNS 与 Fastly 缓存约束，不能迁入 EdgeOne 或 DCDN。
 
 站点只有**一种**部署形态：GitHub Pages 静态托管。`next.config.ts` 固定 `output: 'export'`，
 产物是一批 HTML + 静态资源，没有服务端运行时 —— 没有 API 路由、没有中间件、没有响应头，
@@ -25,10 +27,10 @@
   Actions 形态的 Pages 把域名记在仓库设置里，**仓库内没有 `CNAME` 文件**（那是旧的分支部署形态才会自动生成的文件），
   换域名要改设置，不是改文件。正式地址是域名根路径，CI 注入 `NEXT_PUBLIC_BASE_PATH=''`；
   子路径部署时才需要非空前缀。
-- **DNS 检查与 HTTPS**：生产 CNAME 指向 DCDN 时，GitHub 页面可能长期显示 DNS 检查中/失败，
+- **DNS 检查与 HTTPS**：生产 CNAME 指向 EdgeOne 时，GitHub 页面可能长期显示 DNS 检查中/失败，
   且 `Enforce HTTPS` 不可用。这是因为 GitHub 无法把该 CNAME 验证为自己的 Pages 地址；
-  访客侧证书与 HTTPS 升级由 DCDN 负责，不影响 `https://www.zhang-wentao.tech` 正常访问。
-  只有需要恢复 GitHub 自动签证书或强制 HTTPS 时，才临时把 DNS 切回 GitHub、完成验证后再恢复 DCDN。
+  访客侧证书与 HTTPS 由 EdgeOne 免费证书负责，不影响 `https://www.zhang-wentao.tech` 正常访问。
+  只有需要恢复 GitHub 自动签证书或强制 HTTPS 时，才临时把 DNS 切回 GitHub、完成验证后再恢复 EdgeOne CNAME。
 - **前置条件（一次性）**：仓库 Settings → Pages → Source 必须选「GitHub Actions」。
 - **构建**：`bun install --frozen-lockfile` → `bun run build`（`bun run --bun next build`，
   静态导出由 `next.config.ts` 决定），Bun 固定 1.4.5，`BUILD_ID` 取提交 SHA。
@@ -39,29 +41,52 @@
 - **供应链证明**：构建结束后对整站 tar.gz 签发 SLSA provenance 并上传为工作流产物，
   可用 `gh attestation verify pages-site.tar.gz --repo <owner>/<repo>` 校验字节来源。
 - **缓存**：Pages 对静态资源统一发 `Cache-Control: max-age=600`，无法自定义。
-  带哈希的 `/_next/static/*` 由 Service Worker 的 `CacheFirst` 在浏览器侧补长缓存，
-  边缘侧靠 DCDN 的自定义 TTL；这两条都在 `src/app/sw.ts` 与 DCDN 控制台里，不在这份仓库。
+  带哈希的 `/_next/static/*` 由 Service Worker 的 `CacheFirst` 在浏览器侧补长缓存；
+  边缘侧目前由 EdgeOne 默认缓存策略处理，旧 DCDN 的 365 天路径规则尚未等价迁移。
 
-## 域名、DNS 与 DCDN
+## 域名、DNS 与 EdgeOne
 
 - 正式 Canonical 域名是 `https://www.zhang-wentao.tech`。当前裸域 `zhang-wentao.tech`
-  的 HTTP/HTTPS 请求都应在边缘收敛到 www，并保留 path、query 与 hash；实测 GitHub 源站返回
-  `301`，DCDN 缓存并透传，状态码不是 `308`。
-- `www` 与裸域是两个独立 DCDN 加速域名，源站均为 `mine-user.github.io`、HTTPS 443：
-  - `www`：回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
-  - 裸域：回源 Host 保留 `zhang-wentao.tech`，SNI 关闭，回源重定向跟随关闭；
-    这样 GitHub 的裸域 → www 跳转不会被 DCDN 跟随成内部 200，而是作为 301 返回客户端。
-- `mine-user.github.io` 的 DNS 由 GitHub 控制，不能迁入 DCDN。它由 GitHub Pages 按
+  的 HTTPS 请求由 GitHub 源站返回 `301` 到 www，EdgeOne 透传该响应并保留 path、query 与 hash；
+  状态码是 `301`，不是 `308`。
+- EdgeOne 站点 ID 为 `zone-3z31tumpb505`，接入方式为 CNAME，加速区域为全球可用区；
+  两个加速域名的源站均为 `mine-user.github.io`、HTTPS 443：
+  - `www`：回源 Host 为 `www.zhang-wentao.tech`，CNAME 为 `www.zhang-wentao.tech.eo.dnse0.com`。
+  - 裸域：回源 Host 为 `zhang-wentao.tech`，CNAME 为 `zhang-wentao.tech.eo.dnse0.com`。
+- EdgeOne 添加 HTTPS 源站时没有单独的 SNI 输入项；当前按回源 Host 建立 TLS。
+  若后续需要严格审计 SNI、回源重定向跟随或回源 Host，应在 EdgeOne「源站配置」和回源日志中复核。
+- `mine-user.github.io` 的 DNS 由 GitHub 控制，不能迁入 EdgeOne。它由 GitHub Pages 按
   Custom domain 跳转；GitHub/Fastly 缓存可能在域名切换后仍保留旧裸域或 HTTP `Location`。
-  DCDN 刷新不清理这层缓存，需等待 GitHub 边缘过期或通过 GitHub 侧变更促使失效。
+  EdgeOne 刷新不清理这层缓存，需等待 GitHub 边缘过期或通过 GitHub 侧变更促使失效。
 - 首帧内联脚本 `src/components/head-scripts.tsx` 只在 HTML 到达浏览器后兜底归一化
-  `zhang-wentao.tech` 与 `mine-user.github.io`，不能替代边缘 301，也不能拦截 DCDN/GitHub
+  `zhang-wentao.tech` 与 `mine-user.github.io`，不能替代边缘 301，也不能拦截 EdgeOne/GitHub
   已缓存的重定向响应。浏览器版本过低检查同样由首帧脚本完成
   （跳转目标见 `SITE_BROWSER_UNSUPPORTED_PATH`）。
-- 缓存规则只对 `/_next/static/*` 配长 TTL；HTML 保持 Pages 下发的短 TTL，
+- 缓存规则目标：`/_next/static/*` 配长 TTL；HTML、`sw.js`、`robots.txt` 不配置长边缘缓存，
   否则会长期停在旧版本（旧 HTML 引用的旧哈希资源在 Pages 上已不存在）。
-- 刷新 DCDN 缓存走 `.github/workflows/dcdn-purge.yml`（部署完成后自动跑，也可手动触发）；
-  它只刷新 DCDN，不刷新 GitHub/Fastly 边缘缓存。
+  EdgeOne 路径级规则尚未配置，当前不能把旧 DCDN 的 365 天边缘 TTL 视为已生效。
+- 发布后如需刷新 EdgeOne，应使用 EdgeOne 控制台缓存刷新或后续新增的 EdgeOne API 工作流。
+  `.github/workflows/dcdn-purge.yml` 仍只刷新旧火山 DCDN，不刷新 EdgeOne。
+
+## 火山 DCDN 回滚配置
+
+观察期内若 EdgeOne 出现不可恢复问题，可把 TrafficRoute（zone ID `295956`）中的两条记录改回：
+
+| 主机记录 | 旧 CNAME |
+| --- | --- |
+| `www` | `www.zhang-wentao.tech.c.vedcdnlb.com` |
+| `@` | `zhang-wentao.tech.c.vedcdnlb.com` |
+
+旧 DCDN 域名配置为：
+
+- `www` 与裸域是两个独立加速域名，源站均为 `mine-user.github.io`、HTTPS 443。
+- `www`：回源 Host 与 SNI 均为 `www.zhang-wentao.tech`。
+- 裸域：回源 Host 保留 `zhang-wentao.tech`，SNI 关闭，回源重定向跟随关闭；
+  这样 GitHub 的裸域 → www 跳转不会被 DCDN 跟随成内部 200，而是作为 301 返回客户端。
+- 旧 DCDN 缓存规则只有一条：目录 `/_next/static/` 强制缓存 365 天；自适应缓存保持关闭。
+  HTML、`sw.js`、`robots.txt` 不匹配长 TTL 规则，保持 Pages 下发的短缓存。
+- 旧 DCDN 刷新工作流通过 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 调 `CreatePurgePrefetchTask`；
+  未配置 Secrets 时工作流会静默跳过，不能把绿色运行当成实际刷新成功。
 
 ## 自动发版
 
@@ -82,3 +107,23 @@
 7. `curl -sIL https://zhang-wentao.tech/<path>?query=1` 最终为 `200`，URL 收敛到
    `https://www.zhang-wentao.tech/<path>?query=1`；`mine-user.github.io` 允许经过 GitHub 旧缓存
    跳转，但最终链路不能出现同址循环。
+
+EdgeOne 迁移专项验证还应包含：
+
+```bash
+# 公共 DNS CNAME 已收敛到 eo.dnse0.com
+curl -sS 'https://1.1.1.1/dns-query?name=www.zhang-wentao.tech&type=CNAME' \
+  -H 'accept: application/dns-json'
+
+# 真实证书校验、EdgeOne 响应头与源站状态
+curl -sS -D - -o /dev/null https://www.zhang-wentao.tech/ | \
+  grep -iE '^HTTP/|server:|EO-Cache|cache-control|etag'
+
+# 裸域 301 保留 path/query
+curl -sS -D - -o /dev/null \
+  'https://zhang-wentao.tech/posts/example?utm_source=test' | \
+  grep -iE '^HTTP/|^location:|EO-Cache'
+```
+
+若本机递归 DNS 仍是旧 CNAME，可从公共 DNS 取 EdgeOne 目标 A 记录后用 `curl --resolve` 强制指定节点；
+不同边缘节点的证书部署和回源连通可能有分钟级差异。
