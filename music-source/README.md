@@ -86,7 +86,7 @@ GitHub Pages 没有服务端运行时，浏览器也不能安全携带 QQ Cookie
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `QQ_MUSIC_CREDENTIAL` | Secret | 完整 QQ 凭证 JSON（推荐），至少包含 `musicid`/`str_musicid`、`musickey`、`refresh_token`；由 `qqmusic-api-python` 登录/刷新接口产出 |
-| `QQ_MUSIC_APP_ID` | Secret | GitHub App ID。工作流用它和私钥换取短期 installation token |
+| `QQ_MUSIC_CLIENT_ID` | Secret | GitHub App Client ID（`Iv` 开头，不是数字 App ID）。工作流用它和私钥换取短期 installation token |
 | `QQ_MUSIC_APP_PRIVATE_KEY` | Secret | GitHub App 私钥（PEM 全文）。App 需授予本仓库 **Contents: Read and write**、**Secrets: Read and write**，并安装到该仓库 |
 | `QQ_MUSIC_COOKIE` | Secret（可选） | 旧版 Cookie；只能拉取和换链，不能自动刷新 `refresh_token` |
 | `QQ_TOP_ID` | Variable（可选） | 固定榜单 ID。默认 `random`：每次运行都从官方榜单分类中随机选择；设置为数字时固定使用该榜单 |
@@ -101,9 +101,9 @@ GitHub App 一次性配置：
    - `Contents`: **Read and write**；
    - `Secrets`: **Read and write**。
 3. 将 App 安装到 `mine-user.github.io` 仓库。
-4. 在 App 页面生成 PEM 私钥，把 App ID 和私钥分别写入 `QQ_MUSIC_APP_ID`、`QQ_MUSIC_APP_PRIVATE_KEY`。
+4. 在 App 页面生成 PEM 私钥，把 Client ID（`Iv` 开头）和私钥分别写入 `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY`。
 
-工作流每次运行时会用 App ID/私钥换取短期 installation token；该 token 只在本次 job 内有效，不需要长期 PAT。
+工作流每次运行时会用 Client ID/私钥换取短期 installation token；该 token 只在本次 job 内有效，不需要长期 PAT。
 
 手动运行工作流时可以选择：
 
