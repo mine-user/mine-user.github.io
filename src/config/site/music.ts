@@ -1,19 +1,33 @@
 /**
- * 音乐胶囊本地曲库配置：只播放随项目发布的本地音频、封面与歌词，
- * 不请求任何三方音乐平台。曲库位于 public/music/，清单由导入脚本生成
- * （见 tooling/music/import-local.ts）。
+ * 音乐胶囊曲库配置：
+ * - local：随项目发布的本地音频、封面与歌词，由 tooling/music/import-local.ts 生成；
+ * - qq：GitHub Actions 定时刷新凭证、拉取热歌榜并解析短期 CDN 地址，
+ *   结果提交为 music-source/qq-playlist.json；构建时复制到 public/music，播放器只读静态快照。
+ *
+ * QQ Cookie/refresh_token 只保存在 GitHub Actions Secret 中，不进入浏览器、
+ * 静态 JSON、前端包或 Git 历史。
  */
 
+export type MusicSource = 'local' | 'qq';
+
 export interface MusicTrack {
-  /** 曲目唯一 ID（导入脚本按文件名生成），同时作为歌词映射键 */
+  /** 曲目唯一 ID（本地由文件名生成，QQ 使用 qq:<songmid>），同时作为歌词映射键 */
   id: string;
   title: string;
   artist?: string;
   album?: string;
-  /** 本地音频路径，相对 /music/（如 audio/song.mp3） */
-  audio: string;
-  /** 本地封面路径，相对 /music/（如 covers/song.jpg），未设置时显示默认音符图标 */
+  /** 音频地址：本地为相对 /music/ 的路径，QQ 快照为绝对 HTTPS 地址 */
+  audio?: string;
+  /** 封面路径或绝对 URL；未设置时显示默认音符图标 */
   cover?: string;
+  /** 音源标识，缺省视为本地曲目，兼容旧 playlist.json */
+  source?: MusicSource;
+  /** QQ 音乐歌曲 MID，用于生成官方详情页链接 */
+  qqMid?: string;
+  /** QQ 音乐官方详情页；音频不可用时作为兜底跳转 */
+  pageUrl?: string;
+  /** 时长（秒），仅用于展示 */
+  duration?: number;
 }
 
 export const SITE_MUSIC = {
@@ -21,8 +35,10 @@ export const SITE_MUSIC = {
   enabled: true,
   /** 本地曲库根路径（public/music 对应站点 /music） */
   baseUrl: '/music',
-  /** 曲目清单文件名（导入脚本生成） */
+  /** 本地曲目清单文件名（导入脚本生成） */
   playlistFile: 'playlist.json',
+  /** QQ 热歌榜静态快照文件名（GitHub Actions 生成并提交） */
+  qqPlaylistFile: 'qq-playlist.json',
   /** 歌词映射文件名（导入脚本生成） */
   lyricsFile: 'lyrics.json',
 } as const;
