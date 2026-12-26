@@ -75,9 +75,11 @@
 | --- | --- | --- |
 | `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡尺寸与 Apple 启动图设备表 |
-| `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
-| `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
+| `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
+| `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
 | `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`qqPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 QQ 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
 | `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
+
+`src/config/seo/metadata.ts` 负责 `metadata` / `viewport`、OG 与 QQ 分享 Microdata 的装配。
