@@ -1,6 +1,6 @@
 # 部署与发布
 
-> **2026-12-26 迁移状态**：生产 DNS 已从火山引擎 DCDN 切到腾讯云 EdgeOne，两个域名的 EdgeOne 免费证书均已部署。火山 DCDN 域名、源站配置和旧 CNAME 暂保留用于回滚；完整迁移记录、DNS 旧值、验证结果和待办见 [edgeone-migration.md](./edgeone-migration.md)。下文仍保留 DCDN 配置，作为观察期回滚方案和历史排障参考。
+> **2026-12-27 迁移状态**：生产 DNS 已从火山引擎 DCDN 切到腾讯云 EdgeOne，两个域名的 EdgeOne 免费证书、HTTP→HTTPS 301、`/_next/static/*` 长缓存和 EdgeOne 刷新工作流均已就绪。火山 DCDN 域名、源站配置和旧 CNAME 暂保留用于回滚；停用/删除 DCDN 前仍需单独确认。完整迁移记录、DNS 旧值、验证结果和收尾项见 [edgeone-migration.md](./edgeone-migration.md)。下文仍保留 DCDN 配置，作为观察期回滚方案和历史排障参考。
 
 ## 架构总览
 
@@ -8,7 +8,8 @@
 源码 push → main
  ├─ main.yml       → bun install → bun run build（output: 'export'）→ 供应链证明 → GitHub Pages
  ├─ publish.yml    → 版本号 +1 → 发 GitHub Packages → 回写版本号 → 建 Release
- └─ dcdn-purge.yml → 部署完成后刷新旧火山引擎 DCDN 缓存（不刷新 EdgeOne）
+ ├─ edgeone-purge.yml → 部署完成后刷新腾讯云 EdgeOne 缓存
+ └─ dcdn-purge.yml → 观察期内保留：刷新旧火山引擎 DCDN 缓存
 
 访客
  ├─ `www.zhang-wentao.tech` / `zhang-wentao.tech` → 腾讯云 EdgeOne（HTTPS 边缘 + 回源 GitHub Pages）
@@ -40,9 +41,9 @@
   2. `touch out/.nojekyll`：跳过 Jekyll 处理，保留下划线开头的 `_next` 资源。
 - **供应链证明**：构建结束后对整站 tar.gz 签发 SLSA provenance 并上传为工作流产物，
   可用 `gh attestation verify pages-site.tar.gz --repo <owner>/<repo>` 校验字节来源。
-- **缓存**：Pages 对静态资源统一发 `Cache-Control: max-age=600`，无法自定义。
-  带哈希的 `/_next/static/*` 由 Service Worker 的 `CacheFirst` 在浏览器侧补长缓存；
-  边缘侧目前由 EdgeOne 默认缓存策略处理，旧 DCDN 的 365 天路径规则尚未等价迁移。
+- **缓存**：Pages 对部分静态资源下发较短的 `Cache-Control`，但带哈希的 JS/CSS 通常也会有一年缓存策略。
+  带哈希的 `/_next/static/*` 同时由 Service Worker 的 `CacheFirst`、EdgeOne 节点缓存 TTL 和浏览器缓存 TTL 补长；
+  HTML、`sw.js`、`robots.txt` 不进入这条长缓存规则。
 
 ## 域名、DNS 与 EdgeOne
 
@@ -62,11 +63,13 @@
   `zhang-wentao.tech` 与 `mine-user.github.io`，不能替代边缘 301，也不能拦截 EdgeOne/GitHub
   已缓存的重定向响应。浏览器版本过低检查同样由首帧脚本完成
   （跳转目标见 `SITE_BROWSER_UNSUPPORTED_PATH`）。
-- 缓存规则目标：`/_next/static/*` 配长 TTL；HTML、`sw.js`、`robots.txt` 不配置长边缘缓存，
-  否则会长期停在旧版本（旧 HTML 引用的旧哈希资源在 Pages 上已不存在）。
-  EdgeOne 路径级规则尚未配置，当前不能把旧 DCDN 的 365 天边缘 TTL 视为已生效。
-- 发布后如需刷新 EdgeOne，应使用 EdgeOne 控制台缓存刷新或后续新增的 EdgeOne API 工作流。
-  `.github/workflows/dcdn-purge.yml` 仍只刷新旧火山 DCDN，不刷新 EdgeOne。
+- 缓存规则已在 EdgeOne 规则引擎发布：URL Path 匹配 `/_next/static/*`，节点缓存 TTL 与浏览器缓存 TTL 均为 365 天，
+  节点侧开启强制缓存。HTML、`sw.js`、`robots.txt` 不匹配该规则，避免长期停在旧版本
+  （旧 HTML 引用的旧哈希资源在 Pages 上已不存在）。
+- EdgeOne 强制 HTTPS 已在站点级配置为 301；裸域到 www 仍由 GitHub Pages 源站返回 301，EdgeOne 透传。
+- 发布后的 EdgeOne 刷新由 `.github/workflows/edgeone-purge.yml` 执行，脚本为 `tooling/purge-edgeone.ts`。
+  需配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`；未配置时工作流跳过刷新。
+  `.github/workflows/dcdn-purge.yml` 与 `tooling/purge-dcdn.ts` 仅在火山 DCDN 观察/回滚期保留。
 
 ## 火山 DCDN 回滚配置
 

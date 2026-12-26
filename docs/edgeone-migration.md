@@ -1,8 +1,8 @@
 # EdgeOne 迁移记录
 
-> 状态：2026-12-26 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书均已部署。火山引擎 DCDN 域名、回源配置和旧 CNAME 暂保留，作为观察期内的回滚路径。
+> 状态：2026-12-27 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书、HTTP→HTTPS 301、`/_next/static/*` 节点/浏览器长缓存均已配置，EdgeOne 刷新自动化代码也已合入。火山引擎 DCDN 域名、回源配置和旧 CNAME 暂保留，作为观察期内的回滚路径；正式停用或删除仍需单独确认。
 
-本文记录生产边缘从火山引擎 DCDN 迁移到腾讯云 EdgeOne 的实际配置、验证结果与尚未完成的收尾项。旧文档中的 DCDN 配置仍可作为回滚参考；在火山侧正式停用或删除前，不把它们描述成已废弃的历史方案。
+本文记录生产边缘从火山引擎 DCDN 迁移到腾讯云 EdgeOne 的实际配置、验证结果与收尾项。旧文档中的 DCDN 配置仍可作为回滚参考；在火山侧正式停用或删除前，不把它们描述成已废弃的历史方案。
 
 ## 1. 当前生产链路
 
@@ -75,36 +75,49 @@ curl -sS -D - -o /dev/null 'https://www.zhang-wentao.tech/' \
 
 如果本机递归 DNS 仍有旧缓存，可以先用公共 DNS 查到 EdgeOne 目标 A 记录，再通过 `curl --resolve` 强制指定 EdgeOne 节点 IP 验证。不同 EdgeOne 节点的证书部署和回源连通可能有分钟级差异；个别节点短暂回源超时不代表全局 DNS 切换失败，应换多个节点和公共 DNS 复核。
 
-## 4. 尚未补齐的配置
+## 4. 已完成的边缘配置
 
 ### 4.1 HTTP 到 HTTPS 强制跳转
 
-当前 `http://www.zhang-wentao.tech/` 仍可能直接返回 GitHub Pages 的 `200`，没有在 EdgeOne 边缘强制跳转到 HTTPS。这与迁移前 GitHub Pages/DCDN 的部分行为一致，但如果产品上要求所有 HTTP 访问都升级到 HTTPS，需要在 EdgeOne 规则引擎或 HTTPS 配置中显式增加跳转规则，并分别覆盖 `www` 与裸域。
+EdgeOne「站点加速 → HTTPS → 强制 HTTPS」已开启，跳转方式为 **301**，作用于当前站点下已启用代理加速的域名。
 
-不要把 HTTP→HTTPS 规则和裸域→www 规则混成一条：前者只改协议，后者还要保留 path、query、hash 并决定跳转状态码。
+实际验证（通过公共 DNS 取得 EdgeOne A 记录后 `curl --resolve`）：
 
-### 4.2 `/_next/static/` 边缘长缓存
+- `http://zhang-wentao.tech/` 返回 EdgeOne 的 `301`，`Location` 为 `https://zhang-wentao.tech/`；
+- `https://zhang-wentao.tech/` 再由 GitHub Pages 源站返回 `301` 到 `https://www.zhang-wentao.tech/`；
+- `http://www.zhang-wentao.tech/` 同样由 EdgeOne 升级到 HTTPS。
 
-迁移前火山 DCDN 有一条路径规则：目录 `/_next/static/` 强制边缘缓存 365 天；HTML、`sw.js`、`robots.txt` 不配置长边缘缓存。
+HTTP→HTTPS 与裸域→www 是两段独立跳转：前者只改协议，后者由 GitHub Pages 保留 path、query 和 hash。不要把两者合并成一条 EdgeOne 规则，否则可能覆盖 GitHub 已验证的裸域归一化行为。
 
-EdgeOne 当前站点加速页显示的是默认缓存策略，尚未确认/配置等价的 `/_next/static/` 路径规则。现有浏览器侧仍有 Service Worker 的 `CacheFirst`，但边缘节点缓存时间会跟随 GitHub Pages 下发的 `Cache-Control: max-age=600`，与旧 DCDN 的 365 天边缘 TTL 不同。
+### 4.2 `/_next/static/` 长缓存
 
-后续应在 EdgeOne 规则引擎中按路径配置：
+EdgeOne 规则引擎中已发布规则 **Next.js 哈希静态资源长缓存**：
 
-- 匹配：URL Path 前缀 `/_next/static/`；
-- 动作：节点缓存 TTL 设为 365 天；
-- 不把 HTML、`sw.js`、`robots.txt` 纳入长 TTL；
-- 配置后用带随机 query 的请求和响应头确认边缘命中，而不是只看控制台保存成功。
+- 匹配类型：URL Path，运算符「等于」，值为 `/_next/static/*`；
+- 节点缓存 TTL：自定义时间 **365 天**，并开启「强制缓存」；
+- 浏览器缓存 TTL：自定义时间 **365 天**；
+- 规则不匹配 HTML、`sw.js`、`robots.txt` 或其他根路径文件。
+
+`/_next/static/` 下的文件名包含内容哈希，新版本会生成新 URL，因此长 TTL 不会让旧 HTML 持续引用失效资源。HTML、Service Worker 脚本和 `robots.txt` 仍保持较短缓存或由源站/Service Worker 策略控制，避免发布后客户端长期停在旧版本。
+
+验证时，新请求的 JS 资源返回 `Cache-Control: max-age=31536000`；重复请求可观察到 `EO-Cache-Status: HIT`。若某个历史缓存对象仍显示旧的 `max-age=600`，可对该 URL 执行一次 EdgeOne 刷新，或等待旧节点对象自然过期；新生成的哈希资源会直接使用新规则。
 
 ### 4.3 EdgeOne 刷新工作流
 
-`.github/workflows/dcdn-purge.yml` 目前调用火山 DCDN 刷新接口。DNS 切到 EdgeOne 后，该工作流刷新的是旧 DCDN 域名，不会清理 EdgeOne 缓存。
+EdgeOne 刷新自动化已通过 PR #89 合入：
 
-在 EdgeOne 缓存规则或发布流程稳定前：
+- `tooling/purge-edgeone.ts` 调用 EdgeOne `CreatePurgeTask`，使用 `purge_url` 类型和 TC3-HMAC-SHA256 签名；
+- `.github/workflows/edgeone-purge.yml` 在 Pages 部署成功后下载本次 HTML 产物，枚举 HTML 路径，并对 www 与裸域分别提交完整 URL；
+- 工作流也支持 `workflow_dispatch` 手动触发。
 
-- 发布后如需立即刷新，使用 EdgeOne 控制台「缓存刷新」；
-- 若要自动化，需要另建 EdgeOne 刷新工作流并配置对应 API 密钥；
-- 不要把旧 DCDN 工作流的绿色运行结果当成 EdgeOne 已刷新。
+合并后仍需在仓库 Secrets 中配置：
+
+- `TENCENT_SECRET_ID`（也兼容 `TENCENTCLOUD_SECRETID`）；
+- `TENCENT_SECRET_KEY`（也兼容 `TENCENTCLOUD_SECRETKEY`）。
+
+可选配置 `EDGEONE_ZONE_ID` Actions Variable；脚本默认使用当前站点 ID。建议使用仅具备 EdgeOne 缓存刷新权限的子账号密钥。未配置密钥时脚本会打印跳过信息并正常退出，因此工作流绿色不代表已真实提交刷新任务；配置后应手动触发一次并检查 EdgeOne 控制台任务记录。
+
+旧 `.github/workflows/dcdn-purge.yml` 与 `tooling/purge-dcdn.ts` 暂保留，直到火山 DCDN 正式停用并确认不再需要回滚刷新。
 
 ## 5. GitHub 证书与旧域名
 
@@ -122,7 +135,7 @@ GitHub Pages 自动证书只能用于 GitHub 自身的 Pages 服务，不能导�
 2. `www` 与裸域证书在主要节点稳定部署，无持续 TLS 握手失败；
 3. 裸域 301、path/query/hash 保留、子路径和随机 query 行为符合预期；
 4. `/_next/static/`、HTML、Service Worker 和发布后缓存失效策略已在 EdgeOne 侧确认；
-5. 发布刷新流程已切换到 EdgeOne，或明确接受手动刷新；
+5. EdgeOne 刷新密钥已配置，`edgeone-purge.yml` 手动运行成功并能在控制台看到刷新任务；旧 DCDN 工作流可随 DCDN 停用一并删除；
 6. 旧 GitHub 域名的最终跳转链路无循环；
 7. 火山侧欠费、账单、域名删除和 DCDN 停用已单独确认。
 

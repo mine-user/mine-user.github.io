@@ -110,11 +110,11 @@ bun run dev                        # http://localhost:3000
 
 - EdgeOne 证书由 EdgeOne 签发和续期；GitHub 自动证书不能导出私钥安装到 EdgeOne，只用于 EdgeOne 到 GitHub 的回源 TLS。
 - 公共 DNS 切换后可能有最长 10 分钟的递归缓存；本机解析仍显示旧 `vedcdnlb.com` 时，应通过公共 DNS 或 `curl --resolve` 验证，不要误判为 EdgeOne 配置失败。
-- 迁移前火山 DCDN 的 `/_next/static/` 365 天边缘缓存规则尚未等价搬到 EdgeOne；当前 EdgeOne 默认按源站 `Cache-Control` 处理。Service Worker 仍在浏览器侧缓存哈希静态资源。
-- `.github/workflows/dcdn-purge.yml` 只刷新旧火山 DCDN，不刷新 EdgeOne；EdgeOne 缓存需通过控制台或后续自动化接口处理。
-- HTTP→HTTPS 强制跳转尚未在 EdgeOne 单独配置；这是独立规则，不应与裸域→www 跳转混为一条。
+- EdgeOne 已为 `/_next/static/*` 配置 365 天节点缓存、强制缓存和浏览器缓存 TTL；HTML、`sw.js`、`robots.txt` 不匹配该规则。Service Worker 仍在浏览器侧缓存哈希静态资源。
+- `.github/workflows/edgeone-purge.yml` 在 Pages 部署后调用 EdgeOne `CreatePurgeTask` 刷新 HTML URL；需配置腾讯云 SecretId/SecretKey。旧 `dcdn-purge.yml` 仅在火山 DCDN 回滚观察期保留。
+- EdgeOne 已开启 HTTP→HTTPS 301；裸域→www 仍由 GitHub Pages 源站返回 301，两段跳转职责分开。
 
-完整 DNS 旧值、回滚步骤、验证结果、待办项和火山停用条件见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
+完整 DNS 旧值、回滚步骤、验证结果、EdgeOne 刷新密钥配置和火山停用条件见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
 
 ### 火山 DCDN 回滚配置
 
