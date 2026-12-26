@@ -43,6 +43,7 @@ type Target = {
 };
 
 const TARGETS: Target[] = [
+  { source: 'src/scripts/domain-normalize.js', exportName: 'DOMAIN_NORMALIZE_SCRIPT', minify: false },
   { source: 'src/scripts/browser-check.js', exportName: 'BROWSER_CHECK_SCRIPT', minify: false },
   { source: 'src/scripts/app-height.js', exportName: 'APP_HEIGHT_SCRIPT', minify: true },
 ];
