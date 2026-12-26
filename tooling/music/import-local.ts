@@ -17,6 +17,7 @@
  * 产物（public/music/）：
  *   playlist.json  曲目清单（MusicTrack[]，路径相对 /music/）
  *   lyrics.json    歌词映射（id -> LRC 文本）
+ *   qq-playlist.json  从 music-source/qq-playlist.json 同步的 QQ 静态快照
  *   audio/ covers/ lyrics/  复制后的资源文件
  */
 import { access, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -28,6 +29,7 @@ const OUT_DIR = path.resolve(ROOT, 'public/music');
 const AUDIO_DIR = path.join(OUT_DIR, 'audio');
 const COVER_DIR = path.join(OUT_DIR, 'covers');
 const LYRIC_DIR = path.join(OUT_DIR, 'lyrics');
+const QQ_PLAYLIST_FILE = 'qq-playlist.json';
 
 const AUDIO_EXTS: readonly string[] = ['.mp3', '.m4a', '.aac', '.ogg', '.wav', '.flac'];
 const IMAGE_EXTS: readonly string[] = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -78,6 +80,16 @@ async function exists(file: string): Promise<boolean> {
 
 async function ensureDirs(): Promise<void> {
   await Promise.all([AUDIO_DIR, COVER_DIR, LYRIC_DIR].map((dir) => mkdir(dir, { recursive: true })));
+}
+
+/** QQ 快照的源文件由 Actions 生成在 music-source/，构建时复制到静态产物目录。 */
+async function syncQqPlaylist(): Promise<void> {
+  const source = path.join(SOURCE_DIR, QQ_PLAYLIST_FILE);
+  if (!(await exists(source))) return;
+
+  await ensureDirs();
+  await copyFile(source, path.join(OUT_DIR, QQ_PLAYLIST_FILE));
+  console.log(`[music-import] 已同步 QQ 快照：${QQ_PLAYLIST_FILE}`);
 }
 
 function findExt(files: readonly string[], name: string, exts: readonly string[]): string | undefined {
@@ -260,6 +272,7 @@ async function main(): Promise<void> {
   if (!scanOnly) {
     if (await exists(sourceDir)) {
       await importFrom(sourceDir);
+      await syncQqPlaylist();
     } else {
       console.log(`[music-import] 未找到导入目录 ${sourceDir}，仅扫描 public/music 生成清单`);
     }
