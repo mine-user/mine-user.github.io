@@ -5,7 +5,7 @@ import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { SitePreloader } from '@/components/site-preloader';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
-import { SITE_LANG, SITE_PWA } from '@/config/site';
+import { SITE_LANG } from '@/config/site';
 import { buildPageCsp } from '@/lib/csp';
 
 import './globals.css';
@@ -32,13 +32,6 @@ export default function RootLayout({
         <meta
           httpEquiv="Content-Security-Policy"
           content={buildPageCsp({ allowUpgradeInsecureRequests: true })}
-        />
-        {/* 外链 CSS 到达前先铺深色底，避免 iOS 主屏冷启动在原生启动图未命中时
-            露出系统默认白底；这只是首帧兜底，不替代 apple-touch-startup-image。 */}
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `html{color-scheme:dark;background-color:${SITE_PWA.themeColor}}body{background-color:${SITE_PWA.themeColor}}`,
-          }}
         />
         {/* 点击劫持：frame-ancestors 只能走响应头，静态托管下没有这个通道，
             站点也不提供被嵌入的场景，故不再单独生成。 */}
