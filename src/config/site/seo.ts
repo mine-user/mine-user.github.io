@@ -16,9 +16,19 @@ export const SITE_SOCIAL_IMAGE_SIZE = {
 } as const;
 
 /**
- * iOS 启动图尺寸表。iOS 26/27 会把 device-height 误判为 Safari 可见视口高度，
- * 因此只按 device-width + 像素比匹配；1024@2 需用 orientation 区分两种设备。
+ * iOS 启动图尺寸表。
+ *
+ * 旧系统优先使用包含 device-height 的精确查询；iOS 26/27 会把 device-height
+ * 误判为 Safari 可见视口高度，因此再输出一份仅按 device-width、像素比和
+ * orientation 匹配的回退查询。1024@2 需用 orientation 区分竖屏与横屏。
  */
+export type AppleSplashScreen = {
+  readonly width: number;
+  readonly height: number;
+  readonly ratio: number;
+  readonly orientation?: 'portrait' | 'landscape';
+};
+
 export const SITE_APPLE_SPLASH_SCREENS = [
   { width: 320, height: 568, ratio: 2 },
   { width: 360, height: 780, ratio: 3 },
@@ -55,4 +65,56 @@ export const SITE_APPLE_SPLASH_SCREENS = [
   { width: 1210, height: 834, ratio: 2 },
   { width: 1366, height: 1024, ratio: 2 },
   { width: 1376, height: 1032, ratio: 2 },
-] as const;
+] as const satisfies readonly AppleSplashScreen[];
+
+/**
+ * 返回同一启动图的两组媒体查询。
+ *
+ * 精确查询放在前面，保证旧 iOS 能按物理屏幕尺寸选择；iOS 26/27 上精确查询
+ * 因错误的 device-height 不匹配时，后面的宽松查询仍可命中。方向优先使用
+ * 设备表显式声明，缺失时按宽高比推断。
+ */
+export function getAppleSplashOrientation(
+  screen: AppleSplashScreen,
+): 'portrait' | 'landscape' {
+  return screen.orientation ?? (screen.height >= screen.width ? 'portrait' : 'landscape');
+}
+
+export function getAppleSplashMediaQueries(
+  screen: AppleSplashScreen,
+): { exact: string; compatible: string } {
+  const orientation = getAppleSplashOrientation(screen);
+  const orientationQuery = `(orientation: ${orientation})`;
+  const widthQuery = `(device-width: ${screen.width}px)`;
+  const ratioQuery = `(-webkit-device-pixel-ratio: ${screen.ratio})`;
+
+  return {
+    exact: [
+      orientationQuery,
+      widthQuery,
+      `(device-height: ${screen.height}px)`,
+      ratioQuery,
+    ].join(' and '),
+    compatible: [orientationQuery, widthQuery, ratioQuery].join(' and '),
+  };
+}
+
+/**
+ * 选择某个方向下像素面积最大的启动图，作为未收录机型、分屏或特殊窗口尺寸的
+ * 最后兜底。启动图本身是纯色背景 + 居中图标，允许系统按窗口比例裁剪。
+ */
+export function getLargestAppleSplashScreen(
+  orientation: 'portrait' | 'landscape',
+): AppleSplashScreen {
+  const candidates = SITE_APPLE_SPLASH_SCREENS.filter(
+    (screen) => getAppleSplashOrientation(screen) === orientation,
+  );
+  const largest = candidates.reduce((best, screen) =>
+    screen.width * screen.height * screen.ratio ** 2 >
+    best.width * best.height * best.ratio ** 2
+      ? screen
+      : best,
+  );
+
+  return largest;
+}

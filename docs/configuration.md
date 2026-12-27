@@ -1,85 +1,12 @@
-# 配置参考
-
-本项目有三类配置，职责不重叠：
-
-| 类型 | 位置 | 说明 |
-| --- | --- | --- |
-| 公开站点信息 | `src/config/site/` | 域名、文案、备案、PWA、曲库。会被客户端引用，**禁止写入密钥** |
-| 公开构建期变量 | 环境变量 → `src/config/site/contact.ts`、`src/config/site/base-path.ts` | `NEXT_PUBLIC_*` 会被内联进公开 JS，等同公开信息 |
-| 构建期注入 | GitHub Actions | `NEXT_PUBLIC_BASE_PATH` / `BUILD_ID`，一般**不写入 `.env.local`** |
-
-模板见 [`.env.local.example`](../.env.local.example)。站点没有服务端运行时，因此**不存在服务端密钥**：需要保密的凭据（数据库口令、私钥等）在仓库里无处安放，也不该引入。
-
-## 留言直连 Webhook（客户端可见）
-
-站点是纯静态托管，留言由**浏览器直接 POST 到飞书自定义机器人 Webhook**（`open.feishu.cn` 返回 `Access-Control-Allow-Origin: *`，允许带 `Content-Type` 的跨域预检；消息体由 `src/lib/notify/providers.ts` 统一构造，含访客文本消毒）。
-
-| 变量 | 必填 | 说明 |
-| --- | --- | --- |
-| `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` | 留言功能必填 | 飞书机器人 Webhook；未配置时留言入口提示「通道尚未配置」。**会内联进公开 JS，地址等同公开** |
-| `NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET` | 否 | 飞书「签名校验」密钥；开启签名校验时必填，签名在浏览器内用 WebCrypto 计算。**同样会内联进公开 JS** |
-
-> 安全提示：纯静态直连无法隐藏 Webhook 地址与签名密钥。建议在飞书机器人安全设置里开启「签名校验」+「自定义关键词」，**不要开启 IP 白名单**（访客 IP 不可控，开启后所有提交会被拒）。表单另有蜜罐字段与 zod 校验拦截机器人。
-
-## 打赏聚合收款码（客户端可见）
-
-打赏是纯静态实现：电脑端把聚合收款码链接画成二维码给手机扫，移动端按 UA 一键跳转收银台。链接本身是公开信息，默认值写在 `src/config/site/donation.ts`，需要换码时用变量覆盖。
-
-| 变量 | 必填 | 说明 |
-| --- | --- | --- |
-| `NEXT_PUBLIC_DONATION_PAY_URL` | 否 | 覆盖默认的拉卡拉聚合收款码链接（微信 / 支付宝都能识别的那种统一收银链接）。**构建期求值，改完要重新构建** |
-
-## 本地开发
-
-| 变量 | 必填 | 说明 |
-| --- | --- | --- |
-| `NEXT_ALLOWED_DEV_ORIGINS` | 否 | 本地 / 预览环境的 dev 来源白名单（逗号分隔），供 `next.config.ts` 的 `allowedDevOrigins` 使用 |
-
-## 本地音乐
-
-音乐胶囊读取本地曲库和 QQ 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。QQ 快照源文件 `music-source/qq-playlist.json` 和歌词目录 `music-source/qq/` 由 GitHub Actions 生成并提交；导入脚本会复制快照到 `public/music/qq-playlist.json`、复制 QQ 歌词到 `public/music/lyrics/` 并生成统一的 `lyrics.json`。配置见 [music-source/README.md](../music-source/README.md#qq-音乐随机榜单-actions-快照)，细节见 [modules.md](modules.md#音乐胶囊)。
-
-## 构建 / 部署变量
-
-由 GitHub Actions（`main.yml`）注入：
-
-| 变量 | 注入方 | 说明 |
-| --- | --- | --- |
-| `NEXT_PUBLIC_BASE_PATH` | `main.yml`（自定义域名设为空串） | 站点子路径前缀（`basePath` + 客户端 SW / 曲库路径）；未设置时按 `GITHUB_REPOSITORY` 仓库名推导 |
-| `BUILD_ID` | `main.yml`（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
-| `GITHUB_REPOSITORY` | Actions 内置 | 未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
-| `NODE_ENV` | 框架内置 | 区分开发与生产行为 |
-
-## GitHub Actions Secrets / Variables
-
-| 工作流 | 位置 | 名称 | 用途 |
-| --- | --- | --- | --- |
-| `main.yml`（Pages 部署） | Environment `pages-build` | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
-| `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
-| `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
-| `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
-| `qq-music-snapshot.yml`（QQ 快照） | Repository Secrets | `QQ_MUSIC_CREDENTIAL` | QQ 完整凭证 JSON；刷新后由工作流用 GitHub App 短期令牌写回同名 Secret |
-| `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
-| `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
-| `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
-
-> 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
->
-> 如果将来想重建 `main` 的保护，必须同时改回写方式（换成 PAT，或把 Actions 以带 bypass 权限的身份接入），否则发版会卡在「回写版本号」那一步；同理，只要有人重新启用一条会拦住直推的规则集，`publish.yml` 就会红。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
-
 ## 站点配置模块（`src/config/site/`）
 
 统一从 `@/config/site` 引入：
 
 | 模块 | 导出 | 作用 |
 | --- | --- | --- |
-| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
-| `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡尺寸与 Apple 启动图设备表 |
+| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_JOB_TITLE`、`SITE_KEYWORDS`、`SITE_KNOWS_ABOUT`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
+| `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`getAppleSplashMediaQueries`、`getLargestAppleSplashScreen` | 分享卡尺寸、Apple 启动图设备表，以及旧 iOS 精确查询、iOS 26+ 回退查询和方向兜底图生成 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
-| `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
+| `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_BASE_URL`、`CONTACT_WEBHOOK_AUTH_HEADER`、`CONTACT_WEBHOOK_SECRET` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
-| `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`qqPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 QQ 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
-| `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
-
-`src/config/seo/metadata.ts` 负责 `metadata` / `viewport`、OG 与 QQ 分享 Microdata 的装配。
