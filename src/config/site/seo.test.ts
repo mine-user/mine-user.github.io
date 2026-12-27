@@ -23,15 +23,18 @@ test('旧 iOS 使用包含 device-height 的精确查询', () => {
 });
 
 test('iOS 26/27 回退查询不依赖 device-height', () => {
-  expect(
-    getAppleSplashMediaQueries({
-      width: 393,
-      height: 852,
-      ratio: 3,
-    }).compatible,
-  ).toBe(
+  const queries = getAppleSplashMediaQueries({
+    width: 393,
+    height: 852,
+    ratio: 3,
+  });
+
+  expect(queries.compatible).toBe(
     '(orientation: portrait) and (device-width: 393px) and ' +
       '(-webkit-device-pixel-ratio: 3)',
+  );
+  expect(queries.widthRatio).toBe(
+    '(device-width: 393px) and (-webkit-device-pixel-ratio: 3)',
   );
 });
 
@@ -64,14 +67,17 @@ test('每个方向都能选出最大兜底启动图', () => {
   });
 });
 
-test('设备表中的每个尺寸都生成两组有效查询', () => {
+test('设备表中的每个尺寸都生成多层有效查询', () => {
   expect(SITE_APPLE_SPLASH_SCREENS.length).toBeGreaterThan(0);
 
   for (const screen of SITE_APPLE_SPLASH_SCREENS) {
     const queries = getAppleSplashMediaQueries(screen);
     expect(queries.exact).toContain(`(device-height: ${screen.height}px)`);
     expect(queries.compatible).not.toContain('device-height');
+    expect(queries.widthRatio).not.toContain('device-height');
+    expect(queries.widthRatio).not.toContain('orientation');
     expect(queries.exact).toContain(`(device-width: ${screen.width}px)`);
     expect(queries.compatible).toContain(`(device-width: ${screen.width}px)`);
+    expect(queries.widthRatio).toContain(`(device-width: ${screen.width}px)`);
   }
 });

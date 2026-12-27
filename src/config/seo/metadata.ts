@@ -49,6 +49,12 @@ const appleSplashFallbacks = (['portrait', 'landscape'] as const).map((orientati
 });
 
 /**
+ * 无 media 的通用启动图放在所有媒体查询之后。iOS 27 安装态若把方向、高度或
+ * 像素比查询整体判为不匹配，仍至少使用同色系品牌图，而不是系统白屏。
+ */
+const appleSplashUniversalUrl = appleSplashFallbacks[0].url;
+
+/**
  * QQ 分享抓取用的 Microdata 标记。
  * OG 标签是主流平台首选，但 QQ/QQ 空间旧抓取链路仍会读 itemprop，保留兜底。
  */
@@ -148,12 +154,14 @@ export const siteMetadata: Metadata = {
     capable: true,
     title: SITE_AUTHOR_NAME,
     statusBarStyle: 'black-translucent',
-    // 精确查询全部在前，iOS 26/27 回退查询居中，通用方向兜底在最后；
-    // 同一图片只做一次构建期映射。
+    // 精确查询、iOS 26/27 无高度查询、无方向宽度/像素比查询、方向兜底、
+    // 无 media 通用图依次排列；同一图片只做一次构建期映射。
     startupImage: [
       ...appleSplashImages.map(({ url, exact }) => ({ url, media: exact })),
       ...appleSplashImages.map(({ url, compatible }) => ({ url, media: compatible })),
+      ...appleSplashImages.map(({ url, widthRatio }) => ({ url, media: widthRatio })),
       ...appleSplashFallbacks,
+      appleSplashUniversalUrl,
     ],
   },
   other: {
