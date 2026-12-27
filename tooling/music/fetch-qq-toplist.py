@@ -44,6 +44,14 @@ PREFERRED_CHART_KEYWORDS = ("热歌", "飙升", "新歌", "流行", "华语", "�
 LYRIC_FETCH_CONCURRENCY = 8
 
 
+def force_refresh_by_default() -> bool:
+    """定时快照默认续期；手动运行仍由阈值、FORCE_REFRESH 或命令行参数决定。"""
+    return (
+        os.getenv("GITHUB_EVENT_NAME") == "schedule"
+        or os.getenv("FORCE_REFRESH", "").strip().lower() == "true"
+    )
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -78,7 +86,12 @@ def parse_args() -> argparse.Namespace:
         default=int(os.getenv("QQ_REFRESH_THRESHOLD", str(REFRESH_THRESHOLD_SECONDS))),
         help="剩余有效期低于该秒数时刷新凭证（默认 86400）",
     )
-    parser.add_argument("--force-refresh", action="store_true", help="强制刷新凭证")
+    parser.add_argument(
+        "--force-refresh",
+        action=argparse.BooleanOptionalAction,
+        default=force_refresh_by_default(),
+        help="强制刷新凭证；定时运行或 FORCE_REFRESH=true 时默认开启，可用 --no-force-refresh 关闭",
+    )
     parser.add_argument(
         "--rotate-top",
         action=argparse.BooleanOptionalAction,
