@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@/vendor/hookform-resolvers/zod/index.mjs';
 import {
@@ -42,6 +42,79 @@ export const ContactDialog: React.FC<IContactDialogProps> = ({ open, onOpenChang
   const [submitState, setSubmitState] = useState<'idle' | 'success' | 'error'>('idle');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const isSubmitted = submitState === 'success';
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  /* 手机软键盘弹出时，布局视口仍可能保持完整高度；只靠 dvh / --app-height
+   * 会让弹窗底部和当前输入框被键盘盖住。这里跟随 visualViewport 把弹窗
+   * 收缩并移到可见区域，同时在键盘动画结束后把聚焦控件滚进弹窗内部。 */
+  useEffect(() => {
+    if (!open) return;
+    const content = contentRef.current;
+    if (!content) return;
+
+    const viewport = window.visualViewport;
+    const formControlTags = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+    const isFormControl = (
+      target: EventTarget | null,
+    ): target is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
+      target instanceof HTMLElement && formControlTags.has(target.tagName);
+
+    let revealTimer = 0;
+    const revealActiveControl = (behavior: ScrollBehavior) => {
+      const active = document.activeElement;
+      if (!isFormControl(active)) return;
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+    };
+
+    const updateViewport = () => {
+      if (!viewport) return;
+
+      const keyboardVisible = window.innerHeight - viewport.height > 140;
+      const keyboardOpen =
+        keyboardVisible &&
+        (isFormControl(document.activeElement) ||
+          content.dataset.keyboardOpen === 'true');
+
+      content.style.setProperty('--vv-height', `${viewport.height}px`);
+      content.style.setProperty('--vv-offset-top', `${viewport.offsetTop}px`);
+      content.dataset.keyboardOpen = keyboardOpen ? 'true' : 'false';
+
+      if (keyboardOpen) {
+        window.clearTimeout(revealTimer);
+        revealTimer = window.setTimeout(() => {
+          revealActiveControl(
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'auto'
+              : 'smooth',
+          );
+        }, 120);
+      }
+    };
+
+    const handleFocusIn = (event: FocusEvent) => {
+      if (!isFormControl(event.target)) return;
+      updateViewport();
+      window.setTimeout(() => revealActiveControl('smooth'), 100);
+      window.setTimeout(() => revealActiveControl('auto'), 320);
+    };
+
+    viewport?.addEventListener('resize', updateViewport, { passive: true });
+    viewport?.addEventListener('scroll', updateViewport, { passive: true });
+    content.addEventListener('focusin', handleFocusIn);
+    window.addEventListener('resize', updateViewport, { passive: true });
+    updateViewport();
+
+    return () => {
+      window.clearTimeout(revealTimer);
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      content.removeEventListener('focusin', handleFocusIn);
+      window.removeEventListener('resize', updateViewport);
+      delete content.dataset.keyboardOpen;
+      content.style.removeProperty('--vv-height');
+      content.style.removeProperty('--vv-offset-top');
+    };
+  }, [open]);
 
   const form = useForm<ContactInput>({
     resolver: zodResolver(contactSchema),
@@ -85,6 +158,7 @@ export const ContactDialog: React.FC<IContactDialogProps> = ({ open, onOpenChang
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
+        ref={contentRef}
         overlayClassName="bg-[#07090c]/65 backdrop-blur-md"
         className="site-dialog-content rounded-2xl border-white/10 bg-[#14171c]/92 p-0 text-white shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
         tabIndex={-1}
