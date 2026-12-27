@@ -68,11 +68,12 @@ export const SITE_APPLE_SPLASH_SCREENS = [
 ] as const satisfies readonly AppleSplashScreen[];
 
 /**
- * 返回同一启动图的两组媒体查询。
+ * 返回同一启动图的多组媒体查询。
  *
  * 精确查询放在前面，保证旧 iOS 能按物理屏幕尺寸选择；iOS 26/27 上精确查询
  * 因错误的 device-height 不匹配时，后面的宽松查询仍可命中。方向优先使用
- * 设备表显式声明，缺失时按宽高比推断。
+ * 设备表显式声明，缺失时按宽高比推断。最后再提供不含 orientation 的
+ * 宽度 + 像素比查询，避免安装态方向判断异常时整条查询失效。
  */
 export function getAppleSplashOrientation(
   screen: AppleSplashScreen,
@@ -82,7 +83,7 @@ export function getAppleSplashOrientation(
 
 export function getAppleSplashMediaQueries(
   screen: AppleSplashScreen,
-): { exact: string; compatible: string } {
+): { exact: string; compatible: string; widthRatio: string } {
   const orientation = getAppleSplashOrientation(screen);
   const orientationQuery = `(orientation: ${orientation})`;
   const widthQuery = `(device-width: ${screen.width}px)`;
@@ -96,6 +97,7 @@ export function getAppleSplashMediaQueries(
       ratioQuery,
     ].join(' and '),
     compatible: [orientationQuery, widthQuery, ratioQuery].join(' and '),
+    widthRatio: [widthQuery, ratioQuery].join(' and '),
   };
 }
 
