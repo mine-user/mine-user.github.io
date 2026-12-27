@@ -67,6 +67,7 @@
   （旧 HTML 引用的旧哈希资源在 Pages 上已不存在）。
 - EdgeOne 强制 HTTPS 已在站点级配置为 301；裸域到 www 仍由 GitHub Pages 源站返回 301，EdgeOne 透传。
 - 发布后的 EdgeOne 刷新由 `.github/workflows/edgeone-purge.yml` 执行，脚本为 `tooling/purge-edgeone.ts`。
+  工作流刷新当前 HTML，并对比上一版 Pages 产物，精准刷新发生变化的 `music/**` 文件（如 `qq-playlist.json`、`lyrics.json`、`.lrc`）；上一版产物不可用时回退刷新当前音乐 JSON/LRC。
   需配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`；未配置时工作流跳过刷新。
 
 ## 自动发版
