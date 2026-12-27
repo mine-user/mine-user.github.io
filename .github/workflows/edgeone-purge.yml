@@ -32,21 +32,76 @@ jobs:
         with:
           bun-version: 1.4.5
 
-      # 待刷新的是「这一版」的 HTML，直接取自刚部署那次 run 的 Pages 产物。
-      - name: 从 Pages 产物里取 HTML 清单
+      # HTML 文件名不变，每次发布都要刷新；音乐 JSON/LRC 等非哈希快照文件按与上一版
+      # Pages 产物的实际差异刷新，避免每次发布全量刷新音乐资源。
+      - name: 从 Pages 产物生成刷新清单
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          run_id="${RUN_ID:-$(gh run list --workflow=main.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')}"
-          echo "参考 run: $run_id"
+          run_id="${RUN_ID:-$(gh run list --workflow=main.yml --limit 100 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success")][0].databaseId')}"
+          echo "当前 Pages run: $run_id"
           gh run download "$run_id" -n github-pages -D "$RUNNER_TEMP/pages"
           mkdir -p "$RUNNER_TEMP/site"
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C "$RUNNER_TEMP/site"
-          ( cd "$RUNNER_TEMP/site" && find . -type f -name '*.html' | sed 's#^[.]/##' | LC_ALL=C sort ) > "$RUNNER_TEMP/purge-paths.txt"
-          echo "HTML 文件数：$(wc -l < "$RUNNER_TEMP/purge-paths.txt")"
-          head -20 "$RUNNER_TEMP/purge-paths.txt"
+
+          html_list="$RUNNER_TEMP/html-paths.txt"
+          music_list="$RUNNER_TEMP/music-paths.txt"
+          purge_list="$RUNNER_TEMP/purge-paths.txt"
+
+          ( cd "$RUNNER_TEMP/site" && find . -type f -name '*.html' | sed 's#^[.]/##' | LC_ALL=C sort ) > "$html_list"
+          : > "$music_list"
+
+          previous_run_id="$(
+            gh run list --workflow=main.yml --limit 100 \
+              --json databaseId,conclusion \
+              --jq '[.[] | select(.conclusion == "success" and .databaseId != '"$run_id"')][0].databaseId // empty' \
+              || true
+          )"
+
+          if [ -n "$previous_run_id" ]; then
+            echo "对比上一版 Pages run: $previous_run_id"
+            if gh run download "$previous_run_id" -n github-pages -D "$RUNNER_TEMP/previous-pages" \
+              && mkdir -p "$RUNNER_TEMP/previous-site" \
+              && tar -xf "$RUNNER_TEMP/previous-pages/artifact.tar" -C "$RUNNER_TEMP/previous-site"; then
+              # git diff --no-index 有差异时退出码为 1；A/M/D 只有一个路径，R/C 为旧路径+新路径。
+              while IFS=$'\t' read -r status old_path new_path; do
+                [ -n "$status" ] || continue
+                if [ -n "${new_path:-}" ]; then
+                  raw_path="$new_path"
+                else
+                  raw_path="$old_path"
+                fi
+                relative_path="${raw_path#$RUNNER_TEMP/previous-site/}"
+                relative_path="${relative_path#$RUNNER_TEMP/site/}"
+                case "$relative_path" in
+                  music/*) printf '%s\n' "$relative_path" >> "$music_list" ;;
+                esac
+              done < <(
+                git diff --no-index --name-status \
+                  "$RUNNER_TEMP/previous-site" "$RUNNER_TEMP/site" || true
+              )
+            else
+              echo "::warning::上一版 Pages 产物下载或解压失败，回退刷新当前音乐 JSON/LRC"
+              if [ -d "$RUNNER_TEMP/site/music" ]; then
+                find "$RUNNER_TEMP/site/music" -type f \( -name '*.json' -o -name '*.lrc' \) -print \
+                  | sed "s#^$RUNNER_TEMP/site/##" >> "$music_list"
+              fi
+            fi
+          else
+            echo "未找到可对比的上一版 Pages run，回退刷新当前音乐 JSON/LRC"
+            if [ -d "$RUNNER_TEMP/site/music" ]; then
+              find "$RUNNER_TEMP/site/music" -type f \( -name '*.json' -o -name '*.lrc' \) -print \
+                | sed "s#^$RUNNER_TEMP/site/##" >> "$music_list"
+            fi
+          fi
+
+          sort -u "$html_list" "$music_list" > "$purge_list"
+          echo "HTML 文件数：$(wc -l < "$html_list")"
+          echo "变更音乐文件数：$(wc -l < "$music_list")"
+          echo "待刷新路径总数：$(wc -l < "$purge_list")"
+          head -30 "$purge_list"
 
       - name: 提交 EdgeOne 刷新任务
         env:
