@@ -1,1 +1,1 @@
-| `identity.ts` | `SITE_URL` | 域名 |
+const x = `${SITE_PWA.themeColor}`;
