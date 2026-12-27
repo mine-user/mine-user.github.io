@@ -637,6 +637,20 @@ body [contenteditable=''] {
       max(var(--site-dialog-gutter), var(--safe-bottom))
   );
   overflow: hidden;
+  transition:
+    top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 手机软键盘弹出时，visualViewport 才是当前可见区域；弹窗跟随它居中并收缩，
+   输入框和提交区可在 .site-dialog-body 内滚动到可见位置。 */
+.site-dialog-content[data-keyboard-open='true'] {
+  top: calc(var(--vv-offset-top, 0px) + var(--vv-height, 100dvh) / 2);
+  max-height: calc(
+    var(--vv-height, 100dvh) -
+      max(var(--site-dialog-gutter), env(safe-area-inset-top)) -
+      max(var(--site-dialog-gutter), env(safe-area-inset-bottom))
+  );
 }
 
 .site-dialog-content [data-slot='dialog-close'] {
