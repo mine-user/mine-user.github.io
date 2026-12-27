@@ -4,7 +4,8 @@
  *
  * 背景：站点是 GitHub Pages 静态导出，EdgeOne 负责边缘 HTTPS、缓存与回源。
  * `_next/static/**` 带内容哈希，可以长缓存；HTML 文件名不变、内容每次发版都变，
- * 因此部署成功后按本版 HTML URL 提交 purge_url 刷新任务。
+ * 音乐快照 JSON/LRC 等非哈希文件也可能在发布间更新，因此部署成功后按生成的
+ * 路径清单（当前 HTML 与相对上一版发生变化的 music 文件）提交 purge_url 刷新任务。
  *
  * 接口：EdgeOne CreatePurgeTask（Version 2022-09-01，POST teo.tencentcloudapi.com）。
  * 腾讯云 TC3-HMAC-SHA256 签名自行实现，只依赖 node:crypto。

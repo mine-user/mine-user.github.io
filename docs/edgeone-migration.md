@@ -1,6 +1,6 @@
 # EdgeOne 迁移记录
 
-> 状态：2026-12-27 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书、HTTP→HTTPS 301、`/_next/static/*` 节点/浏览器长缓存均已配置，EdgeOne 刷新自动化代码也已合入。仓库中的旧 DCDN 刷新工作流、脚本和回滚操作文档已移除；火山控制台中的 DCDN 资源是否停用或删除，仍需在控制台单独确认。
+> 状态：2026-12-28 已将 `www.zhang-wentao.tech` 与裸域 `zhang-wentao.tech` 的公共 DNS CNAME 切到腾讯云 EdgeOne；两个域名的免费证书、HTTP→HTTPS 301、`/_next/static/*` 节点/浏览器长缓存、HTML 文档 30 分钟节点缓存均已配置，EdgeOne 刷新自动化代码也已合入。仓库中的旧 DCDN 刷新工作流、脚本和回滚操作文档已移除；火山控制台中的 DCDN 资源是否停用或删除，仍需在控制台单独确认。
 
 本文记录生产边缘从火山引擎 DCDN 迁移到腾讯云 EdgeOne 的实际配置、验证结果与收尾项。
 
@@ -100,12 +100,30 @@ EdgeOne 规则引擎中已发布规则 **Next.js 哈希静态资源长缓存**�
 
 验证时，新请求的 JS 资源返回 `Cache-Control: max-age=31536000`；重复请求可观察到 `EO-Cache-Status: HIT`。若某个历史缓存对象仍显示旧的 `max-age=600`，可对该 URL 执行一次 EdgeOne 刷新，或等待旧节点对象自然过期；新生成的哈希资源会直接使用新规则。
 
-### 4.3 EdgeOne 刷新工作流
+### 4.3 HTML 文档 30 分钟节点缓存
+
+首次访问慢的主要原因是 EdgeOne 冷缓存时需要回源 GitHub Pages，而国内直连 GitHub Pages 不稳定；节点命中后首页 TTFB 可降到约 0.15 秒。为减少重复回源，EdgeOne 规则引擎中已启用规则 **HTML 文档 30 分钟节点缓存**：
+
+- 匹配类型：URL Path；
+- 运算符：正则匹配；
+- 正则：`^/.*(\.html|/)$`；
+- 节点缓存 TTL：自定义时间 **30 分钟**；
+- 强制缓存：开启；
+- 浏览器缓存 TTL：未单独修改，仍遵循 GitHub Pages 源站的 `Cache-Control: max-age=600`。
+
+该正则覆盖根路径、以 `/` 结尾的目录路由和显式 `.html` 文档，不匹配 `/_next/static/*` 下的哈希资源，也不匹配 `.json`、`.lrc`、封面等非 HTML 文件。目录路由最终由 GitHub Pages 返回 HTML；EdgeOne 仍按自身状态码缓存策略处理非 2xx 响应。
+
+浏览器侧保留 10 分钟源站缓存，是为了在发布后避免 HTML 被浏览器延长到 30 分钟；EdgeOne 节点 TTL 与浏览器 TTL 是两层策略。发布工作流会枚举本次部署的 HTML 并主动刷新 www 与裸域，因此正常发布不需要等待 30 分钟。修改这条规则后，已经存在的旧节点对象可能仍按原 TTL 过期；若需要立即让所有节点应用新策略，应对 HTML URL 执行一次刷新。
+
+2026-12-28 从 Windows 本机验证：首次首页请求为 `EO-Cache-Status: MISS`、`Age: 0`，随后请求为 `EO-Cache-Status: HIT`、`Age: 3`，响应头仍为 `Cache-Control: max-age=600`。该结果确认请求已命中 EdgeOne 且浏览器缓存策略未被改写；EdgeOne 响应头不直接暴露节点 TTL，精确过期时间以控制台规则配置和 EdgeOne 缓存日志为准。
+
+### 4.4 EdgeOne 刷新工作流
 
 EdgeOne 刷新自动化已通过 PR #89 合入：
 
 - `tooling/purge-edgeone.ts` 调用 EdgeOne `CreatePurgeTask`，使用 `purge_url` 类型和 TC3-HMAC-SHA256 签名；
-- `.github/workflows/edgeone-purge.yml` 在 Pages 部署成功后下载本次 HTML 产物，枚举 HTML 路径，并对 www 与裸域分别提交完整 URL；
+- `.github/workflows/edgeone-purge.yml` 在 Pages 部署成功后下载本次 HTML 产物，枚举 HTML 路径；同时下载上一版成功部署的 Pages 产物，通过 `git diff --no-index --name-status` 找出本次发生变化的 `music/**` 文件（包括 `qq-playlist.json`、`lyrics.json`、按歌曲的 `.lrc`、封面和其他音乐静态资源），并对 www 与裸域分别提交完整 URL；
+- 若上一版产物不可下载或解压，工作流会回退刷新当前 `music/` 下的 JSON/LRC 文件；
 - 工作流也支持 `workflow_dispatch` 手动触发。
 
 合并后仍需在仓库 Secrets 中配置：
@@ -113,7 +131,9 @@ EdgeOne 刷新自动化已通过 PR #89 合入：
 - `TENCENT_SECRET_ID`（也兼容 `TENCENTCLOUD_SECRETID`）；
 - `TENCENT_SECRET_KEY`（也兼容 `TENCENTCLOUD_SECRETKEY`）。
 
-可选配置 `EDGEONE_ZONE_ID` Actions Variable；脚本默认使用当前站点 ID。建议使用仅具备 EdgeOne 缓存刷新权限的子账号密钥。未配置密钥时脚本会打印跳过信息并正常退出，因此工作流绿色不代表已真实提交刷新任务；配置后应手动触发一次并检查 EdgeOne 控制台任务记录。
+可选配置 `EDGEONE_ZONE_ID` Actions Variable；脚本默认使用当前站点 ID。建议使用仅具备 EdgeOne 缓存刷新权限的子账号密钥。未配置密钥时脚本会打印跳过信息并正常退出，因此工作流绿色不代表已真实提交刷新任务。
+
+2026-12-27 已配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`，并由部署后的 run `52137717927` 真实提交刷新任务 `3z4j64l7z7nn`：18 个 URL、0 个失败。后续若工作流日志只出现“未配置”，仍需检查仓库 Secret；若出现 `CreatePurgeTask` 报错，以 EdgeOne 控制台任务记录和接口错误码为准。
 
 ## 5. GitHub 证书与旧域名
 
