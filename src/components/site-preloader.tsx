@@ -165,34 +165,37 @@ export const SitePreloader = () => {
         )}
       >
         {/* 加载圈是功能性的进度反馈，不随 reduced-motion 停转；冻结的圈会让人以为卡住了。
-            定位层只负责居中、svg 只负责自转，两个 transform 分开，rotate 才不会覆盖 translate。
-            top 取 --preload-center（iOS 主屏下由 app-height.js 在首帧用屏幕高度锁死）而不是 50%：
-            冷启动时视口高度会连续变化，按容器百分比居中会让圈跟着上下跳；
-            safe-top 的补偿是抵消遮罩向上扩出去的那一段，使圈仍落在屏幕中线。 */}
-        <div
-          aria-hidden="true"
-          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ top: 'calc(var(--preload-center, 50%) + var(--safe-top))' }}
-        >
-          <svg
-            // iOS 上细线 SVG 逐帧重绘会发颤，提到合成层后整块旋转
-            style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
-            className="size-12 animate-spin"
-            viewBox="0 0 50 50"
-            aria-hidden="true"
-          >
-            <circle cx="25" cy="25" r="20" fill="none" strokeWidth="2.5" className="stroke-white/10" />
-            <circle
-              cx="25"
-              cy="25"
-              r="20"
-              fill="none"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="30 96"
-              className="stroke-brand"
-            />
-          </svg>
+            普通浏览器由安全区内容盒居中；iOS 主屏由 CSS 使用物理屏幕锚点定位，
+            避免冷启动视口高度连续变化时圈跟着上下跳。 */}
+        <div aria-hidden="true" className="site-preloader__center">
+          <div className="site-preloader__spinner">
+            <svg
+              // iOS 上细线 SVG 逐帧重绘会发颤，提到合成层后整块旋转
+              style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
+              className="size-12 animate-spin"
+              viewBox="0 0 50 50"
+              aria-hidden="true"
+            >
+              <circle
+                cx="25"
+                cy="25"
+                r="20"
+                fill="none"
+                strokeWidth="2.5"
+                className="stroke-white/10"
+              />
+              <circle
+                cx="25"
+                cy="25"
+                r="20"
+                fill="none"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray="30 96"
+                className="stroke-brand"
+              />
+            </svg>
+          </div>
         </div>
         <span className="sr-only">正在加载</span>
       </div>
