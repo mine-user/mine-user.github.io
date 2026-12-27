@@ -1,1 +1,3 @@
-hello
+line1
+`identity.ts`
+line3
