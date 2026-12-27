@@ -44,6 +44,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  --wco-titlebar-height: 0px;
   --site-base: #15161a;
   /* 桌面端页头时间与页脚共用同一个左外边距，避免两处视觉不对齐 */
   --desktop-edge-inset: 2.5rem;
@@ -463,6 +464,37 @@ html.ios-standalone .detroit-background {
 
 html.preload-skip #site-preloader {
   display: none;
+}
+
+/* 遮罩为铺满安全区会向四周外扩，因此不能直接按整个遮罩高度的 50% 居中。
+   普通浏览器/WCO 用安全区和标题栏高度围成可见内容盒，在盒内居中；
+   iOS 主屏冷启动的视口高度会连续变化，仍使用 app-height.js 写入的物理屏幕锚点。 */
+.site-preloader__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(var(--safe-top) + var(--wco-titlebar-height))
+    var(--safe-right)
+    var(--safe-bottom)
+    var(--safe-left);
+}
+
+.site-preloader__spinner {
+  display: block;
+}
+
+html.ios-standalone .site-preloader__center {
+  display: block;
+  padding: 0;
+}
+
+html.ios-standalone .site-preloader__spinner {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--preload-center, 50%) + var(--safe-top));
+  transform: translate(-50%, -50%);
 }
 
 html.preload-skip .profile-reveal {
