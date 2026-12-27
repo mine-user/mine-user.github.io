@@ -3,9 +3,9 @@
   "source": "qq",
   "topId": 503,
   "topName": "视频号热歌榜",
-  "generatedAt": "2026-12-27T17:16:24.281749+00:00",
-  "credentialExpiresAt": "2026-12-30T17:16:11+00:00",
-  "audioExpiresAt": "2026-12-27T19:16:24.279906+00:00",
+  "generatedAt": "2026-12-27T19:49:59.348506+00:00",
+  "credentialExpiresAt": "2026-12-30T19:49:49+00:00",
+  "audioExpiresAt": "2026-12-27T21:49:59.346025+00:00",
   "tracks": [
     {
       "id": "qq-004NhxSW0K3FBe",
@@ -17,7 +17,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004NhxSW0K3FBe",
       "duration": 198,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004WyTOY2yOcMb.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003ZP4Mr3ip8tR.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=923F85A993F3D42C6C22ABC28C960999DB63AFB20502171C738FA14F2E300EA434EA8AAD5E4539916DD2F4FFB6C1EA6961E1F03F47ACBA08__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003ZP4Mr3ip8tR.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=3B9C239E050A2482CAAFE322C03CE86B73F384695E9C7291EA9DB3C81B1B323ABD97315CB282B9F795168FC70449D07C6C3F139CE5DDA551__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001d0FDC0n0bTM",
@@ -29,7 +29,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001d0FDC0n0bTM",
       "duration": 257,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002K5hr90URqbz.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000010r2aC2o90XE.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=4D1D80C0FA399B0A820CF6B319843358F831F14F61C040B2F7B4A6D5DFC83EAD89FAD7A26FECE86F9718566D887804AA84CFC4A54B6C381E__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000010r2aC2o90XE.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=24A5B192A3BA17901CA2A3730CB9B301DE15269C677AEA31C3FFF3F0FC5F7E81CDDDF260D6EE03F7C76D33278A0200FB848FB615CF4A83FC__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000AWHqv23On5r",
@@ -41,7 +41,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000AWHqv23On5r",
       "duration": 180,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001uaP0t1jA0tg.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000AWHqv23On5r.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=50E2D76947D174FB03287B736E56EE800139ED0D6FC16EFA2C5C9891F5896C584087A4B390239229D340997857BA337C19A4B28C4DA5C70C__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000AWHqv23On5r.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=11428C70ED5EBF404DD85368FD88997CFD5E6A63A3681CE0712B0741EDC40B3A184FA80E03A7F18EEFCC21331286A1DDB23CE98E1CB107DB__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0014IJRw0vU3wO",
@@ -53,7 +53,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0014IJRw0vU3wO",
       "duration": 243,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003dkz1e31kMCF.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000014IJRw0vU3wO.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=C4562F950CB340EED1CD359D8DF629341DDCCB56164AEF7444922E5354100C6436A8178EED6A9EA89BFF9E70C504A67796FD9A4625AB7E36__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000014IJRw0vU3wO.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=C0F4F30BD5FB0EFAE6978B1AD96CBF411A60B9A190C97BE9BF35C72FD9D8CC2FE0029E3FE5EF749453518AFEA08798CFC2566B730141D642__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001NEi021azm4G",
@@ -65,7 +65,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001NEi021azm4G",
       "duration": 186,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000031Sk0W2VEI37.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001NEi021azm4G.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=EFE109569101610D66F538CBC1D48231B38061922BF3F5431C88D6AE8282BC9261B5FCEEA0A3732BE55261F6350B54B70D327EA1463332C1__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001NEi021azm4G.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=DF13BED2BECE72919A04FA3790E36CF5554129683929EB24AA8F6E15DF1DD06D61154906F1EF6256B2857238A95F07EFEB07BA651A9286FA__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004bH1rA0hm9VM",
@@ -77,7 +77,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004bH1rA0hm9VM",
       "duration": 473,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000zKh9M2aDNex.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500004bH1rA0hm9VM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=256419DF45F587918133240A178EE370C82E9C05A7F1D20C8AAE1BCB52EA6276E0AC25559748BD8568C0F3D65BCF35037922372FFFDB8D1C__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500004bH1rA0hm9VM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=CCB48F6CB01B6FED2DD23534062AC43824F8F87D0057780F6910D98E414E755C2BC34255A433AF13D6816A1FA6C83F46D267BF001876DD04__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001wet8N015fHM",
@@ -89,7 +89,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001wet8N015fHM",
       "duration": 156,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000cziif0ZeI1w.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001wet8N015fHM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=0FC9781C29772A85293ACB0EF1399A95F1971A154E210EF02367D4A01BBBC345AC55BD105A5CCB330FF1BCFB27EA827550EC21CDAD6CB63B__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001wet8N015fHM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=726C570F305CD1C3F2524E04A6F8A02F324F78828D4A84410FBA6ED30F5C62D5A2112FFAF409836A23624C711847663466C923F818F7F405__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0012Rpms3sMdAA",
@@ -101,7 +101,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0012Rpms3sMdAA",
       "duration": 139,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004XfVX72ZvPEe.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000012Rpms3sMdAA.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D59DA079D791B81C83B81F2F77755CA59D39F268BA91CB01025B1F3C10E73C6F27609BE911CF97E20F1796670D90EDE2F6C9DCF72A89B90D__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000012Rpms3sMdAA.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=26FDF090DA19DED3EE0517838927B0AC9084F77788F15832C1FAAE2BD0B3E96CDD5D7272B5900EE3B73519A75EF1C2E5333B470A85CA57DA__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001fIceX25X34N",
@@ -113,7 +113,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001fIceX25X34N",
       "duration": 241,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003dTCt83IFvnA.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003Zjr2K1tMa7y.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=2BF7EDA7CB251C4A33E125C478405BE4021FEBA5378ABE72F5F7E2313B9D32BDA1B77C38C4917E81520B9CF171F907523789101E95BFCE43__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003Zjr2K1tMa7y.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=E60EEBA28CD75D07CE5B26BAC5C467188B958AD84515D922BFDA8691E4C72AB5598E86C0DF6D35D5FB87F1188725646A3ABA081BD7DAA357__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0015mXCG0EJg42",
@@ -125,7 +125,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0015mXCG0EJg42",
       "duration": 173,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001scgId3QBr04.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001GjRRc19CNtF.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=95D7FB393E79A9CAE7A309D5C8035A4D6D4169454F71D96CA0BE2B61666900B247BC941C39104EFC3773D274C8B55E80DE8F53F3571DDBFF__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001GjRRc19CNtF.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=FA9324C8A2B0C4A8CB6024327C90DAC2CDCB4E52CB51978AE5BD053B1ACCB3C66067B673C6D5F48DC25A07898542466F55869B31FDC4378A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002lzYCa14usQ5",
@@ -137,7 +137,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002lzYCa14usQ5",
       "duration": 189,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003CuoS534m1aY.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002lzYCa14usQ5.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=15C04956C662D75A2A9A39E23EB327CEE9B52981D8F043EE8408C5FDEA2DE6E1787ACC04F43EBD49E4976C34C5CC25718545926FB3306C69__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002lzYCa14usQ5.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=3ADFAEDEB6643F74549E1FE5372E4D90171C5E63BB84A49B9A94870CA7A950AD68407B01F87598451CE1E717C329804193AC5447EC7C9939__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002QvWwX1BG9mr",
@@ -149,7 +149,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002QvWwX1BG9mr",
       "duration": 214,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000002ATV00WcBgd.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002QvWwX1BG9mr.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=6AF8F3596567D4EC85404580C93CC4F3CA83939B9E3F7E25D07E3C0792F92649715C1E6617DF3ADCF77D1C0DFD72DF45EE157C4BB9B4D07E__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002QvWwX1BG9mr.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=3C768CE8D4A8892FF4421C11ABA30B2CD580B293B14259B40B08BB3B623E2C3768AC5D151B798819B293B540036AD327F6441FF7F9FC6FC7__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000pgxXh38ZKUL",
@@ -161,7 +161,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000pgxXh38ZKUL",
       "duration": 209,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003HzOs42qqiQm.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000040euPI0uTAbq.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=253DB7C435691B4D5A484DE777EE1170095FB4D2EEB1CE981DB3619E37FF5B9F20DC83AD8A9658AB6C9C63D0B0A3D05D7DD0AB4E14492BB1__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000040euPI0uTAbq.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=4E28B8F4BD039DCAF79E59CD0AAD416E464EB659F93BF05C395738E7A4545A484BA7DFE58314D7EC138EBF947874D78716A40CDDC6699495__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003gAOYg1UjRjt",
@@ -173,7 +173,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003gAOYg1UjRjt",
       "duration": 146,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001J08q01X35ij.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000011l3pK0cf7G0.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=372A3BADA080A56273C6981C9CB8A0FE3D19E0ED571EBCF26F395EE6A9A2545B38EAA72AFDDDF1A64E7F34BEB61AB36A86B82DAF60A822AE__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000011l3pK0cf7G0.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=D94588B22742AFACF07681800A8599C2E3FD088CD3A4B02D5C605AB765628ECAF670225F5CAE1D1B906A0CEF6BD5470D7D79F462B84D8D06__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002gJpqF0CSoye",
@@ -185,7 +185,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002gJpqF0CSoye",
       "duration": 236,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003D85M50NWoug.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002rAyCo1HMgZI.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=A324252BFD3E4AC1C210DD534CDF50361E3D11436FB598C96628C54AD9D3AA4F6634B749851477611E2C508981293E543CF70A92AE73C620__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002rAyCo1HMgZI.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=777154DA5A3AC85644AD39C58904A9931E274D04C4C12F09B23EE328A24958095679DE6396F3A11B3632A69600A19A00E01A753434361A8A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001FwSqi3qol70",
@@ -197,7 +197,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001FwSqi3qol70",
       "duration": 171,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000wE4qg2k47FQ.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001FwSqi3qol70.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=860FBF7C8F7151E94ED6BA83379198689B8E2B97EA33475EE8AE7E5C7E36D0B4E3CDEFE4338FEB845A71C8309FA90A4F2D5460EF848038AC__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001FwSqi3qol70.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=2943D5873039DFCC4F285A41EE782CF1D6F372856ACA4C3076571D398B6D04D2B33CE27949413DCB91E74C273F71A806751DC63F0E5A044E__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001ypoXf0qaYi6",
@@ -209,7 +209,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001ypoXf0qaYi6",
       "duration": 250,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000CMxvP3yRuvR.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002GSaqZ4Y1iBN.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=2B0661995E5AD370ACBE382B8FD8FEF220E1CCFE029465771695C25E32D70E87A138AEA96B09AB5A5F9A714396D147166D0739214BE7838D__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002GSaqZ4Y1iBN.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=C0A9B121B6BD8757CFC0B56235E5110434AAD53EDCC5C2D51FE36155956DCED88E9392FABC42D9ADD838199705C971CC6124B414E339431C__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000du2dy1dNKki",
@@ -221,7 +221,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000du2dy1dNKki",
       "duration": 218,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001uQV7J3Ld3e8.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000mdeQW3zDudA.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=30D0CB735E2A25519FB4AFCBF7B7FB8C4437B74114EB354E454CCF6F56C0E46B2438C651EC05CED3492E844CDF366D23248B69D659D65464__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000mdeQW3zDudA.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=1EE3979CF3DD9137CBC8C5951B88A7F5DE2D42F7BC7C1AC26541F79BB1838D22DA49CB5D638C6AB68694F11E4ABCBE0D20DD30CACB8A9921__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0009DtA34CLrKk",
@@ -233,7 +233,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0009DtA34CLrKk",
       "duration": 308,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003DginG3bPjhc.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003JsYHY4feX1L.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=DFE75CC1CD559CCDBA17CE7DAA80D4890580A6973860977250607D172C30D06AAC031C15FB7E36828349C624B3A2A15B2E6276D51A5E7B7B__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003JsYHY4feX1L.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=3704E955DC1E5C9AC9248BEDA82E6D5CD93DA9F55AB260CACDEB3479018052305531A4A308945B61C4E53E4D1AD6352F834A55BDB63D785A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001Zkjpc1ROQ5O",
@@ -245,7 +245,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001Zkjpc1ROQ5O",
       "duration": 270,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M00000419kHt1vIQje.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002obBU92W8wKe.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D3FAA2C181D0B5998FAF7D6EE3D732151C767CF3F9CEF2E0CF857B98E6385D23917D2F637866CFB5438C58385E057CFEC3DD2C263CFCB57C__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002obBU92W8wKe.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=57F7698C5F6150E1CB84797328F9942FDBA746E18BD8C30DB91C648D8CA45C9F17A8E1B0103B4EA973FE9AF6F7D9943F6E45133495375B6A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001OLWp04Fhy1w",
@@ -257,7 +257,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001OLWp04Fhy1w",
       "duration": 285,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002ygJlW0kF6ea.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003Sv3tS32Syk4.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=B8C0F368BEF7469F4B8861A1ED7C7724257D0EC23EE2D1DB4A272119CD922DBD8CB58846C94144CCBE0CE2F8AEFDEED9D471637163820F63__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003Sv3tS32Syk4.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=358E7EA97CD2E9B67C0E751529D1887D5E398B90889BDAB9707876FEC4A63D08CD2953474E8396AEE108D0F16A1ECC009BCE597C861EC67A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001QGp4g4dFqII",
@@ -269,7 +269,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001QGp4g4dFqII",
       "duration": 266,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000036HNF91tEXzV.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000DcdPu0LOkZG.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=FA492A302CE853226A017BA2AB4D9C9CD6D120E6C7E65F903957B40547512665167445D0F3D724DF92D8496BB27EDE90DA0E7B4F3967CB7A__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000DcdPu0LOkZG.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=126476B40792FB44C7A858C91E3EDC2B56B018E69C58DC15D7904EF9632AD90E4F417AECE9F534D9BC83A2F27E338B0552D54BC704DA66D0__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001ufyHx10iWpg",
@@ -281,7 +281,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001ufyHx10iWpg",
       "duration": 265,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004Kbn3m2HV9Y3.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001u49qo3TVkxH.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=DBFF7008DE619812040DF8AFAFA195A74EA4022820390BA6B4287F9D73A4AB3DE963E6F4189261533AEFD73186E8D412AC78C880004318C0__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001u49qo3TVkxH.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=E6494A2806D2546D1D0BAE17FE7547A0666E3A84BBF9BADC363A5A1B8A781067E5071794D7D82826A538D115C04C7E8C32DAD2711FA8CF81__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0024wk9G06R8sk",
@@ -293,7 +293,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0024wk9G06R8sk",
       "duration": 171,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002RNhJp05DXq6.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000024wk9G06R8sk.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=489846B24717CD033E7CC136BF065F45FD745AB9BDE5DE1A35F65C90F789DB5AE0F0DBAEAA90F9FBA771E7F1FA53C5A1B0860B2A72E7FBF4__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000024wk9G06R8sk.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=CA289D031187843A2E52C8078F63AE41C35805198CED875C76BE4BBE62395E70ECD1BE173DA707C6A6AF162FE871D1CB9FC442341FEF70CB__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003npK944YpjPp",
@@ -305,7 +305,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003npK944YpjPp",
       "duration": 309,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001siF050DMS3Z.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003npK944YpjPp.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=8C66B476E9D518EBA9E68F1DBC48D2D5D5346C9E5F8D9D6042A92C485F154F92FA147224A526557574ECD5B691058ABC2C76782F00C81FCC__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003npK944YpjPp.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=AA8AC839146761BAC3716B7D35DC13285024DF35E01A0316A5BE9AAFFDBC55BD2D1699B04CF0AF4E4B19BC70BCA0AA658CF44B5F586A3683__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004QC9Z62Z5K6b",
@@ -317,7 +317,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004QC9Z62Z5K6b",
       "duration": 248,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004UUvS81zku3F.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000030jm123r8rIQ.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=2B70032EFEE2BACEB3131C8C5C969F125897A7A2D626AF09850FE2C15080EC661023FA75FBC2993AECDF5461F41235433A623F6A2EEB95D4__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000030jm123r8rIQ.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B0A9953103CA0661236F7B4DF65E9144492589ABBC177CC7620894A9FC97432E10A9B8F1AC91406FA3A855392BF619EE97C4D616362A9F07__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001TyBr926KUqU",
@@ -329,7 +329,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001TyBr926KUqU",
       "duration": 325,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004aJOjG2uddEI.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002A1oQK1t89PD.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=C70C77EC6AD86689C6360393EAFA7738052DAE9F044BCB52DA986EED256AC479A31565EE9414A37CBB0A96A71A8A6330796322C323C88A58__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002A1oQK1t89PD.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=639129E95CE7803F704B158AC36DD7DC9B41A0419A0E7D3C6A15611BA4A66B877FCC0D06A0C1F3FBA8782AA663CB11EACEA075B38545585D__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002vWbbF48AIVa",
@@ -341,7 +341,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002vWbbF48AIVa",
       "duration": 327,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000015SOuT1dUC6X.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001UmdAD2NjVFD.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=EB1533E13C563B3B30A17A2A8F179C12B78D6D0E3A651C7B137808215752F779054E9232D60945F181F54636A0CCF01D2103B3120A285780__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001UmdAD2NjVFD.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=6FB502D1EE20A622B79B6E221EDA3992DBB7B535B14A3BCBCC522F7065222DBBFD268662B83D38E546C6B2230B059C6C75579C43FF43DB91__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001PgflG2WCwM5",
@@ -353,7 +353,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001PgflG2WCwM5",
       "duration": 237,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000RDMFx4WDlFW.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001PgflG2WCwM5.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=76785574C88CD584156209DDE09961A30BBBA2B885A08FD1B8D1DE3B6BD02AD88238A5B3793E43AEFA8924A02E601E9C3865A1F2F5365755__v2b9abcb5&uin=2238392592&src=M500004KAY5O3Ia9Ly.mp3&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001PgflG2WCwM5.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=DBF77A2F6B7D29D63CBEBA6137F5B41582E3E214DFDC0656D3FD0F087DC931AB220235DC652C23A0996A8116102240F0DC08331AA3585455__v2b9aae5c&uin=2238392592&src=M500004KAY5O3Ia9Ly.mp3&redirect=1"
     },
     {
       "id": "qq-001xfrlS0fYS3z",
@@ -365,7 +365,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001xfrlS0fYS3z",
       "duration": 320,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002hKKCC1LSc8y.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002MxhV74Wd1IR.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1F6335862DEF8371B9F907F7CBEB47A97DDAAE499D681D6EF8DE36A6F5227DCDDFD5DC1509EA8803961AEA533E301A9037BD6BE440C630E4__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002MxhV74Wd1IR.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=893AD787052E6AF801AE1D7D184966D254C44429FF258868841FBDB6F6A987535A7C76682107D673C9A847405D680F34FE431796ECDC9746__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001NgljR0RUhy1",
@@ -377,7 +377,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001NgljR0RUhy1",
       "duration": 253,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002d6m7k0xCbSv.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001AzzRc42NBVo.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=AC26827642EA376CD68B5B5BEA7745BCB27D961B7F20F5784AA7DD202CD40EF58689E98FA114EDD94D1E161E25EF552DB006FC0051BBFE37__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001AzzRc42NBVo.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=AA7DC255028E9B1C4FA1E8E469B501674714A6F8D63642E440BABAFFF271410A43785090C57AAFF80139141C9DA0AECA1556FF3581C19071__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001wkImR4XX07g",
@@ -389,7 +389,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001wkImR4XX07g",
       "duration": 181,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002C3CVo2QTliP.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001wkImR4XX07g.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=613045E277DF3A366A8B8A840D9ACFE1BF9F1A64DFB256CB568E38603625C6478BC3E44C858FA7A041BCDE613224BD703BD91333A464ACAE__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001wkImR4XX07g.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=FDAB270C5B8570B4535B751E82A36BEE1DC1C45CE5C80733AAB4484C6C92642B26F6E6BDD07B6E60E8129B93CB0C84CD604B6829AD706429__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002DwGp93P4x0S",
@@ -401,7 +401,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002DwGp93P4x0S",
       "duration": 218,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000044hLqo3AFsN3.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002v9EIe3dg70T.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=92F7854B7EA13CB9397F0090F64D7DBA91774118E403E5B5A60743E85DAF2BAFE87156A4755FD9B5EC09B06DAF582331D13A93473E6E4373__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002v9EIe3dg70T.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=52B5E7C15972ADB12095A9D01A7C733724034E2C611C2AF1B1A664625C4B58B2FCF1FFD81449B6F46A42FFF96166545E019134FD52685066__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0042uxVP11HZHm",
@@ -413,7 +413,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0042uxVP11HZHm",
       "duration": 251,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002sDYGQ1qiTLt.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000042uxVP11HZHm.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=BB04C38FCB47B685A376B4AC0D59D8E58F48FF501CF10F9CC0A8976CBDF0E72E8DA35155D40E09D2D5F20C6C0CBD67079485B3B5830B6077__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000042uxVP11HZHm.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=4A7137F076E1627C751AA305D1C2AEEC481BE947E83E812FF649820B1D4ABA92E4DBAE6B1E28E96C8F43B7EB1FC5C4C9E879785E2FCD9865__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003ZIuG11k2ZvI",
@@ -425,7 +425,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003ZIuG11k2ZvI",
       "duration": 276,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000044zQjY2cJHAs.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001xOej71512hX.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=BDFDFFCFEA454E8D2E69AE20D946F7FE41209A45C64ABD0DDFC7AA1E10D7064C5258D6CB32050F337C1E71184219D8E1E319C3C9DD84670F__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001xOej71512hX.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=4E07AE29C6111EAF915D6F949C1FFFF76837F15441B5D7C1A53107EBB1A8BD678339A83A87DBCA2B50FB8B3E825811368157F39BFA782AC8__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001Mv45326m0la",
@@ -437,7 +437,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001Mv45326m0la",
       "duration": 134,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003KKv7r23ATev.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000008Q6QD1HYSPH.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=63D012536B3DA449A6BC371427A0FF6BD6573DF07D280575DDB109A9B66DC8DB94AD0FA8015B84C15A7E98AC449C296DE0F7FBB92E13EC54__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000008Q6QD1HYSPH.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=9144CA8CBD87F46A46A7785FB4E6F8F865251090C1F482B8C5ECB46D29C6486F050FC11CD4DA7F162FE4C7D1927960676DC59E0CA011433B__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002xObHs1NNvLf",
@@ -449,7 +449,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002xObHs1NNvLf",
       "duration": 261,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003FFBKa359brm.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003Zs3ZX33I8fM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1079231B0611FED43D74A9AAF345436C100D1104CC8D24E6CAC9D46D88D1B31AA0E1A600B9894B7E42C0CF12E252523D93EEAD8AE80B57F5__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003Zs3ZX33I8fM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=8A41086EAB9376D7CAB79C92032F9E3DCD4F78469E9BB08761596BC447A49FB41FB66F9CBC665870BFDFC3FE93D87919881AEF1A79BC6E3F__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002IYcXz2Tfzur",
@@ -461,7 +461,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002IYcXz2Tfzur",
       "duration": 216,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000VYJjk13Shk6.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002kZR0W33aCAn.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=9357A9E396887B67B14FB9234DB123B54CCC6D1A17D73128D30237805C8EAFB7B2143920E12D76C49A8EA7F1093447425135B0F460DD6840__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002kZR0W33aCAn.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=2ADD5BA50F5523714837D736458A10E91033DB7ABC89BA31FE257F1A9B762D0C6A89372E98AE9D4CE7769576239EB98BD354B8A62831609E__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004ceag51jj8Eb",
@@ -473,7 +473,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004ceag51jj8Eb",
       "duration": 193,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001pXvy74Z5Ka2.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003xkpNz1Voy77.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D7D5F3AA3D23718232B7E870A45F4D90FE04DCD1CD9BDCA19BC2C4D1A9FE4AFE8EB9D3AE3D6EA9BF14E815F0F81AE6CC194FB99C322DEED1__v2b9abcb5&uin=2238392592&src=M50000117EQb2fbrV4.mp3&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003xkpNz1Voy77.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=C3BE865F07A0BA4E225EFB2E49414FEAC739852DB5D68B3F334A79146514420714548D266293AD5E142918FB452517CD3745DE0E834B4922__v2b9aae5c&uin=2238392592&src=M50000117EQb2fbrV4.mp3&redirect=1"
     },
     {
       "id": "qq-0042Tdcw39bA3f",
@@ -485,7 +485,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0042Tdcw39bA3f",
       "duration": 285,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001WnZxL0rbDbE.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002g9xPn1yOCrv.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=B356CDA22151BA7738D67F4BBCB5E3D203AFD27068F8E5B68D9B0ADC358EFBB0AAA10D40FB62E7DD793D5D0045F4F343F632E76236AE4953__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002g9xPn1yOCrv.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=D9C76038A8E0E3DBD1008073D4A070DF0F5897B3708C4B7A46E1F2D266A7AC75C1BEC5841FE1DFD8A35F33104D63844F32D9738B013EB10F__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000IOlpT2wEK2j",
@@ -497,7 +497,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000IOlpT2wEK2j",
       "duration": 188,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001KcoOE185r77.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000IOlpT2wEK2j.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=2CFDA2319C1A4897902F61DCE056C3F5C33C03505ED68794191C08C518F93160872919EC37142F91DE9E1201232A8B35EEADF66174EA8FFF__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000IOlpT2wEK2j.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=F3E0C0FF84046EEC8D59ECE12D1D9F51D8104A8B8B92546DAB74DFC846456D20FED1C5A386B54B713C9F91A1340F3B3EFFE7EE479731F778__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000I2Dxe1dYg6X",
@@ -509,7 +509,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000I2Dxe1dYg6X",
       "duration": 192,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000013Gc690OmPwR.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001yRWen3vmdC0.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=BB212B05385CFA8F943C2508960C1FDA59B4B51288B10CF26517DC4485238C94EA34EFAFA61A7E84F7634C1FBCBB8C2CF8EDE747133747F8__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001yRWen3vmdC0.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=F378B9E80263E82FCF58897880F67BC9E2EFB69E3595783199AE5CD4EF2E00817E8A7BD6752FD0E3EC5819B4A31FC1AD884724FA4FCE59F0__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000iegjl0dTbp7",
@@ -521,7 +521,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000iegjl0dTbp7",
       "duration": 249,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000hdzDn126YpY.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000iegjl0dTbp7.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=CABC7C20BFD95832482C6629754ABB98F0627DD8AD4E99FED673FFE111C662A7468ED1633D077BC9E6EF03DB74B73D9C58A0362870D46554__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000iegjl0dTbp7.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=EC8D7F00DF78F833E5DFEA7D7A3133866DFDAA36D03EAA53B47EEFFA1E16C4E69BA37448CBC9C3F01122EB5F9B00317DD7D3BDB8E284BE0B__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000LBcVm0d9raf",
@@ -533,7 +533,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000LBcVm0d9raf",
       "duration": 200,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002qBBpu2q0vL3.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500004apgUw4KlTJy.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=14A787CC9714A291EB8DC3FD9E2B05BA4ABC978C6BF38C1E1A77E01630B21F305020D14AB065A6A4E1DBE61743A499E0984B5F10C6AD02EC__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500004apgUw4KlTJy.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=CCC940F3D0730D0F3F580E1FC341C237DC6A2555B4E68F6410ADCAC61E79E4A2FD65FF6449E87C0E287ECECA9E765EAFCC01DF437DB20FC1__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0008rnAh3oSbcW",
@@ -545,7 +545,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0008rnAh3oSbcW",
       "duration": 194,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000034h3c72cswaP.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000019zbpu0R3ppO.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D5795C7E722FFB207E63565084471234CECA3C24BE08F7C33A5CE42A279E433B450FBB6ED279CF0B6A8E8345D84F3D67525A90A586831032__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000019zbpu0R3ppO.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=667E68CF35DC9B33B92341CB97186472BCBA30DE91CF2EB7211828B3D431A380DC3BF3A94E69E15EC28C9C4654602829F00E02CD5F322F96__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002GvoWp32VAaK",
@@ -557,7 +557,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002GvoWp32VAaK",
       "duration": 218,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001F64ev3y1yXK.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002GvoWp32VAaK.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1D72740BC682CFD838BA7BC3E64058C7B7135970F2CAD6A7DECC3903566C0C329EB51927CA74AF517595960957B32404FCFF1D5422D31F53__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002GvoWp32VAaK.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=2AB9573625459CB7FAC5646901CEAB94DF8B7ED8508BF2CD19FA8564CFC073A9F57563A95EBE9A33C999607F41842E0E2E551E38C429E339__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001e7VNQ43nv4W",
@@ -569,7 +569,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001e7VNQ43nv4W",
       "duration": 239,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000uGdjk1J7qA2.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003ZvMsI1kAv08.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=024168889589EC7FCB5EEF049C1E98B22705F323189582D8C038B1F3073A42C691F40358C121CE01729665BB23A185DB70B59E1A9F1264CF__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003ZvMsI1kAv08.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=7882BDBF7171961984CFE9DFB11AAF3B8B1D8C6F50A2F6390ED38DE454CC99832EE03C5E770515337753CEA7B0E1842139C896CB3E2501E0__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003rflZ12mxMw0",
@@ -581,7 +581,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003rflZ12mxMw0",
       "duration": 138,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001HBPC72U5ZUv.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000r6CGg0Wp2zV.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=9A9919D0E0B76FC6DD310EBB550B4E82178B3344CEE851C72FD652CD612D6ADF9CBE396F28936F7808BD1283F3C797FCF19D1F2D26292BE9__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000r6CGg0Wp2zV.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=BDB972E7AFA516E27CEE5EDAA6D19A83001245365E741A387BA8F01DE55E91C0D8C61B2334E5C9FCAEF8AFF3DE408DE2663003131074199F__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004cqxqV3BI0w1",
@@ -593,7 +593,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004cqxqV3BI0w1",
       "duration": 266,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000017scxQ1SHqud.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003vKCoP1TUNhM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=195079647E580D6CE8BB69980D2D93900363C293242E11863CFA1FB11C8DD101F1A68C517256D75BEA65690AEB4F2B552E6C790BB510A314__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003vKCoP1TUNhM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=6CDB18C760A5BE16CA6B525017F0FD80BF7AF05AD3A6564AEECA428245B63EDC8A4FAD853037474D53B2402AE4C1D715B761A1455BA82D5A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0010HJpB1V1hOT",
@@ -605,7 +605,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0010HJpB1V1hOT",
       "duration": 232,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001sbWZf2xYnvd.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001ytl121Kqkh6.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=22C17CAF44DF860C5473B19B9F02A6497A02D8EDA36FBC60924B953FD6B6EE1C8728D67639815689DB896688595215A610CFFDBE6C0304F8__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001ytl121Kqkh6.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=8756193EB45F093534F03867E122534C4C9EB50CF2DF96B5F229D3924DC2B35836C74AA8B8058599978E2E4E6D224373D915C241558A9824__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003tVOQf29pSu7",
@@ -617,7 +617,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003tVOQf29pSu7",
       "duration": 235,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003AfRtY31zLzR.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003tVOQf29pSu7.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=279D9CFB656EA5AEE661971D29F718791D4F9519A2167C7162C0FD7CC64912AA7F2D4D823752F2E3A67393E81FD3BF8F85342BFC01C1DC27__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003tVOQf29pSu7.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=858A1BD4548791FBC88B31E5D1025ED2DF01C425106388FEF737598E03EC899B72C012D421981CB597D0B89A192A243C9BCEC536640D20FC__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000cnida1dSvWC",
@@ -629,7 +629,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000cnida1dSvWC",
       "duration": 213,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000hvgDp3v2Gsz.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003Yz7db1r21t6.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=ADD061BF18C90C7590DEA511F216CE79CCAC46E3102674CD84A30D5C6C262F215D6DDBB0E2575BCBBA11EFE52F635B29552D4179C73C06ED__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003Yz7db1r21t6.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=97A3EC9B4210FDF89431CF40C9C27BE2BB9A3F98038500AA6890E9E28B37F24EC15844E1CB3E264DADE8A20250BB5B78106BE8397D39A988__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-00057jkW1DsOrQ",
@@ -641,7 +641,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/00057jkW1DsOrQ",
       "duration": 250,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003WwY5s1LXijO.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002Ogwnd4JhVdM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=FD2D0F9E0FCC2E3D86E1245E4D3D6E95D96E2F3BC57F2A9CFF638D4C20C93EEA77EDE0020F6F279E6C303F4E852C4D33FE735634A524C4C0__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002Ogwnd4JhVdM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=0BFC3C1F68863817E4A0AAE305649C88141090560ADD10C2DD4F47253525C753B92E6A6B10CD50A08F7AE9E8F01C9E21779E95CB79561132__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0012TY2n0qQurs",
@@ -653,7 +653,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0012TY2n0qQurs",
       "duration": 209,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002O92eu0Jubpi.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000012TY2n0qQurs.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=E0D2BB7533BD9FFC17E22056A3B9E1290FA5649FA4602B044FA06E119B83AE70867BE69FB1BCE5CE354DEF8FA68E32FCC9F69CD358285FC3__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000012TY2n0qQurs.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=8BE51ED1C1830FAF84268CA654455145FDA8F36048BECEBAB210FF363B88ADE9B2D4AE4959B3C331B5D671A7AE07BE8303FBD3EA466BAAF6__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0043pfp83LzHn6",
@@ -665,7 +665,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0043pfp83LzHn6",
       "duration": 208,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002eEAUi0cPs6b.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000043pfp83LzHn6.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=E93A0613F364A5C7F843AF23D3F34D6C5E03ACB3FD3F8B774D461CFEB8923805F042C8A6E41EBBAA4ABC7C1A66387C60CD8C34AEAF652CD0__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000043pfp83LzHn6.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=574027E3F25193D7746C22A5E4B4C9B89C23E028093ADE8B79905E8BB4E7376D233C251C9495AC2D1CAA266D8711F3AA1C6632FB789EA660__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000MDaNK0krdFb",
@@ -677,7 +677,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000MDaNK0krdFb",
       "duration": 213,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001KHxdj0upU5l.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001HpyWQ3f9RaM.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=C8662C8EDECAA2C3365C88631AB1D62C958FD9B783B340FC03C63480C7A13621F7AC09FDBDE0FF75727EB75E74B90337FE3B3D87E04E0801__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001HpyWQ3f9RaM.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=C9CA6C0EE7C44F9BCB1D49316534F5C1BA1A8B53C3F65D4B7A427E4A5176C35294D301A18455DDDF0A83AA2488F0781F9E4B0EE2FF54C0D6__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001GOlCd2HImcY",
@@ -689,7 +689,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001GOlCd2HImcY",
       "duration": 233,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004CSyAN1oc97b.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003JVUyx300RWq.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=935927359BCFF4749D809A26B0BFEB45ACF085D22E3857E697E8F1F8212E48802F94D9BEDD9D38E629212670658B42A3CD0DE718ECD9D1D1__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003JVUyx300RWq.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=D808208EC00708024556E0EE7D9928E6ACAFCAD7DB5EDE79822AAD9D2A327F9F77E8FA95658D084CED91291F23A6B966AAAB4EDCDD10838C__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001nbBvC2Lw6cA",
@@ -701,7 +701,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001nbBvC2Lw6cA",
       "duration": 370,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003YD5WL23J6yo.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000031tOaG3NXell.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1B1C643C59B7ABB6AF38FC654EC6045483055C185EEA749443CB7B8FE46D4A4D842D30989ADD069CAEBC2423D26F20A9DE9AEEB3BAC61C94__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000031tOaG3NXell.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=056513CD06FCF61FA2B748D92F331E67FB2B8B02712999303CDCE726E96FB9566D7ED6C4CA645D1BF4FC40E28062F8CD79EE09003E4AFA4D__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002Z0Weo3Dg7MD",
@@ -713,7 +713,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002Z0Weo3Dg7MD",
       "duration": 213,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001XCx602S6Rvq.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003GFeMZ425Jyt.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=88388FCB1E43F08B8BF7E6ED5C32D5F84D6BF06BCF67232A153DC74DDF0985EB148AF4532D66C8694D3303FA8A1490DBCB07841D37A1C23A__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003GFeMZ425Jyt.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B645E04CE66D9808F8B3DCCB2B9F8F219393D95F81CF4189D68E44F1A1D7A9536CE8F871E88D97445760E4F85543F9338CED493196DA2C99__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001zlXzR2CYiuO",
@@ -725,7 +725,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001zlXzR2CYiuO",
       "duration": 240,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003kEht74Ib3a1.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000JMXgA0HJ97Q.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=6B42D28BB010ABD2EABE0C4BD95E43F2E48CF339DF39535AB8F3B01870655BD485F088BBCE6C02F510054E2AC46EDDE851170D35F73CE0CB__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000JMXgA0HJ97Q.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=507D7701E5DAD6D907DF4D415DE9DD3B39C06806DBEDF07F05EEEFEA2709DB57964CD9239998DD1AA64590C206DE113F7743FC10B12E4F9E__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001qnzW01PeUe8",
@@ -737,7 +737,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001qnzW01PeUe8",
       "duration": 177,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002lndku3hMv6k.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001qnzW01PeUe8.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=951C49405F80B751B78285961FB912E09D5E780E44643EB49147ED1DF96B767644E0D55B7FD2106E3560C3CBD6EC447E2D07E53BBE7977DF__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001qnzW01PeUe8.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=358105979C3C6DFAABBE7D3EEF780C47DEAC9541A1F9F8B3592D51BBC9EA84746426A5D1BFCB110D5FCFFD0FA88D6DA0933CB7122FED9E0E__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001FNg1I3mmdsP",
@@ -749,7 +749,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001FNg1I3mmdsP",
       "duration": 266,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002d6m7k0xCbSv.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003xwA3U21SxIr.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1F0C56BAB69C645FC3FEEECC0D3D476991A8218EFE69FA298AF75FDA21EBF68F7D5111A0738762150297E76FB74944959ABE6D99DAABEFAD__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003xwA3U21SxIr.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=54C99297E31A279746849C0DF25CDB18B81E4876DD0DB5615D19BDB2C0120B6BE118859065131F0507012A7F888D36F28B0AF8C16FB56CD7__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002Mu8Y03KLEjY",
@@ -761,7 +761,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002Mu8Y03KLEjY",
       "duration": 173,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000v9LOL2ezYMP.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002Mu8Y03KLEjY.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=BA55EFA112D7C4F6BB7C03F70FB7D66BB61E746C0429003E9A01D904268BDDD62F95236E760C6873D3F1DD876DF1609A432C796C9B41D246__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002Mu8Y03KLEjY.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B2FBAB542ED9D1C431132D032FE8464DA8EBD64C07F3725177E501A43A505B2F3B9A14F9035795AAAED2E0AADCFD4D038C299E5A90B85DF8__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0035UId50JF6vF",
@@ -773,7 +773,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0035UId50JF6vF",
       "duration": 191,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002VK4EE0jDdkE.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M5000035UId50JF6vF.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=AB2D554B87EDF92E13FC6271D3098638B4F0FB5EDFAE20ADAEA894AD1EB6ABC392AEDC5716BFF5791F0CB5A106BF69887E27A6C6F9761FB8__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M5000035UId50JF6vF.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B19DF0E9534EDEDC99B993368173F6F50522E4501B87E24B6C412241E3A211308B98D93E52F7C5E234DC73E875AF25A314FAFFACB95BDCDB__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001s4kFx2S46Cr",
@@ -785,7 +785,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001s4kFx2S46Cr",
       "duration": 248,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004RqKUp1JyJAU.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500004BO9Gg44oc71.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=E7BA757FC128E325665FB59AFAEDA63386B39C3E620A555F838185042D9DEA75FF391EA94332434431BD07D739B74E41543A2BA9230F2D6B__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500004BO9Gg44oc71.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=1A373B368951A1A06A427DC32AC85DF6C7118BD0056EC842A46BE9545322BE7CDEEC5698AF682C38DD34BC26D704F832B742FF951164C673__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001e7dPl0I7eJ9",
@@ -797,7 +797,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001e7dPl0I7eJ9",
       "duration": 127,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001ayzkJ0cso5l.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002m6jgZ2IfCdL.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=80CBB0334665399D7F4E6E327B5623C9F3FC7FE7B56C8F2F679F838A0876588E3C4BD45A27F6F4451AF1B32ECABE83E6CD85BBEC217F7621__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002m6jgZ2IfCdL.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=72907F7906980799B06B24B4760C6448D487F3BF46B0A87B9C85766F95375EB83A155E76006D05B2EB98477434477EB6C2D7DEB243CAAD7B__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001I6gzS3LufWy",
@@ -809,7 +809,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001I6gzS3LufWy",
       "duration": 292,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000IIrQW0fOJN7.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002jr2Ra45IfpV.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=549D25BF0D4EC2F080A53913044F79DFBD370E4FBDF51008C4AFF46C37D7E96DD7F59EBE7676D75EDD4B0CFC3A6FE271790FF18B1C3A3DD1__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002jr2Ra45IfpV.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=EF7BCBB47EF71A1A3060F88004DE11938E4B169FA3FBEF4EC1A9BBF27385A6D14074EFB9273F0B7B8623955312E6F92B4132EFA7F65CC98C__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001diN0f3o5vcg",
@@ -821,7 +821,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001diN0f3o5vcg",
       "duration": 226,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004XKbbj2ahVcP.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001diN0f3o5vcg.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=79671BBCFE563719382646CC09A32D32DDAD96C0539FF3EE0EDC54CD6F3D9C964FE82AA4E1E2C72A4DDE3EA3A22CD859E011A03D51DB5CE7__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001diN0f3o5vcg.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B7A09A94B2060ED9707849C353E98F80869EB27D43BC080FBA4CF627599D76F3F19BE9176700DF2C17BF696896C747DE161D1A20FB86A8F2__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0017p0tK32SgVO",
@@ -833,7 +833,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0017p0tK32SgVO",
       "duration": 238,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003R7bFo1d4a7h.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003g72Sh4EaqSq.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=EBE363395C412612FADF50AAF87F92E4D666EB469331CBA0B9D2BBCB68E51180A2E2F43EB01553EBD81A027E7F8A2416F02EDB217FD4550D__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003g72Sh4EaqSq.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=4EE331DE12E1056B3CA44B6F5368F723200696BA6D3624D99E1BA9ED0954DB75D63247D73A82782A178DEACCE5A56C963B8D1633B3DB09A6__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003G8WQs2B4Ibp",
@@ -845,7 +845,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003G8WQs2B4Ibp",
       "duration": 160,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003ecHvF3g7Qxz.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002DGAiQ4eDPCF.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=04DEB882D7CC3E4B2A71D8BE95EE29FC0469CC39945374F87939D5A27FF24F7BDA6BD10ABEC90549C69166A2914E2C133FF27C795E285007__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002DGAiQ4eDPCF.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=0FEC71BF23C9A55021D097878C73E1B41F43077A6357A63B5A64DCB4EC135A675A6A67625BA5E96DAC9A51DBEED6587C83F45D9C2828ABEE__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000PCFQH3eRtIy",
@@ -857,7 +857,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000PCFQH3eRtIy",
       "duration": 240,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000yoN5A0daPb8.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000PCFQH3eRtIy.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=CE6C0FA88B96F369983512C8D066341262FE28BE14EF88BFC35ED0D68F5C99C4757B08B260122B0C623440F42E7499B55274258C8CE2F165__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000PCFQH3eRtIy.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=019A3B39FC56B6D1FB74D2F0D584BF632E41EBEEBF6247245579219F2C3D2639555138629AF92B236463ECAAE6E6AE5581DA08BBCA0A61CF__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000tRDOB4DsYN3",
@@ -869,7 +869,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000tRDOB4DsYN3",
       "duration": 239,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002zmtrw09hWUp.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003crGaO3GPDXh.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=C3B2134B2BDF7046518A251E47484788AD80D14126DC6B3A262B32302D65F81064D4AFB1F801F5E4EFE57A04F5A43081B8D004EB7BC59C6A__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003crGaO3GPDXh.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=F3583DAE379261EB5D4850EFBDC2BB1BA1065063D5E639D94EE0287A9CA9484DA6D58A19D3520E04BC918A5C4E0C97DFF14202E094325B7E__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000JrBa53PNYWX",
@@ -881,7 +881,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000JrBa53PNYWX",
       "duration": 285,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001y62Rd46x6B4.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001vxibE3B6j8l.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=67D0AA303E96234620306A498FC04AC50BADF18FE62B4090E2CE5DA6AAD96D43317091B265866ADD7CB1552F1D5499FD6DD79D388ADBEAD9__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001vxibE3B6j8l.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=FA696FF8101442DC29BC0113CF5E6BCFBAAA4A782E9448B97F86A1525553A5FA0057CFB45BA1D9C3EBF2E964126A6F29DFA8B1BA291D5B23__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0041Z7P830S6T2",
@@ -893,7 +893,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0041Z7P830S6T2",
       "duration": 157,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001VrO7a0ZBLPl.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003dvHMr48nChJ.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=CEE46DF0E17EB195DB0EC070004419214DDE727B19F5A4E677BCC5C177A28F37259A3D089D6C13B505412A6752821278BD7BA7D991DFD084__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003dvHMr48nChJ.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=8A000E3BEB231490E1F7DCE7FA35CF083BBFCA4D3D20F83522FE03A707513DE99E0EAEF2228C7D81E69E88F51BF7E2918C689BC498DBBE9D__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001pbT7p2Fv8nB",
@@ -905,7 +905,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001pbT7p2Fv8nB",
       "duration": 202,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002MwfL50Irx8w.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001pbT7p2Fv8nB.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=35D9D731C38ECBE9CC521E80F219F81E533623D1C8AD22FE9CAB62DC86CB9E9ADDDD689C3084412BA22DE92E993B6DD031F8D8487B3B753D__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001pbT7p2Fv8nB.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=CD5E379A414281C45C2EA98757F77EA410D73D29D6D2427B20CB6CFC6E9FE7FF13F7CBB3EE0952E318575D98B308B7C9871A3CA48588F999__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001JDpFf3n8gui",
@@ -917,7 +917,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001JDpFf3n8gui",
       "duration": 292,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004SX2My13yjrq.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000hze8F1cfL38.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=FE6B55856B4D5CBE935BD5EB7D9B0ED118BAAC25AA9B1BD2F2E634EA8E26C297BBB22E12B3F3BF4AEE170CB37F84117869502E45B2679E30__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000hze8F1cfL38.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=2D783AA21590E2D7D87AEEF5E6B3688C31684FEB36FD9A22F1DEDA71715B6E5A198671A581BFC6E4B9B8A210ACCC15DB9E64CB460A6FD808__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003r1ijw0xDxir",
@@ -929,7 +929,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003r1ijw0xDxir",
       "duration": 245,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002uHhqM2paWJe.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003AnX6w0pFQwK.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=A44410B7AAB1DB7CAD0D7ED57A009ED0B2B21EFCA2955D8ECEE6D4FAD69FE2B10A3FF57BCD75E6FD82027F3109DEC535A49D953577FAE8F8__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003AnX6w0pFQwK.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=2402059F7F23AEF0175CA3D1F8F89B6F2F848A365558FC1AF242D49039C0E396EACE45A18EEAC39F6FC5AEAEE088A6E7EB1637625405D1F2__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003JJd7a3kd908",
@@ -941,7 +941,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003JJd7a3kd908",
       "duration": 302,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001fyfTp1AzDni.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M50000009arN45BswN.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1C3A554F269F9384C4EAFB317BDE0F503FE1599FC4B2EEF38DC6282E4DF979978DE5B920437B01224ACA2CD2A773A9D6823A4419BF63406C__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M50000009arN45BswN.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=74BB63FEFED5672CE799039028EBF8534854337D034980B929B2957490BE679C540A9B13C4DD540450ABE5DC21C4D7B2B2638B5F93C6E938__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003ROcSd2Nw0Do",
@@ -953,7 +953,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003ROcSd2Nw0Do",
       "duration": 222,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000eTkMS1HeJjB.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003ROcSd2Nw0Do.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=7DD32107A773B072A5090DA8D657498F99EED3CB86A0F96572364EE592401F6836E2574BDD512B2BFD3491FD6C20A4BA4CC9429FF50BD6EA__v2b9abcb5&uin=2238392592&src=M500002NRNGP0TaYMI.mp3&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003ROcSd2Nw0Do.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=9CE30672930C8247352D92EEBA628BCED95B92492BD58D2BED496A92B68CEF490C2973EFE70D2C4009508571F50FB44CA212B4E41B0AFF7F__v2b9aae5c&uin=2238392592&src=M500002NRNGP0TaYMI.mp3&redirect=1"
     },
     {
       "id": "qq-003tTV3f0hluoI",
@@ -965,7 +965,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003tTV3f0hluoI",
       "duration": 203,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000008Y98O2zB0S5.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002DzEvy00P7P3.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=77AD95AD363244305406D7D7E4D84EF0B790A4779160BEE5713742357E1AF80B28F81C63B2ECB5A38D4A39B11A657B0D1888205A88B32A1D__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002DzEvy00P7P3.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=0641E80C70CD6A809D548CBCD4BA0B370A7EEB17BB74822BA6839980230B08A17EB353B53177A24877358F8A397D10DE1416293D51479BF9__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001Nsa4X1GvTHc",
@@ -977,7 +977,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001Nsa4X1GvTHc",
       "duration": 210,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000007yJsI1DC5GW.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001Nsa4X1GvTHc.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=7181E8946DD7E3D7AD24600D0C52B97934EB5A048E61C2E4C473846F7BB7ECF24A44003D5C1688E4C553332341619239224D4AC5256570C5__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001Nsa4X1GvTHc.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=3255AFD9DD583B8E277D1B88DF541CDF402243956A4BA007221A072E11695E758F164A2295EB8D7359478C8542F9FC718B9FEDCF94CABEA7__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001e1WQu3wiE5C",
@@ -989,7 +989,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001e1WQu3wiE5C",
       "duration": 270,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004N0piM0n3kyj.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001Yfq5i07HHKg.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=DC6E26D2E3FFC619F8059AB581F0A1CB7BF42EF2383587D241F3B22CAB757725F306C4D58880F6116A473F4688AD6244C999BDB273A10160__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001Yfq5i07HHKg.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=D8883BC44D093320DC86365B4A6FEB4E0A6E5A7685A619E850EC4C6609A9F123AF3230A9423E1DF648795DEFAE0905C33C7032179364F9E7__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002sDc7m0ipQ4H",
@@ -1001,7 +1001,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002sDc7m0ipQ4H",
       "duration": 264,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000B84p73kwUPu.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002sDc7m0ipQ4H.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=0F59234FD50D5EE216BB9083652AED0886AF5B2B699CCFC69E86424FF44E91616257DBFA9BD880DC19BBE91837D69E380BC6AFBC3E1A0C67__v2b9abcb5&uin=2238392592&src=M500003IhOuk2rssPA.mp3&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002sDc7m0ipQ4H.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=248E684BB1AF637DEE9A780A50FE457CDFB385059EE05228CF2D54F18E8ED4BAE4918525947EA5002DE942EC8303547B3777E71E6DFA03E9__v2b9aae5c&uin=2238392592&src=M500003IhOuk2rssPA.mp3&redirect=1"
     },
     {
       "id": "qq-002IsYoV4f9a3g",
@@ -1013,7 +1013,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002IsYoV4f9a3g",
       "duration": 259,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000GHr773SppMX.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500002IsYoV4f9a3g.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D01F0A55EA993D83417A4515D6DD1681A79C4362E06F1B924A39DB2B9D21F2DEE316E13992D5C0108C8931E267DED056F0C6704AF140B0A9__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500002IsYoV4f9a3g.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=A965181D49E0E627522AEEBFE70BE9D79E7623FDD0733C0BEC28182B10BE715E5E3320D2C4BBB6F15D15E86F12C3366BF14D7CAAE6786A08__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-0045tUPL4N0huG",
@@ -1025,7 +1025,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/0045tUPL4N0huG",
       "duration": 253,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000024Nayf2wuQGL.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000ot7DB3q6MPY.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=2F969F4EF83A50C79F34F10E316A3EB75BCB43625CDA218FB00729B814A175F12F4D4E492C0FCF5368F42DB9D683455E8FFDE621F03C9CDA__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000ot7DB3q6MPY.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=886E3CF2B1E6AEFA90F3995F38A821278EE81E9D1874E4739701216ED84A59255C3E3315255B0B192532AA10AAFA260DCC7575128B7E197F__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000aSwfH08R6Mn",
@@ -1037,7 +1037,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000aSwfH08R6Mn",
       "duration": 233,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001RBXSr0Fv3mh.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000ISy5P4UcCyL.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=19D320C527D0F0350D0DF785D084B5F00E49F0BA3C624DDB4A75CFF13ADF8A93C694B9CD1EF5502D8A795DA91F0DBCA65E186E41DB40DEA2__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000ISy5P4UcCyL.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B08460E7CD6252E3D54CDA923726C7050FF7EFBCCABAE781DF9D443A3164B308AFEC8678FA28F07DB7FD7BDB5D531C3C99DC963148DD5BCD__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003wJze11ABhHl",
@@ -1049,7 +1049,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003wJze11ABhHl",
       "duration": 292,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003kMWUy2EinCC.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003wJze11ABhHl.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=F360C1C557FAC20A50FFAA58CB436BD91A5C1FA03DA92C5375527373726FEB0500CF4C468581BBC4778589F545435D608EA436E51E82A86F__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003wJze11ABhHl.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=966BF62A5F2B915A01FD1DF7C585D9953F927BA1E9C9DC46C68ACA5B9F7927FD29E01BC5958CF4D533DAFCDD30BFCB171D230D542B9FCBE2__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001jdk6Z0gTZCX",
@@ -1061,7 +1061,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001jdk6Z0gTZCX",
       "duration": 254,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000037yfUI4Uc5lv.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001jdk6Z0gTZCX.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=1A5D3060BBE72523A356F1754E1266434CBCCF8C444D29AA2972FF3710B6D7AD40C529549BB95DA5808EC754AC8A81E7029E43CFCEFBEECC__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001jdk6Z0gTZCX.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B6E662D8D21DB572C7E743D9007912876076FA2AF61B3410E9E8330131494A10A55C52B21CF46E4456B0A5DEEFB038F16FC626603079F8BD__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002helMp0gh98X",
@@ -1073,7 +1073,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002helMp0gh98X",
       "duration": 183,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002SVxK44dNy7c.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000zwVcj0jiz9g.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=60FB8EEC1DFBA87ABA2EBD5718CB2E11FD3E078969A07C61B669B44A3F4C72DF868824C78F0775762631D1357595D3AFED2E75F6CBD787F0__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000zwVcj0jiz9g.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=F3E615AFF7589169EAEDB3120C03181E2BB949FA8D7DACD2D3BA1712827998B798B05B3BF81660A458EE31556BD5EEE4A9BC9BE3974151A4__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002R32LQ2u9c4z",
@@ -1085,7 +1085,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002R32LQ2u9c4z",
       "duration": 235,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000004Zn80N2FT8Gn.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001wAJCJ0A8bvr.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=0B7E50575159E4FB1FCD2F03C97FBABA8DFA6639D188BEC035FB6D46AE8FFF502D24CE98B4586037FB36BF00162852CE581B6E4F2447B952__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001wAJCJ0A8bvr.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=73271E1F482C30891621AFD0A74C9106DFF414F3C4596D0B62B22F92468320580D0B4B418C9946A3A52BE8CF79D3C72CD5CCDF4466F5C356__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001PKm3k01STYj",
@@ -1097,7 +1097,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001PKm3k01STYj",
       "duration": 226,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002PEuQ41TFYjF.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001PKm3k01STYj.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=CCFD7017B6301CF2EF4C43279E21A467432EC854DAE0B49D70BDACE7FF5AE055122670512DB1E2BA3C96750BDD8060A9C91628CDDF7AFD50__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001PKm3k01STYj.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=F257AEA51F0B90907EC8B992AF305AFAD702273C61181BBFDCBDC880C68C06B9307E5B9FD17CE65FEEED5EFE1BFE6EFEE69E7F74BCCFB27F__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003IjD3G3xCgJv",
@@ -1109,7 +1109,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003IjD3G3xCgJv",
       "duration": 343,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000024RXz94OSKCa.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003MIzAj4K1AWq.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=64D791178266DCAE8E05010A684409DD9AF02C32D7262471DA85A7CFBECDFF304C6F6B4087813E6289AC2CF5C93A4D22DA31D28E8143C630__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003MIzAj4K1AWq.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B4D96F07402FC8868D8D9D864D7F25F0D8278EB8D4E204FCEC568D7EEAA751ECEEB63D78F6A17C4F7146A3B5DF513EB2086A2BEDD03C27AA__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004DiVWg09UKQx",
@@ -1121,7 +1121,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004DiVWg09UKQx",
       "duration": 403,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000eQZ1q4g6AsF.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000ythTK3ulMQc.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=C19FB6C7F38D5ADAD3189A6CACDB04B91BD2C3508CF957642D0C372C539F28DB99BBF28B1A5027A0E3AE247FBC34D1E3F3D40419ED4F00FC__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000ythTK3ulMQc.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=91F4B80C8AF69D242EBC730114DE2989077DAC92EF058B8F92CAAC7D92ACDAA3AC7C338C884311FDF1AE72772A7DDE76F12787232D9146E9__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-002b4LF810mHRC",
@@ -1133,7 +1133,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/002b4LF810mHRC",
       "duration": 230,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000003W5t102sjVNj.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003zdD6i1KQgCy.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=419C2DF16DD823E50E740181D47F246E26F3DDA5B3884D2B587BD1D20C2AF9F7A0A2C859030FFFABC7194288EDC70DDAAC4CEAA16245EF67__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003zdD6i1KQgCy.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B094B34092387ECC7E8B6E7F0F1384E158B976217936A987899C39BC7F7EB2C3362C3A6C5845C3DD9755724F1F61C306A0200EF0F91D6C90__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001Cnurq0Oe2cM",
@@ -1145,7 +1145,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001Cnurq0Oe2cM",
       "duration": 215,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000001OFJ154OfZuW.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500001ocSzZ2tyHce.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=D687B4F00BE6D68E7F052137EDCAF0E92B0955DCEC160E275C1802D9EB79BF2F62BC04D64B907EC7CA7AE9EFC6BC73239295E6DA5EFCD6FB__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500001ocSzZ2tyHce.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=AA64062ED7003D34AD2B69A20FF37D76D7F6A81E7F481501053620AC84C89D3DC4FDC156B609CDAC68365B37AF4753B4DC1750DD50990EAA__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003LmAh80F6QNJ",
@@ -1157,7 +1157,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003LmAh80F6QNJ",
       "duration": 155,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000023josc0K2I6i.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003LmAh80F6QNJ.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=4EF19B823C73436FEA1243E25FB82055A4868744D9B99E3502A7B81667E3A5AFDC8015256C60A3FEAAAADF58265122D7205195791F504E81__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003LmAh80F6QNJ.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=491D6BD4503F92D5BF6352E43FB9D9258DEEFAE6382F1788CCDEDD68CEC7857B9A94510BFD8FE07500C298B2492910EFEC297A50B23832E3__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-004AxZur0wQjFR",
@@ -1169,7 +1169,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/004AxZur0wQjFR",
       "duration": 298,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000033R2xQ2I0Uyf.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500003RGAIg3aNQmD.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=7CD0EAACA8A10BF054BCBBC56A77FBECEE00AC4FCA385C549ADAD14014C06EB40441352107637CAA9F9F4F5C6E829AAEFA4B658230C66B38__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500003RGAIg3aNQmD.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=B84EE6B0AB428E0C5BD9C88944E48654E3B46CA0502D0080160004174D806E2D3046F21DBB62F21A3B32FB57D2B4A66949CE11117569C65A__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-000WQ4pA40LMWN",
@@ -1181,7 +1181,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/000WQ4pA40LMWN",
       "duration": 214,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000000UuFDA0ukgW6.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500004XHjVj0H0qBe.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=6DE1DF10053FCC725553019354E66A0391E6B06380984CF1A8DB822D71F96F0707E71F15F62B3A66A036D3DE7FE342065E4FCD9DD8A788FF__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500004XHjVj0H0qBe.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=4682F8ACDB591C458FF4AEDF48E1C2470E530CD217B2ABC771182F54AAD6BF2DB35BB6B22C5BEDC7A704CD144ECB35D154BEF53424AD7E97__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-001fpbwS2TUTjV",
@@ -1193,7 +1193,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/001fpbwS2TUTjV",
       "duration": 251,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000002VeS6r4L5fLZ.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500000ky4wc42VVij.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=67EDB058DEEA32B24722EBF8C01F0CBFE9F0B417C1AEFF38962689F3DE30FADD6776A4922F0F9AFA97B2495E85D39F934621AEBDE2EFD5AD__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500000ky4wc42VVij.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=D8AE2143BD0E72AF4CD50CDC0805FA54DD382E5A2241B00A86229FDA49965D33D29DD562085D549E96DEF71358502DEA15C601D1A8285660__v2b9aae5c&uin=2238392592&redirect=1"
     },
     {
       "id": "qq-003haM671NOJMi",
@@ -1205,7 +1205,7 @@
       "pageUrl": "https://y.qq.com/n/ryqq/songDetail/003haM671NOJMi",
       "duration": 270,
       "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M0000030dGb3313InV.jpg",
-      "audio": "https://isure.stream.qqmusic.qq.com/M500004ChJvv11aMqr.mp3?guid=69af232583614bd3b92c591467d725b1&vkey=E540E4D9047CE013E5ED17852E5A8ECFA4C16368E74BCF658FC958B0AF7B048CFAB8438D8653D910559B223E5B399855C7FD3B627D3D164E__v2b9abcb5&uin=2238392592&redirect=1"
+      "audio": "https://isure.stream.qqmusic.qq.com/M500004ChJvv11aMqr.mp3?guid=ddbe96099bbd42e5995ce2235335e0f4&vkey=56868031BDBAE6DA1A8858E9F71CC75070EB93A7684F06A4A37942C56606EB7A76C1EF9039FF6AF92ADF418A9712BCCCB27CF2076E197938__v2b9aae5c&uin=2238392592&redirect=1"
     }
   ]
 }
