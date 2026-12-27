@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { SITE_BASE_PATH, SITE_MUSIC, type MusicTrack } from '@/config/site';
 
 import { mergeMusicTracks } from './merge-tracks';
+import { stripLrcTags } from './lyrics';
 
 const STORAGE_KEY = 'site-music-index';
 const MODE_KEY = 'site-music-mode';
@@ -98,28 +99,6 @@ type CachedLyrics = {
   lines: readonly LyricLine[];
   status: Extract<LyricsStatus, 'ready' | 'empty' | 'unsupported'>;
 };
-
-/** 去掉 LRC 行内的 [..] 时间/元数据标签和增强歌词的 <..> 逐字标签 */
-function stripLrcTags(line: string): string {
-  const withoutWordTags = line.replace(/<[^>]*>/g, '');
-  let result = '';
-  let cursor = 0;
-  while (cursor < withoutWordTags.length) {
-    const open = withoutWordTags.indexOf('[', cursor);
-    if (open < 0) {
-      result += withoutWordTags.slice(cursor);
-      break;
-    }
-    const close = withoutWordTags.indexOf(']', open + 1);
-    if (close < 0) {
-      result += withoutWordTags.slice(cursor);
-      break;
-    }
-    result += withoutWordTags.slice(cursor, open);
-    cursor = close + 1;
-  }
-  return result;
-}
 
 function parseLrc(lrc: string): LyricLine[] {
   const lines: LyricLine[] = [];
