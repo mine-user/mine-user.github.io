@@ -39,5 +39,5 @@ export const SITE_COPYRIGHT_START = 2016;
 /** 社交链接，留空时对应入口不跳转 */
 export const SITE_SOCIAL_LINKS = {
   blog: '',
-  github: '',
+  github: 'https://github.com/mine-user',
 } as const;
