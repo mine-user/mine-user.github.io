@@ -1,4 +1,3 @@
-
 /**
  * PWA / Service Worker 配置：路径、主题色、注册行为、生命周期与 SW CSP 白名单。
  * SW 源码由 esbuild 单独编译，只能通过相对路径引用本文件——这里必须保持
@@ -28,13 +27,12 @@ export const SITE_PWA = {
   /**
    * 文档请求离线且无缓存时的兜底页。路由目录为 src/app/offline-fallback.html，
    * Next 按段名输出到 /offline-fallback.html；预缓存与 fallback 使用带尾斜杠的
-   * 规范地址（见 service-worker/[path]/route.ts 与 sw.ts），避免 404 或 301 重定向。
+   * 规范地址（见 service-worker/[path]/route.ts 与 sw.ts）。
    */
   offlineUrl: '/offline-fallback.html',
   /**
    * 迁移期要注销的旧 SW 路径（按时间顺序：手写 sw.js、上一版 Serwist 目录、
-   * 静态导出误注册的 route 地址）与旧手写缓存前缀。改名后旧地址不再提供
-   * 脚本（或已被新地址取代），残留 registration 必须清掉，否则浏览器仍会
+   * 静态导出误注册的 route 地址）。残留 registration 必须清掉，否则浏览器仍会
    * 尝试更新它并报 404 / scope 错误。注意：/sw.js 是静态导出版的正式注册
    * 地址（staticExportSwUrl），不能出现在清理清单里，否则每次页面加载都会
    * 把刚注册的 SW 注销掉；只清理历史遗留路径。
@@ -57,12 +55,17 @@ export const SITE_PWA = {
    * 避免两处手写重复导致漂移。按用途分档：
    *  - script / frame：页面加载 <script> 与 iframe 需要的来源；
    *  - connectShared：页面与 SW 都要 fetch 的来源；
-   *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）。
+   *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）；
+   *  - imageSrc：音乐封面等图片资源的显式来源。
+   *
+   * image-src 仍保留 https: 兜底，以兼容后续新增的外部封面图床；
+   * 显式条目用于记录当前已确认的 QQ 音乐封面来源，并不改变现有加载行为。
    */
   csp: {
     script: [],
     frame: [],
     connectShared: [],
     connectSwOnly: [],
+    imageSrc: ['https://y.gtimg.cn'],
   },
 } as const;
