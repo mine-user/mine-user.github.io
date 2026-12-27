@@ -145,6 +145,28 @@ export const SitePreloader = () => {
       <style>
         {'@keyframes site-preloader-failsafe{to{opacity:0;visibility:hidden}}#site-preloader{animation:site-preloader-failsafe 0s linear 12s forwards}'}
       </style>
+      <style>
+        {`
+          .site-preloader__center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+          }
+          html.ios-standalone .site-preloader__center {
+            display: block;
+            padding: 0;
+          }
+          html.ios-standalone .site-preloader__spinner {
+            position: absolute;
+            left: 50%;
+            top: calc(var(--preload-center, 50%) + var(--safe-top));
+            transform: translate(-50%, -50%);
+          }
+        `}
+      </style>
       <div
         id="site-preloader"
         role="status"
@@ -165,34 +187,31 @@ export const SitePreloader = () => {
         )}
       >
         {/* 加载圈是功能性的进度反馈，不随 reduced-motion 停转；冻结的圈会让人以为卡住了。
-            定位层只负责居中、svg 只负责自转，两个 transform 分开，rotate 才不会覆盖 translate。
-            top 取 --preload-center（iOS 主屏下由 app-height.js 在首帧用屏幕高度锁死）而不是 50%：
-            冷启动时视口高度会连续变化，按容器百分比居中会让圈跟着上下跳；
-            safe-top 的补偿是抵消遮罩向上扩出去的那一段，使圈仍落在屏幕中线。 */}
-        <div
-          aria-hidden="true"
-          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ top: 'calc(var(--preload-center, 50%) + var(--safe-top))' }}
-        >
-          <svg
-            // iOS 上细线 SVG 逐帧重绘会发颤，提到合成层后整块旋转
-            style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
-            className="size-12 animate-spin"
-            viewBox="0 0 50 50"
-            aria-hidden="true"
-          >
-            <circle cx="25" cy="25" r="20" fill="none" strokeWidth="2.5" className="stroke-white/10" />
-            <circle
-              cx="25"
-              cy="25"
-              r="20"
-              fill="none"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray="30 96"
-              className="stroke-brand"
-            />
-          </svg>
+            普通浏览器用安全区内的 flex 内容盒居中，避免遮罩为铺满安全区而外扩后，
+            仍按整个遮罩高度计算 50% 导致偏移；iOS 主屏冷启动则继续使用
+            app-height.js 写入的物理屏幕高度锚点。 */}
+        <div className="site-preloader__center" aria-hidden="true">
+          <div className="site-preloader__spinner">
+            <svg
+              // iOS 上细线 SVG 逐帧重绘会发颤，提到合成层后整块旋转
+              style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}
+              className="size-12 animate-spin"
+              viewBox="0 0 50 50"
+              aria-hidden="true"
+            >
+              <circle cx="25" cy="25" r="20" fill="none" strokeWidth="2.5" className="stroke-white/10" />
+              <circle
+                cx="25"
+                cy="25"
+                r="20"
+                fill="none"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray="30 96"
+                className="stroke-brand"
+              />
+            </svg>
+          </div>
         </div>
         <span className="sr-only">正在加载</span>
       </div>
