@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from 'next';
 
 import {
   SITE_APPLE_SPLASH_SCREENS,
-  getAppleSplashMediaQueries,
-  getLargestAppleSplashScreen,
   SITE_AUTHOR_NAME,
   SITE_DESCRIPTION,
   SITE_JOB_TITLE,
@@ -32,27 +30,6 @@ const socialImageBase = {
 } as const;
 
 const siteImageUrl = `${SITE_URL}${SITE_ICON_192_PATH}`;
-
-const appleSplashImages = SITE_APPLE_SPLASH_SCREENS.map((screen) => {
-  const url = splashImagePath(screen.width * screen.ratio, screen.height * screen.ratio);
-  const mediaQueries = getAppleSplashMediaQueries(screen);
-
-  return { url, ...mediaQueries };
-});
-
-const appleSplashFallbacks = (['portrait', 'landscape'] as const).map((orientation) => {
-  const screen = getLargestAppleSplashScreen(orientation);
-  return {
-    url: splashImagePath(screen.width * screen.ratio, screen.height * screen.ratio),
-    media: `(orientation: ${orientation})`,
-  };
-});
-
-/**
- * 无 media 的通用启动图放在所有媒体查询之后。iOS 27 安装态若把方向、高度或
- * 像素比查询整体判为不匹配，仍至少使用同色系品牌图，而不是系统白屏。
- */
-const appleSplashUniversalUrl = appleSplashFallbacks[0].url;
 
 /**
  * QQ 分享抓取用的 Microdata 标记。
@@ -154,15 +131,17 @@ export const siteMetadata: Metadata = {
     capable: true,
     title: SITE_AUTHOR_NAME,
     statusBarStyle: 'black-translucent',
-    // 精确查询、iOS 26/27 无高度查询、无方向宽度/像素比查询、方向兜底、
-    // 无 media 通用图依次排列；同一图片只做一次构建期映射。
-    startupImage: [
-      ...appleSplashImages.map(({ url, exact }) => ({ url, media: exact })),
-      ...appleSplashImages.map(({ url, compatible }) => ({ url, media: compatible })),
-      ...appleSplashImages.map(({ url, widthRatio }) => ({ url, media: widthRatio })),
-      ...appleSplashFallbacks,
-      appleSplashUniversalUrl,
-    ],
+    startupImage: SITE_APPLE_SPLASH_SCREENS.map(({ width, height, ratio, ...screen }) => ({
+      // 启动图随源码进入构建产物，URL 带内容哈希，由 splashImagePath 统一取值。
+      url: splashImagePath(width * ratio, height * ratio),
+      media: [
+        'orientation' in screen ? `(orientation: ${screen.orientation})` : null,
+        `(device-width: ${width}px)`,
+        `(-webkit-device-pixel-ratio: ${ratio})`,
+      ]
+        .filter(Boolean)
+        .join(' and '),
+    })),
   },
   other: {
     // iOS 18 起采用标准属性，旧版系统仍读取 apple- 前缀。
