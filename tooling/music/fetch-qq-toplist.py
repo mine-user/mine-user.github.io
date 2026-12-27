@@ -31,10 +31,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
-from qqmusic_api import Client, Credential, CredentialRefreshError, Platform
+from qqmusic_api import (
+    Client,
+    Credential,
+    CredentialExpiredError,
+    CredentialRefreshError,
+    Platform,
+)
 from qqmusic_api.modules.song import SongFileInfo, SongFileType
 
 QQ_CDN_BASE = "https://isure.stream.qqmusic.qq.com/"
+# SDK 将这些码映射为登录态失效；刷新接口会包装成 CredentialRefreshError。
+QQ_AUTH_EXPIRED_CODES = {1000, 104400, 104401}
 QQ_SONG_PAGE = "https://y.qq.com/n/ryqq/songDetail/{mid}"
 DEFAULT_TOP_ID = 26
 DEFAULT_LIMIT = 100
@@ -205,6 +213,13 @@ async def ensure_fresh_credential(
     try:
         refreshed = await client.login.refresh_credential(credential)
     except CredentialRefreshError as exc:
+        if exc.code in QQ_AUTH_EXPIRED_CODES:
+            raise RuntimeError(
+                "QQ 服务端判定登录态已失效（code="
+                f"{exc.code}）；本地 musickey 有效期不能证明 refresh_token 仍可用，"
+                "请重新扫码登录并更新 QQ_MUSIC_CREDENTIAL"
+            ) from exc
+
         # 临近过期但仍可用时，刷新接口偶发失败不应阻塞本轮快照；
         # 若已经过期，则必须让工作流失败，避免提交无效音频地址。
         if expires_at is not None and remaining is not None and remaining > 0:
@@ -537,6 +552,14 @@ def main() -> int:
     args = parse_args()
     try:
         return asyncio.run(main_async(args))
+    except CredentialExpiredError as exc:
+        print(
+            "[qq-music] 失败：QQ 登录凭证已被服务端拒绝，"
+            "请重新扫码登录并更新 QQ_MUSIC_CREDENTIAL",
+            file=sys.stderr,
+        )
+        print(f"[qq-music] 原始错误：{exc}", file=sys.stderr)
+        return 1
     except Exception as exc:  # noqa: BLE001 - 工作流需要看到明确失败原因
         print(f"[qq-music] 失败：{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
