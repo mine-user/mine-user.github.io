@@ -10,7 +10,11 @@ bun run music:import
 
 QQ 音乐热歌榜是另一个音源：GitHub Actions 每次运行随机选择一个热门榜单，抓取最多 100 首可播放歌曲，解析短期 CDN 地址，并把静态快照提交到 `music-source/qq-playlist.json`；同时把 QQ 歌词和元数据按曲目目录写入 `music-source/qq/`。`music:import` 会把快照复制到 `public/music/qq-playlist.json`，把歌词复制到 `public/music/lyrics/` 并生成统一的 `lyrics.json`，播放器按曲目 ID 合并本地清单和 QQ 曲目；同 ID 时本地音频、封面和元数据优先，QQ 字段作为兜底，QQ 音频失效时自动切到下一首。
 
-> `public/music/` 整体是生成目录并已加入 `.gitignore`；QQ 快照的源文件 `music-source/qq-playlist.json` 随仓库提交，构建时再复制到静态产物。`bun run dev` / `bun run build` 执行前会自动运行 `music:import`，也可以手动执行 `bun run music:import`。
+Jamendo 是另一个无需用户 Cookie 的官方音源：Actions 使用 `JAMENDO_CLIENT_ID` 调用 Jamendo Tracks API，拉取允许流媒体播放的曲目，并把静态快照提交到 `music-source/jamendo-playlist.json`。`music:import` 会复制到 `public/music/jamendo-playlist.json`，播放器按 `jamendo-<track-id>` 合并；Jamendo 曲目保留作者、官方详情页、许可名称和许可链接，不会下载或缓存音频文件。
+
+Jamendo 主要是独立音乐和按 CC/商业许可发布的曲目，不是华语热歌榜的等价替代。需要启用时，在仓库 Variables 中设置 `JAMENDO_ENABLED=true`，并在 Secrets 中配置 `JAMENDO_CLIENT_ID`；可选 `JAMENDO_LIMIT`、`JAMENDO_TAGS` 和 `JAMENDO_LANG`。
+
+> `public/music/` 整体是生成目录并已加入 `.gitignore`；QQ/Jamendo 快照的源文件随仓库提交，构建时再复制到静态产物。`bun run dev` / `bun run build` 执行前会自动运行 `music:import`，也可以手动执行 `bun run music:import`。
 
 ## 目录约定：每首歌一个子文件夹
 

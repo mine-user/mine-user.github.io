@@ -21,7 +21,8 @@
  * 产物（public/music/）：
  *   playlist.json  本地曲目清单（MusicTrack[]，路径相对 /music/）
  *   lyrics.json    歌词映射（id -> LRC 文本，包含本地与 QQ 曲目）
- *   qq-playlist.json  从 music-source/qq-playlist.json 同步的 QQ 静态快照
+ *   qq-playlist.json     从 music-source/qq-playlist.json 同步的 QQ 静态快照
+ *   jamendo-playlist.json 从 music-source/jamendo-playlist.json 同步的 Jamendo 快照
  *   audio/ covers/ lyrics/  复制后的资源文件
  */
 import { access, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -34,6 +35,7 @@ const AUDIO_DIR = path.join(OUT_DIR, 'audio');
 const COVER_DIR = path.join(OUT_DIR, 'covers');
 const LYRIC_DIR = path.join(OUT_DIR, 'lyrics');
 const QQ_PLAYLIST_FILE = 'qq-playlist.json';
+const JAMENDO_PLAYLIST_FILE = 'jamendo-playlist.json';
 const QQ_SOURCE_DIRNAME = 'qq';
 const QQ_SOURCE_DIR = path.join(SOURCE_DIR, QQ_SOURCE_DIRNAME);
 
@@ -88,14 +90,22 @@ async function ensureDirs(): Promise<void> {
   await Promise.all([AUDIO_DIR, COVER_DIR, LYRIC_DIR].map((dir) => mkdir(dir, { recursive: true })));
 }
 
-/** QQ 快照的源文件由 Actions 生成在 music-source/，构建时复制到静态产物目录。 */
-async function syncQqPlaylist(): Promise<void> {
-  const source = path.join(SOURCE_DIR, QQ_PLAYLIST_FILE);
+/** 第三方音源快照由 Actions 生成在 music-source/，构建时复制到静态产物目录。 */
+async function syncSnapshot(filename: string, label: string): Promise<void> {
+  const source = path.join(SOURCE_DIR, filename);
   if (!(await exists(source))) return;
 
   await ensureDirs();
-  await copyFile(source, path.join(OUT_DIR, QQ_PLAYLIST_FILE));
-  console.log(`[music-import] 已同步 QQ 快照：${QQ_PLAYLIST_FILE}`);
+  await copyFile(source, path.join(OUT_DIR, filename));
+  console.log(`[music-import] 已同步 ${label} 快照：${filename}`);
+}
+
+async function syncQqPlaylist(): Promise<void> {
+  await syncSnapshot(QQ_PLAYLIST_FILE, 'QQ');
+}
+
+async function syncJamendoPlaylist(): Promise<void> {
+  await syncSnapshot(JAMENDO_PLAYLIST_FILE, 'Jamendo');
 }
 
 /**
@@ -328,6 +338,7 @@ async function main(): Promise<void> {
       await importFrom(sourceDir);
       await importQqAssets();
       await syncQqPlaylist();
+      await syncJamendoPlaylist();
     } else {
       console.log(`[music-import] 未找到导入目录 ${sourceDir}，仅扫描 public/music 生成清单`);
     }

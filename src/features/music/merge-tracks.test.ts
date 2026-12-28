@@ -83,3 +83,56 @@ test('同 ID 重复条目不会产生多条播放记录', () => {
   expect(result).toHaveLength(1);
   expect(result[0]?.audio).toBe(qqTrack.audio);
 });
+
+test('Jamendo 曲目作为独立音源保留许可信息', () => {
+  const jamendoTrack: MusicTrack = {
+    id: 'jamendo-123',
+    title: 'Independent Song',
+    artist: 'Artist',
+    album: 'Album',
+    audio: 'https://audio.jamendo.example/track.mp3',
+    cover: 'https://cover.jamendo.example/track.jpg',
+    pageUrl: 'https://www.jamendo.com/track/123',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    licenseName: 'CC BY-NC-SA 4.0',
+    duration: 180,
+    source: 'jamendo',
+  };
+
+  const result = mergeMusicTracks([], [], [jamendoTrack]);
+
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject(jamendoTrack);
+});
+
+test('本地或 QQ 同 ID 曲目优先，Jamendo 只补齐缺失字段', () => {
+  const localTrack: MusicTrack = {
+    id: 'jamendo-123',
+    title: '本地歌名',
+    audio: '/music/audio/local.mp3',
+    source: 'local',
+  };
+  const jamendoTrack: MusicTrack = {
+    id: 'jamendo-123',
+    title: 'Jamendo 歌名',
+    artist: 'Jamendo Artist',
+    audio: 'https://audio.jamendo.example/track.mp3',
+    pageUrl: 'https://www.jamendo.com/track/123',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    licenseName: 'CC BY 4.0',
+    source: 'jamendo',
+  };
+
+  const result = mergeMusicTracks([localTrack], [], [jamendoTrack]);
+
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({
+    id: 'jamendo-123',
+    title: '本地歌名',
+    audio: '/music/audio/local.mp3',
+    artist: 'Jamendo Artist',
+    pageUrl: 'https://www.jamendo.com/track/123',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    source: 'local',
+  });
+});

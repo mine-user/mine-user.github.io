@@ -358,11 +358,12 @@ export const MusicPlayer: React.FC = () => {
           return res.json();
         };
 
-        // 本地曲库由 import-local.ts 生成；QQ 榜单由 Actions 定时生成并提交。
-        // 快照缺失或过期时允许失败，只保留本地曲库。
-        const [localResult, qqResult] = await Promise.allSettled([
+        // 本地曲库由 import-local.ts 生成；QQ/Jamendo 快照由 Actions 生成并提交。
+        // 快照缺失或过期时允许失败，只保留已成功加载的音源。
+        const [localResult, qqResult, jamendoResult] = await Promise.allSettled([
           fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.playlistFile}`),
           fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.qqPlaylistFile}`),
+          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.jamendoPlaylistFile}`),
         ]);
 
         if (cancelled) return;
@@ -380,8 +381,15 @@ export const MusicPlayer: React.FC = () => {
                 .map(normalizeMusicTrack)
             : [];
 
-        // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ 字段用于兜底。
-        const list = mergeMusicTracks(localTracks, qqTracks);
+        const jamendoTracks =
+          jamendoResult.status === 'fulfilled'
+            ? readTrackArray(jamendoResult.value)
+                .filter(isMusicTrack)
+                .map(normalizeMusicTrack)
+            : [];
+
+        // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ/Jamendo 字段用于兜底。
+        const list = mergeMusicTracks(localTracks, qqTracks, jamendoTracks);
         if (list.length === 0) throw new Error('empty playlist');
 
         setTracks(list);
@@ -846,9 +854,31 @@ export const MusicPlayer: React.FC = () => {
             <p className="truncate text-xs font-semibold text-[color:var(--accent-ink-strong)]">
               {current.title}
             </p>
-            <p className="mt-0.5 truncate text-[10px] text-white/45">
-              {current.artist || '未知歌手'}
-            </p>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-white/45">
+              {current.pageUrl ? (
+                <a
+                  href={current.pageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 truncate transition-colors hover:text-white/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--accent-ink)]"
+                >
+                  {current.artist || '未知歌手'}
+                </a>
+              ) : (
+                <span className="min-w-0 truncate">{current.artist || '未知歌手'}</span>
+              )}
+              {current.licenseUrl ? (
+                <a
+                  href={current.licenseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={current.licenseName || '查看曲目许可'}
+                  className="shrink-0 underline decoration-dotted underline-offset-2 transition-colors hover:text-white/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--accent-ink)]"
+                >
+                  {current.licenseName || '许可'}
+                </a>
+              ) : null}
+            </div>
           </div>
           <div
             ref={lyricsRef}
@@ -969,6 +999,11 @@ export const MusicPlayer: React.FC = () => {
                         {track.source === 'qq' ? (
                           <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
                             QQ
+                          </span>
+                        ) : null}
+                        {track.source === 'jamendo' ? (
+                          <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
+                            JM
                           </span>
                         ) : null}
                       </span>
