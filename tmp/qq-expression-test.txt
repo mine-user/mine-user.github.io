@@ -1,0 +1,1 @@
+client-id: ${{ secrets.QQ_MUSIC_CLIENT_ID }}
