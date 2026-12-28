@@ -62,6 +62,7 @@
 | `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
 | `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
 | `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
+| `qq-credential-health.yml`（QQ 凭证巡检） | Repository Secrets | `QQ_MUSIC_CREDENTIAL`、`QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | 每日北京时间 03:23 强制验证一次 `refresh_token` 续期链路；只检查/更新凭证，不抓取榜单或提交快照。刷新后的凭证仍由 GitHub App 令牌写回。旧 Cookie 没有 `refresh_token` 时巡检会明确失败 |
 | `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用。工作流还复用 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY` 生成提交令牌 |
 | `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照，默认北京时间每日 00:00（UTC 前一天 16:00）运行；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
 

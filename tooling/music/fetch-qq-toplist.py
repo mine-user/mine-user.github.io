@@ -106,6 +106,11 @@ def parse_args() -> argparse.Namespace:
         default=os.getenv("QQ_ROTATE_TOP", "true").strip().lower() != "false",
         help="每次运行随机重新选择榜单；使用 --no-rotate-top 时沿用快照中的榜单",
     )
+    parser.add_argument(
+        "--check-credential",
+        action="store_true",
+        help="只验证并续期 QQ 凭证，不抓取榜单、歌词或写入快照",
+    )
     args = parser.parse_args()
     if args.limit < 1 or args.limit > 100:
         parser.error("--limit 必须在 1 到 100 之间")
@@ -191,6 +196,7 @@ async def ensure_fresh_credential(
     *,
     force: bool,
     threshold_seconds: int,
+    strict_refresh: bool = False,
 ) -> tuple[Credential, bool, int | None]:
     expires_at = credential_expires_at(credential)
     remaining = None if expires_at is None else expires_at - int(time.time())
@@ -204,6 +210,11 @@ async def ensure_fresh_credential(
         return credential, False, expires_at
 
     if not credential.refresh_token:
+        if strict_refresh:
+            raise RuntimeError(
+                "QQ 凭证没有 refresh_token，无法验证自动续期；"
+                "请重新扫码登录并更新 QQ_MUSIC_CREDENTIAL"
+            )
         if expires_at is not None and remaining is not None and remaining > 0:
             print("[qq-music] 凭证即将过期，但未配置 refresh_token；本次继续使用旧凭证")
             return credential, False, expires_at
@@ -220,9 +231,9 @@ async def ensure_fresh_credential(
                 "请重新扫码登录并更新 QQ_MUSIC_CREDENTIAL"
             ) from exc
 
-        # 临近过期但仍可用时，刷新接口偶发失败不应阻塞本轮快照；
-        # 若已经过期，则必须让工作流失败，避免提交无效音频地址。
-        if expires_at is not None and remaining is not None and remaining > 0:
+        # 快照任务在临近过期且旧凭证仍可用时允许刷新接口偶发失败；
+        # 独立健康检查的目的就是验证刷新链路，因此不能降级为旧凭证有效。
+        if not strict_refresh and expires_at is not None and remaining is not None and remaining > 0:
             print(f"[qq-music] 刷新失败但旧凭证仍有效：{exc.code or 'unknown'}")
             return credential, False, expires_at
         raise RuntimeError(f"QQ 凭证刷新失败：{exc}") from exc
@@ -502,7 +513,12 @@ async def main_async(args: argparse.Namespace) -> int:
             credential,
             force=args.force_refresh,
             threshold_seconds=args.refresh_threshold,
+            strict_refresh=args.check_credential,
         )
+
+    write_github_output("credential_refreshable", "true" if refreshable else "false")
+    if expires_at is not None:
+        write_github_output("credential_expires_at", str(expires_at))
 
     if changed and args.credential_output:
         credential_path = Path(args.credential_output)
@@ -512,6 +528,13 @@ async def main_async(args: argparse.Namespace) -> int:
             encoding="utf-8",
         )
         write_github_output("credential_changed", "true")
+
+    if args.check_credential:
+        if changed:
+            print("[qq-music] 凭证健康检查通过：refresh_token 已成功续期")
+        else:
+            print("[qq-music] 凭证健康检查通过：当前凭证可继续使用")
+        return 0
 
     lyrics_dir = Path(args.lyrics_dir)
 
