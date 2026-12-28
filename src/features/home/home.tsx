@@ -23,16 +23,16 @@ const getPreloadSkipSnapshot = () => document.documentElement.classList.contains
 const getPreloadSkipServerSnapshot = () => false;
 
 const loadMotionFeatures = () => import('@/components/ui/motion-features').then((module) => module.default);
-const ContactDialog = lazy(() =>
+const loadContactDialog = () =>
   import('@/features/contact/contact-dialog').then(({ ContactDialog: Component }) => ({
     default: Component,
-  })),
-);
-const DonateDialog = lazy(() =>
+  }));
+const loadDonateDialog = () =>
   import('@/features/donate/donate-dialog').then(({ DonateDialog: Component }) => ({
     default: Component,
-  })),
-);
+  }));
+const ContactDialog = lazy(loadContactDialog);
+const DonateDialog = lazy(loadDonateDialog);
 
 const Home: React.FC = () => {
   const preloadSkip = useSyncExternalStore(
@@ -51,6 +51,35 @@ const Home: React.FC = () => {
   // 这里保留标记，供其它模块判断页面主体是否已就绪。
   useEffect(() => {
     markSiteContentReady();
+  }, []);
+
+  // 弹窗是点击后才动态加载的独立 chunk；首屏空闲时提前取模块，
+  // 避免用户点击后再等网络和 React Hook Form/Zod 初始化。
+  useEffect(() => {
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (connection?.saveData) return;
+
+    let cancelled = false;
+    const prefetch = () => {
+      if (cancelled) return;
+      void loadContactDialog();
+      void loadDonateDialog();
+    };
+
+    const idleId =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(prefetch, { timeout: 3000 })
+        : undefined;
+    const timer =
+      idleId === undefined ? window.setTimeout(prefetch, 1500) : undefined;
+
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, []);
 
   return (
