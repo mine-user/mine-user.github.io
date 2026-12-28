@@ -70,11 +70,12 @@ const AvatarCore: React.FC<IAvatarCoreProps> = ({ event$, ...rest }) => {
       event$?.emit(AvatarEvent.CONTEXT_RESTORED);
     };
 
-    // 页面不可见时暂停渲染：后台标签页仍持续跑每帧绘制会占住 GPU，
-    // 在 GPU 重置 / 休眠唤醒时更容易触发 "WebGL context was lost"。
+    // 页面不可见或弹窗盖住首屏时暂停渲染：后台标签页 / 弹窗期间继续跑
+    // WebGL 每帧绘制只会占 GPU，还会和毛玻璃合成争抢主线程与合成资源。
     const syncTicker = () => {
       if (!pixiApp || contextLost) return;
-      if (document.visibilityState === 'hidden') {
+      const dialogOpen = document.documentElement.classList.contains('site-dialog-open');
+      if (document.visibilityState === 'hidden' || dialogOpen) {
         pixiApp.ticker.stop();
       } else {
         pixiApp.ticker.start();
@@ -87,6 +88,12 @@ const AvatarCore: React.FC<IAvatarCoreProps> = ({ event$, ...rest }) => {
     // bfcache 恢复不一定触发 visibilitychange：这里补一次 ticker 校正，
     // 避免健康实例因为「恢复时不再重建」而停在暂停状态。
     window.addEventListener(PAGE_RESTORE_EVENT, syncTicker);
+
+    const dialogStateObserver = new MutationObserver(syncTicker);
+    dialogStateObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
 
     const destroy = () => {
       try {
@@ -204,6 +211,7 @@ const AvatarCore: React.FC<IAvatarCoreProps> = ({ event$, ...rest }) => {
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       document.removeEventListener('visibilitychange', syncTicker);
       window.removeEventListener(PAGE_RESTORE_EVENT, syncTicker);
+      dialogStateObserver.disconnect();
       if (initialization) {
         void initialization.then(destroy);
       } else {
