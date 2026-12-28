@@ -147,6 +147,7 @@ docs/                  配置、部署、迁移、模块与排障文档
 | [docs/configuration.md](docs/configuration.md) | 全量环境变量、Actions Secrets、`src/config/site` 模块表 |
 | [docs/deployment.md](docs/deployment.md) | Pages 静态部署 / 自动发版 / DNS、EdgeOne 配置与上线验证清单 |
 | [docs/edgeone-migration.md](docs/edgeone-migration.md) | EdgeOne 迁移记录、当前配置、DNS 状态、验证结果与收尾待办 |
+| [docs/fastly-adaptation.md](docs/fastly-adaptation.md) | 可选 Fastly 源站/TLS、缓存规则、GitHub Actions 自动刷新与鉴权说明 |
 | [docs/modules.md](docs/modules.md) | 留言、音乐胶囊、PWA 与安全模块的实现细节 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、CDN 缓存与分流排查表 |
 
