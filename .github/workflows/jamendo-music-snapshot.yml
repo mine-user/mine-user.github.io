@@ -1,0 +1,80 @@
+name: Jamendo Music Snapshot
+
+on:
+  schedule:
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 抓取歌曲数量（1-200）
+        required: false
+        type: string
+        default: '100'
+      tags:
+        description: Jamendo 标签，多个标签用 + 连接
+        required: false
+        type: string
+        default: ''
+      lang:
+        description: 歌词语言过滤（如 zh）
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jamendo-music-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: ${{ vars.JAMENDO_ENABLED == 'true' && secrets.JAMENDO_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 生成 GitHub App 短期令牌
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.QQ_MUSIC_CLIENT_ID }}
+          private-key: ${{ secrets.QQ_MUSIC_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - name: 获取源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: 生成 Jamendo 快照
+        env:
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
+          JAMENDO_LIMIT: ${{ inputs.limit || vars.JAMENDO_LIMIT || '100' }}
+          JAMENDO_TAGS: ${{ inputs.tags || vars.JAMENDO_TAGS || '' }}
+          JAMENDO_LANG: ${{ inputs.lang || vars.JAMENDO_LANG || '' }}
+        run: |
+          set -euo pipefail
+          args=(--output music-source/jamendo-playlist.json --limit $JAMENDO_LIMIT)
+          if [ -n "$JAMENDO_TAGS" ]; then args+=(--tags $JAMENDO_TAGS); fi
+          if [ -n "$JAMENDO_LANG" ]; then args+=(--lang $JAMENDO_LANG); fi
+          bun run tooling/music/fetch-jamendo.ts "${args[@]}"
+
+      - name: 提交并推送快照
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898283+github-actions[bot]@users.noreply.github.com
+          git add music-source/jamendo-playlist.json
+          if git diff --cached --quiet; then
+            echo 'Jamendo 快照无变化，跳过提交'
+            exit 0
+          fi
+          git commit -m 'chore(music): update Jamendo playlist snapshot [skip release]'
+          git push
