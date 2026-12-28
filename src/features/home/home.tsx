@@ -15,8 +15,6 @@ import { DetroitBackground } from './background';
 import { Footer } from './footer';
 import { Header } from './header';
 
-import { markSiteContentReady } from '@/lib/app-events';
-
 // preload-skip 在水合前由同步脚本写入，之后不再变化。
 const subscribeToPreloadSkip = () => () => {};
 const getPreloadSkipSnapshot = () => document.documentElement.classList.contains('preload-skip');
@@ -46,12 +44,6 @@ const Home: React.FC = () => {
   const handleContactOpenChange = (open: boolean) => {
     setContactOpen(open);
   };
-
-  // 首屏遮罩已不再等这个信号（改由首帧内联脚本在字体就绪时揭掉）；
-  // 这里保留标记，供其它模块判断页面主体是否已就绪。
-  useEffect(() => {
-    markSiteContentReady();
-  }, []);
 
   // 弹窗是点击后才动态加载的独立 chunk；首屏空闲时提前取模块，
   // 避免用户点击后再等网络和 React Hook Form/Zod 初始化。

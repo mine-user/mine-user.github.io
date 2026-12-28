@@ -28,6 +28,16 @@ const DOMAIN_NORMALIZE_SCRIPT = `(function () {
  * （新 URL 绕开浏览器缓存，拿到新 HTML 与新 manifest），10 秒冷却避免死循环；
  * 自动化环境（webdriver）不介入，避免打乱截图与 E2E。
  */
+const PRELOAD_SKIP_SCRIPT = `(function(){try{
+  var nav=window.navigator||{};
+  var ua=nav.userAgent||'';
+  var q=window.location.search||'';
+  if(nav.webdriver||/[?&]preview=1(?:&|$)/.test(q)||
+  /HeadlessChrome|Vercel-Screenshot|IGA-Screenshot/i.test(ua)){
+    document.documentElement.classList.add('preload-skip');
+  }
+}catch(e){}})();`;
+
 const CHUNK_RECOVERY_SCRIPT = `(function(){try{
 if(window.navigator&&window.navigator.webdriver)return;
 var KEY='chunk-recovery';
@@ -80,7 +90,7 @@ try{
  * hydration mismatch。客户端不渲染这些节点后，React 会把它们当作 <head> 单例里
  * 的额外节点直接跳过，脚本本身已由浏览器在解析期执行，行为不受影响。
  *
- * 三个脚本全部内联，<head> 里不再有同步外链：PageSpeed 的「渲染阻塞请求」
+ * 这些脚本全部内联，<head> 里不再有同步外链：PageSpeed 的「渲染阻塞请求」
  * 之前除了样式表，还挂着 app-height.min.js（2.7 KiB）与 browser-check.js
  * （2.2 KiB）两条，每次首访都多两轮往返。脚本内容由 tooling/build-scripts.ts
  * 压缩后生成 src/scripts/inline-scripts.gen.ts，源码与注释留在 src/scripts/ 里。
@@ -90,6 +100,8 @@ export function HeadScripts() {
 
   return (
     <>
+      {/* 自动化截图/预览环境立即关闭入场动画，避免截图停在透明首帧。 */}
+      <script dangerouslySetInnerHTML={{ __html: PRELOAD_SKIP_SCRIPT }} />
       {/* chunk 加载失败自愈：必须最先注册，才能接住后面所有脚本与 chunk 的失败 */}
       <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
       {/* 域名归一化：裸域和旧 GitHub 域名统一到 https://www，保留路径与查询参数。
