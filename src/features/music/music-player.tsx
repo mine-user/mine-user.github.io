@@ -157,6 +157,7 @@ const IconButton: React.FC<IconButtonProps> = ({ label, className, children, ...
         className={cn(
           'grid size-7 shrink-0 place-items-center rounded-full text-white/55 transition-colors',
           'hover:bg-white/[0.06] hover:text-[color:var(--accent-ink-strong)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--accent-ink)]',
+          'disabled:cursor-wait disabled:opacity-40 disabled:hover:bg-transparent',
           className,
         )}
         {...props}
@@ -182,6 +183,23 @@ const MusicIcon: React.FC<{ spinning?: boolean }> = ({ spinning }) => (
     <path d="M9 18V6l10-2v12" />
     <circle cx="6" cy="18" r="3" />
     <circle cx="16" cy="16" r="3" />
+  </svg>
+);
+
+const PlaylistLoadingIcon: React.FC = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    className="size-5 animate-spin"
+  >
+    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2.5" />
+    <path
+      d="M21 12a9 9 0 0 0-9-9"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
@@ -384,7 +402,11 @@ export const MusicPlayer: React.FC = () => {
   const lyricsCacheRef = useRef(new Map<string, CachedLyrics>());
   const failedSrcRef = useRef(new Set<string>());
 
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined'
+      ? false
+      : window.matchMedia('(min-width: 640px)').matches,
+  );
   const [expanded, setExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -395,6 +417,8 @@ export const MusicPlayer: React.FC = () => {
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(0);
   const [tracks, setTracks] = useState<readonly MusicTrack[]>([]);
+  const [playlistLoading, setPlaylistLoading] = useState(true);
+  const [playlistError, setPlaylistError] = useState(false);
   const [index, setIndex] = useState(() => readSavedIndex(0));
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -449,6 +473,8 @@ export const MusicPlayer: React.FC = () => {
   useEffect(() => {
     if (!isDesktop || !SITE_MUSIC.enabled) return;
     let cancelled = false;
+    setPlaylistLoading(true);
+    setPlaylistError(false);
     setTracks([]);
 
     const fetchJson = async (url: string): Promise<unknown> => {
@@ -509,9 +535,11 @@ export const MusicPlayer: React.FC = () => {
       loadPlaylistSource('jamendo', SITE_MUSIC.jamendoPlaylistFile),
     ]).then(() => {
       if (cancelled) return;
+      setPlaylistLoading(false);
       const hasAnyTrack = Object.values(playlistSources).some(
         (source) => source.length > 0,
       );
+      setPlaylistError(!hasAnyTrack);
       if (!hasAnyTrack) setNotice('播放列表加载失败');
     });
 
@@ -679,7 +707,7 @@ export const MusicPlayer: React.FC = () => {
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio || !hasTrack) return;
+    if (playlistLoading || !audio || !hasTrack) return;
 
     // 如果 playing 为 false，说明当前处于暂停状态，尝试调用 play()
     // 注意：浏览器可能阻止自动播放，需用户交互后调用
@@ -694,7 +722,7 @@ export const MusicPlayer: React.FC = () => {
       setPlaying(false);
       audio.pause();
     }
-  }, [hasTrack, playing, handlePlayRejected]);
+  }, [hasTrack, playing, playlistLoading, handlePlayRejected]);
 
   useEffect(() => {
     if (!isDesktop || tracks.length === 0 || typeof window === 'undefined') return;
@@ -895,14 +923,18 @@ export const MusicPlayer: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDesktop, toggle]);
 
-  if (!isDesktop || !SITE_MUSIC.enabled || tracks.length === 0) return null;
+  if (!isDesktop || !SITE_MUSIC.enabled) return null;
 
   const progress = Number.isFinite(duration) && duration > 0 ? (currentTime / duration) * 100 : 0;
-  const toggleLabel = !hasTrack
-    ? '暂无曲目'
-    : playing
-      ? '暂停播放'
-      : '播放音乐';
+  const toggleLabel = playlistLoading
+    ? '音乐列表加载中'
+    : playlistError
+      ? '音乐列表加载失败'
+      : !hasTrack
+        ? '暂无曲目'
+        : playing
+          ? '暂停播放'
+          : '播放音乐';
 
   // 虚拟列表视口计算：基于 scrollTop 和 OVERSCAN，避免渲染过多 DOM 节点
   // viewportH 默认 420，最大 420（适配列表高度）
@@ -915,8 +947,10 @@ export const MusicPlayer: React.FC = () => {
 
   return (
     <div
-      aria-busy={!hasTrack}
-      onMouseEnter={() => setExpanded(true)}
+      aria-busy={playlistLoading}
+      onMouseEnter={() => {
+        if (!playlistLoading) setExpanded(true);
+      }}
       onMouseLeave={() => {
         setExpanded(false);
         setListOpen(false);
@@ -1103,17 +1137,19 @@ export const MusicPlayer: React.FC = () => {
               type="button"
               onClick={toggle}
               aria-label={toggleLabel}
-              disabled={!hasTrack}
+              disabled={playlistLoading || !hasTrack}
               className={cn(
                 'relative grid shrink-0 place-items-center overflow-hidden rounded-full',
                 'bg-gradient-to-br from-[#37eff9]/20 via-[#0091e4]/20 to-[#64c6f4]/20',
                 'text-[color:var(--accent-ink)] ring-1 ring-[color:var(--hairline)]',
                 'transition-[width,height,transform,color] hover:scale-105 hover:text-[color:var(--accent-ink-strong)]',
-                'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--accent-ink)] disabled:cursor-wait',
+                'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--accent-ink)] disabled:cursor-wait disabled:hover:scale-100',
                 expanded ? 'size-9' : 'size-[44px]',
               )}
             >
-              {playing && current.cover ? (
+              {playlistLoading ? (
+                <PlaylistLoadingIcon />
+              ) : playing && current.cover ? (
                 <span
                   aria-hidden="true"
                   className="size-full animate-spin rounded-full bg-cover bg-center"
@@ -1124,7 +1160,10 @@ export const MusicPlayer: React.FC = () => {
               )}
             </button>
           </TooltipTrigger>
-          <TooltipContent sideOffset={12}>{toggleLabel}{!playing ? '（Shift + M）' : ''}</TooltipContent>
+          <TooltipContent sideOffset={12}>
+            {toggleLabel}
+            {!playlistLoading && !playing ? '（Shift + M）' : ''}
+          </TooltipContent>
         </Tooltip>
 
         <button
@@ -1134,14 +1173,26 @@ export const MusicPlayer: React.FC = () => {
             'min-w-0 text-left transition-[max-width,opacity] duration-300 ease-out focus-visible:outline-none',
             expanded ? 'max-w-[8.5rem] opacity-100' : 'max-w-0 opacity-0',
           )}
-          aria-label={hasTrack ? toggleLabel : playing ? `播放 ${current.title}` : `暂停 ${current.title}`}
-          disabled={!hasTrack}
+          aria-label={toggleLabel}
+          disabled={playlistLoading || !hasTrack}
         >
           <span className="block max-w-[8.5rem] truncate text-xs font-semibold text-white/70">
-            {hasTrack ? current.title : '暂无曲目'}
+            {playlistLoading
+              ? '音乐加载中'
+              : playlistError
+                ? '加载失败'
+                : hasTrack
+                  ? current.title
+                  : '暂无曲目'}
           </span>
           <span className="block max-w-[8.5rem] truncate text-[10px] leading-tight text-white/40">
-            {hasTrack ? current.artist || '未知歌手' : '暂无歌手信息'}
+            {playlistLoading
+              ? '正在获取播放列表'
+              : playlistError
+                ? '请稍后刷新重试'
+                : hasTrack
+                  ? current.artist || '未知歌手'
+                  : '暂无歌手信息'}
           </span>
         </button>
 
@@ -1154,17 +1205,21 @@ export const MusicPlayer: React.FC = () => {
           <IconButton
             label="上一首"
             onClick={() => switchTrack(index - 1, playing)}
-            disabled={!hasTrack}
+            disabled={playlistLoading || !hasTrack}
           >
             <PrevIcon />
           </IconButton>
-          <IconButton label={playing ? '暂停' : '播放'} onClick={toggle} disabled={!hasTrack}>
+          <IconButton label={playing ? '暂停' : '播放'} onClick={toggle} disabled={playlistLoading || !hasTrack}>
             {playing ? <PauseIcon /> : <PlayIcon />}
           </IconButton>
-          <IconButton label="下一首" onClick={() => switchTrack(index + 1, playing)} disabled={!hasTrack}>
+          <IconButton label="下一首" onClick={() => switchTrack(index + 1, playing)} disabled={playlistLoading || !hasTrack}>
             <NextIcon />
           </IconButton>
-          <IconButton label={muted ? '取消静音' : '静音'} onClick={() => setMuted((value) => !value)}>
+          <IconButton
+            label={muted ? '取消静音' : '静音'}
+            onClick={() => setMuted((value) => !value)}
+            disabled={playlistLoading}
+          >
             <VolumeIcon muted={muted} />
           </IconButton>
           <IconButton
@@ -1175,6 +1230,7 @@ export const MusicPlayer: React.FC = () => {
               setListOpen((value) => !value);
               setLyricsOpen(false);
             }}
+            disabled={playlistLoading}
             className={cn(listOpen && 'bg-white/[0.08] text-[color:var(--accent-ink-strong)]')}
           >
             <ListIcon />
@@ -1187,7 +1243,7 @@ export const MusicPlayer: React.FC = () => {
               setLyricsOpen((value) => !value);
               setListOpen(false);
             }}
-            disabled={!hasTrack}
+            disabled={playlistLoading || !hasTrack}
             className={cn(lyricsOpen && 'bg-white/[0.08] text-[color:var(--accent-ink-strong)]')}
           >
             <LyricsIcon />
@@ -1196,6 +1252,7 @@ export const MusicPlayer: React.FC = () => {
             label={MODE_LABEL[mode]}
             aria-label={`切换播放模式：${MODE_LABEL[mode]}，当前为循环播放`}
             onClick={cycleMode}
+            disabled={playlistLoading}
             className={cn(mode !== 'list' && 'text-[color:var(--accent-ink-strong)]')}
           >
             <ModeLoopIcon mode={mode} />
