@@ -134,6 +134,8 @@ bun run dev                        # http://localhost:3000
 
 留言提交、打赏、删除、账号设置等有副作用或涉及用户数据的操作没有注册为 WebMCP 工具。WebMCP 仍是实验性 API，本地可通过 Chrome 的 `chrome://flags/#enable-webmcp-testing` 开启后，在 DevTools 的 WebMCP 面板验证。
 
+完整开启步骤、自然语言示例、Console 调试方法和扩展规范见 [docs/webmcp.md](docs/webmcp.md)。
+
 ## 目录结构
 
 ```text
@@ -169,6 +171,7 @@ docs/                  配置、部署、迁移、模块与排障文档
 | [docs/edgeone-migration.md](docs/edgeone-migration.md) | EdgeOne 迁移记录、当前配置、DNS 状态、验证结果与收尾待办 |
 | [docs/fastly-adaptation.md](docs/fastly-adaptation.md) | 可选 Fastly 源站/TLS、缓存规则、GitHub Actions 自动刷新与鉴权说明 |
 | [docs/modules.md](docs/modules.md) | 留言、音乐胶囊、PWA 与安全模块的实现细节 |
+| [docs/webmcp.md](docs/webmcp.md) | WebMCP 开启方式、Agent 调用示例、Console 调试与扩展规范 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 常见故障、CDN 缓存与分流排查表 |
 
 ## 隐私
