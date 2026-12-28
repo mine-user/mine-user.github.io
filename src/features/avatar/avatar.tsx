@@ -12,7 +12,7 @@ import { BasicsProps } from '@/components/ui/types';
 
 import useEventEmitter, { EventEmitter } from '@/hooks/use-event-emitter';
 import useExternal from '@/hooks/use-external';
-import { PAGE_RESTORE_EVENT, markSiteContentReady } from '@/lib/app-events';
+import { PAGE_RESTORE_EVENT } from '@/lib/app-events';
 
 import { AvatarEvent } from './events';
 
@@ -170,12 +170,6 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
       },
     },
   );
-
-  useEffect(() => {
-    if (webglSupport === 'unsupported' || failed || cubismSDKStatus === 'error') {
-      markSiteContentReady();
-    }
-  }, [webglSupport, failed, cubismSDKStatus]);
 
   useEffect(() => {
     if (!active || failed || init) return;

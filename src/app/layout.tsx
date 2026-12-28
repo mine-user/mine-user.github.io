@@ -3,7 +3,6 @@ import { PageRestoreCoordinator } from '@/features/pwa/page-restore-coordinator'
 import { PwaRegistration } from '@/features/pwa/pwa-registration';
 import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
-import { SitePreloader } from '@/components/site-preloader';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
 import { SITE_LANG } from '@/config/site';
 import { buildPageCsp } from '@/lib/csp';
@@ -46,7 +45,6 @@ export default function RootLayout({
       <body>
         <PwaRegistration>
           <PageRestoreCoordinator />
-          <SitePreloader />
           <script
             id="structured-data"
             type="application/ld+json"

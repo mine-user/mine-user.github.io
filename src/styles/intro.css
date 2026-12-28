@@ -51,13 +51,3 @@
     animation: none;
   }
 }
-
-/*
- * 首屏遮罩的摘除由首帧内联脚本给 <html> 打上 preload-revealed 完成，不等 React 水合。
- * 之前要等 Home 的 useEffect 派发 contentReady 事件，等于把遮罩时长绑在水合上：
- * 字体早就绪了，用户还得盯着加载圈等 JS 跑完。
- */
-html.preload-revealed #site-preloader {
-  opacity: 0;
-  pointer-events: none;
-}
