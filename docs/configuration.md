@@ -37,7 +37,7 @@
 
 ## 本地音乐
 
-音乐胶囊读取本地曲库和 QQ 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。QQ 快照源文件 `music-source/qq-playlist.json` 和歌词目录 `music-source/qq/` 由 GitHub Actions 生成并提交；导入脚本会复制快照到 `public/music/qq-playlist.json`、复制 QQ 歌词到 `public/music/lyrics/` 并生成统一的 `lyrics.json`。配置见 [music-source/README.md](../music-source/README.md#qq-音乐随机榜单-actions-快照)，细节见 [modules.md](modules.md#音乐胶囊)。
+音乐胶囊读取本地曲库、QQ 静态快照和 Jamendo 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。QQ 快照源文件 `music-source/qq-playlist.json` 和歌词目录 `music-source/qq/` 由 GitHub Actions 生成并提交；Jamendo 快照源文件 `music-source/jamendo-playlist.json` 由 Jamendo Actions 生成并提交。导入脚本会复制两个快照到 `public/music/`，复制 QQ 歌词到 `public/music/lyrics/` 并生成统一的 `lyrics.json`。配置见 [music-source/README.md](../music-source/README.md)，细节见 [modules.md](modules.md#音乐胶囊)。
 
 ## 构建 / 部署变量
 
@@ -62,6 +62,8 @@
 | `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
 | `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
 | `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
+| `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用。工作流还复用 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY` 生成提交令牌 |
+| `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照；数量默认 100、最大 200，标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
 
 > 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
 >
