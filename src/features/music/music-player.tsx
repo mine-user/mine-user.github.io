@@ -1,6 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -30,6 +37,15 @@ const MODE_LABEL: Record<PlayMode, string> = {
 
 // 本地曲库清单与 QQ 静态快照都随站点发布；播放器不实时请求 QQ 接口。
 const MUSIC_ROOT = `${SITE_BASE_PATH}${SITE_MUSIC.baseUrl}`;
+const DESKTOP_QUERY = '(min-width: 640px)';
+
+const subscribeDesktopMedia = (onChange: () => void) => {
+  const media = window.matchMedia(DESKTOP_QUERY);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+};
+
+const getDesktopMediaMatches = () => window.matchMedia(DESKTOP_QUERY).matches;
 
 /** 把清单里的相对路径（audio/xxx.mp3）解析为带部署前缀的站点地址；绝对 URL 原样保留 */
 const resolveMusicAsset = (assetPath: string): string => {
@@ -402,10 +418,16 @@ export const MusicPlayer: React.FC = () => {
   const lyricsCacheRef = useRef(new Map<string, CachedLyrics>());
   const failedSrcRef = useRef(new Set<string>());
 
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === 'undefined'
-      ? false
-      : window.matchMedia('(min-width: 640px)').matches,
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopMediaMatches,
+    () => false,
+  );
+  // SSR 首帧无法判断移动端，先输出由 CSS 隐藏的桌面占位；水合后再卸载移动端节点。
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
   );
   const [expanded, setExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -457,17 +479,6 @@ export const MusicPlayer: React.FC = () => {
     currentIdRef.current = currentId;
   }, [currentId]);
   const lyricKey = currentId || undefined;
-
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 640px)');
-    const update = () => setIsDesktop(media.matches);
-    const frame = window.requestAnimationFrame(update);
-    media.addEventListener('change', update);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      media.removeEventListener('change', update);
-    };
-  }, []);
 
   // 桌面端且启用音乐组件时，获取播放列表；移动端不请求以减少带宽和性能损耗
   useEffect(() => {
@@ -923,7 +934,8 @@ export const MusicPlayer: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDesktop, toggle]);
 
-  if (!isDesktop || !SITE_MUSIC.enabled) return null;
+  if (!SITE_MUSIC.enabled) return null;
+  if (hydrated && !isDesktop) return null;
 
   const progress = Number.isFinite(duration) && duration > 0 ? (currentTime / duration) * 100 : 0;
   const toggleLabel = playlistLoading
@@ -956,7 +968,7 @@ export const MusicPlayer: React.FC = () => {
         setListOpen(false);
         setLyricsOpen(false);
       }}
-      className="fixed bottom-5 right-[var(--desktop-edge-inset)] z-40 flex flex-col items-end gap-2"
+      className="fixed bottom-5 right-[var(--desktop-edge-inset)] z-40 hidden flex-col items-end gap-2 sm:flex"
     >
       <audio
         ref={audioRef}
