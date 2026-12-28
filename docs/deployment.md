@@ -80,6 +80,13 @@
 - Google 不支持 IndexNow。Google Search Console 需手动验证域名并提交 `sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap，并在 IndexNow 报告中查看接收状态。
 - 如需 HTML 验证标签，可在 Pages 构建环境配置 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` 和/或 `NEXT_PUBLIC_BING_SITE_VERIFICATION`，重新部署后生效。
 
+## 浏览器 Agent 工具（WebMCP）
+
+- `src/features/webmcp/webmcp-page-tools.tsx` 仅在 `document.modelContext` 存在时注册工具；不支持 WebMCP 的浏览器不会报错，也不会加载额外服务端接口。
+- 当前开放页面读取、同源导航、音乐搜索和音乐播放控制；工具结果不包含 QQ 临时音频直链。
+- 留言提交、打赏、删除、账号设置等副作用操作未注册。后续新增工具时必须校验参数、限制同源/路径范围，并在描述中明确是否有副作用。
+- 本地验证：Chrome/Edge 开启 `chrome://flags/#enable-webmcp-testing`（Edge 按对应实验旗标），打开站点后在 DevTools 的 WebMCP 面板查看工具。WebMCP 仍处于实验阶段，浏览器 API 可能变化。
+
 ## 自动发版
 
 `publish.yml` 在每次推送到 `main` 时递增版本号（patch 满 50 进位 minor、minor 满 50 进位 major）、
@@ -101,6 +108,7 @@
    跳转，但最终链路不能出现同址循环。
 8. `/robots.txt`、`/sitemap.xml`、`/llms.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
 9. 手动运行一次 `IndexNow URL push`，确认脚本输出 HTTP `200` 或 `202`；`202` 表示密钥仍在异步验证，稍后重试即可。
+10. 在支持 WebMCP 的 Chromium 浏览器中确认 `get_current_page`、`search_music` 可返回结果，`control_music` 能播放/切歌；不支持的浏览器无控制台报错。
 
 EdgeOne 迁移专项验证还应包含：
 

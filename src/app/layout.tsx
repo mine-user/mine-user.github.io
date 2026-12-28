@@ -1,4 +1,5 @@
 import { MusicPlayer } from '@/features/music/music-player';
+import { WebMcpPageTools } from '@/features/webmcp/webmcp-page-tools';
 import { PageRestoreCoordinator } from '@/features/pwa/page-restore-coordinator';
 import { PwaRegistration } from '@/features/pwa/pwa-registration';
 import { HeadScripts } from '@/components/head-scripts';
@@ -56,6 +57,7 @@ export default function RootLayout({
           />
           {children}
           <MusicPlayer />
+          <WebMcpPageTools />
           <SiteInteractionGuard />
         </PwaRegistration>
       </body>

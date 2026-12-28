@@ -15,6 +15,11 @@ import { cn } from '@/lib/utils';
 
 import { SITE_BASE_PATH, SITE_MUSIC, type MusicTrack } from '@/config/site';
 
+import {
+  setMusicCommandHandler,
+  setMusicState,
+  type MusicControlCommand,
+} from './music-control-bus';
 import { mergeMusicTracks } from './merge-tracks';
 import { stripLrcTags } from './lyrics';
 
@@ -734,6 +739,129 @@ export const MusicPlayer: React.FC = () => {
       audio.pause();
     }
   }, [hasTrack, playing, playlistLoading, handlePlayRejected]);
+
+  useEffect(() => {
+    setMusicState({
+      loading: playlistLoading,
+      error: playlistError,
+      playing,
+      currentId,
+      tracks,
+    });
+  }, [playlistLoading, playlistError, playing, currentId, tracks]);
+
+  useEffect(() => {
+    setMusicCommandHandler(async (command: MusicControlCommand) => {
+      if (playlistLoading) {
+        return { ok: false, action: command.action, error: 'playlist-loading' };
+      }
+      if (tracks.length === 0) {
+        return { ok: false, action: command.action, error: 'playlist-empty' };
+      }
+
+      const currentTrack = tracks[index] ?? tracks[0];
+
+      if (command.action === 'play') {
+        if (!playing) toggle();
+        return {
+          ok: true,
+          action: command.action,
+          currentId: currentTrack.id,
+          playing: true,
+        };
+      }
+
+      if (command.action === 'pause') {
+        if (playing) toggle();
+        return {
+          ok: true,
+          action: command.action,
+          currentId: currentTrack.id,
+          playing: false,
+        };
+      }
+
+      if (command.action === 'toggle') {
+        toggle();
+        return {
+          ok: true,
+          action: command.action,
+          currentId: currentTrack.id,
+          playing: !playing,
+        };
+      }
+
+      if (command.action === 'next') {
+        switchTrack(index + 1, playing);
+        return {
+          ok: true,
+          action: command.action,
+          currentId: tracks[(index + 1) % tracks.length]?.id ?? currentTrack.id,
+          playing,
+        };
+      }
+
+      if (command.action === 'previous') {
+        switchTrack(index - 1, playing);
+        return {
+          ok: true,
+          action: command.action,
+          currentId:
+            tracks[(index - 1 + tracks.length) % tracks.length]?.id ?? currentTrack.id,
+          playing,
+        };
+      }
+
+      let selectedIndex = -1;
+      if (typeof command.index === 'number' && Number.isInteger(command.index)) {
+        if (command.index >= 0 && command.index < tracks.length) {
+          selectedIndex = command.index;
+        }
+      } else if (command.id) {
+        selectedIndex = tracks.findIndex((track) => track.id === command.id);
+      } else if (command.query?.trim()) {
+        const keyword = command.query.trim().toLowerCase();
+        selectedIndex = tracks.findIndex((track) =>
+          [track.title, track.artist, track.album, track.id]
+            .filter(Boolean)
+            .some((field) => field?.toLowerCase().includes(keyword)),
+        );
+      }
+
+      if (selectedIndex < 0) {
+        return {
+          ok: false,
+          action: command.action,
+          error: 'track-not-found',
+        };
+      }
+
+      const selectedTrack = tracks[selectedIndex];
+      handleSelectTrack(selectedIndex);
+
+      return {
+        ok: true,
+        action: command.action,
+        currentId: selectedTrack.id,
+        selectedId: selectedTrack.id,
+        playing: Boolean(selectedTrack.audio),
+        externalPage:
+          !selectedTrack.audio && selectedTrack.pageUrl ? selectedTrack.pageUrl : undefined,
+      };
+    });
+
+    return () => setMusicCommandHandler(null);
+  }, [
+    playlistLoading,
+    playlistError,
+    playing,
+    currentId,
+    index,
+    tracks,
+    toggle,
+    switchTrack,
+    handleSelectTrack,
+  ]);
 
   useEffect(() => {
     if (!isDesktop || tracks.length === 0 || typeof window === 'undefined') return;
