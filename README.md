@@ -123,6 +123,17 @@ bun run dev                        # http://localhost:3000
 - `.github/workflows/indexnow-ping.yml` 在 Pages 部署成功后读取线上 sitemap，并通过 IndexNow 通知 Bing、Yandex 等参与引擎；版本号、音乐快照等带 `[skip ci]` / `[skip release]` 的提交会跳过，也可手动运行并指定 URL。
 - Google 不参与 IndexNow。Google Search Console 仍需手动验证域名并提交 `https://www.zhang-wentao.tech/sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap 并查看 IndexNow 接收状态。
 
+## 浏览器 Agent 工具（WebMCP）
+
+站点在支持 `document.modelContext` 的 Chromium 浏览器中渐进注册 WebMCP 工具；不支持时静默跳过，不影响普通访问。当前只暴露低风险能力：
+
+- `get_current_page`：读取当前页面 URL、标题、描述和主标题。
+- `navigate_to_page`：仅允许同源 HTTP/HTTPS 路径或锚点跳转。
+- `search_music`：搜索当前音乐快照，结果不包含临时音频直链。
+- `control_music`：播放、暂停、切换上下首，或按 ID/关键词/下标选曲。
+
+留言提交、打赏、删除、账号设置等有副作用或涉及用户数据的操作没有注册为 WebMCP 工具。WebMCP 仍是实验性 API，本地可通过 Chrome 的 `chrome://flags/#enable-webmcp-testing` 开启后，在 DevTools 的 WebMCP 面板验证。
+
 ## 目录结构
 
 ```text
@@ -130,7 +141,7 @@ src/
   app/                 App Router；service-worker、offline-fallback、browser-unsupported 均为路由契约
   components/          基础 UI 与全局交互（ui、site-interaction）
   config/              site/（公开配置）· seo/（Metadata 装配）
-  features/            按业务域切分：home、avatar、profile、contact、music、pwa
+  features/            按业务域切分：home、avatar、profile、contact、music、pwa、webmcp
   lib/                 notify（Webhook 协议适配）、csp、logger、browser-support 等跨业务工具
   scripts/             首帧同步与兼容性脚本（构建为带 hash 的静态资源）
   vendor/              内置第三方副本与 Live2D 资源（各自保留上游许可）
