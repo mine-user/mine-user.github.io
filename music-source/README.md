@@ -10,6 +10,8 @@ bun run music:import
 
 QQ 音乐热歌榜是另一个音源：GitHub Actions 每次运行随机选择一个热门榜单，抓取最多 100 首可播放歌曲，解析短期 CDN 地址，并把静态快照提交到 `music-source/qq-playlist.json`；同时把 QQ 歌词和元数据按曲目目录写入 `music-source/qq/`。`music:import` 会把快照复制到 `public/music/qq-playlist.json`，把歌词复制到 `public/music/lyrics/` 并生成统一的 `lyrics.json`，播放器按曲目 ID 合并本地清单和 QQ 曲目；同 ID 时本地音频、封面和元数据优先，QQ 字段作为兜底，QQ 音频失效时自动切到下一首。
 
+另有独立的 `qq-credential-health.yml` 每日巡检：它只强制验证 `refresh_token` 能否续期，不抓榜、不写歌词、不提交音乐快照。刷新成功后会把轮换后的完整凭证写回 `QQ_MUSIC_CREDENTIAL`；若 QQ 服务端判定登录态失效，或当前只有旧 Cookie、没有 `refresh_token`，巡检会失败并提示重新扫码。快照工作流仍保留“临近过期才续期、旧凭证在本地仍有效时允许刷新接口偶发失败”的降级策略；健康巡检使用严格模式，避免把刷新链路故障误报成成功。
+
 Jamendo 是另一个无需用户 Cookie 的官方音源：Actions 使用 `JAMENDO_CLIENT_ID` 调用 Jamendo Tracks API，自动分页拉取最多 1000 首允许流媒体播放的曲目，在本地随机打乱顺序后，把静态快照提交到 `music-source/jamendo-playlist.json`。`music:import` 会复制到 `public/music/jamendo-playlist.json`，播放器按 `jamendo-<track-id>` 合并；Jamendo 曲目保留作者、官方详情页、许可名称和许可链接，不会下载或缓存音频文件。
 
 Jamendo 官方排序参数没有 `random`，因此这里的“随机”是指分页拉取结果后在快照生成端洗牌；默认从热门曲目池中获取最多 1000 首，每次自动运行的列表顺序不同。Jamendo 主要是独立音乐和按 CC/商业许可发布的曲目，不是华语热歌榜的等价替代。需要启用时，在仓库 Variables 中设置 `JAMENDO_ENABLED=true`，并在 Secrets 中配置 `JAMENDO_CLIENT_ID`；可选 `JAMENDO_LIMIT`、`JAMENDO_TAGS` 和 `JAMENDO_LANG`。
