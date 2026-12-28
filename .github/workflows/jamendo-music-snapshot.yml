@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: 抓取歌曲数量（1-200）
+        description: 抓取歌曲数量（1-1000，自动分页并随机排序）
         required: false
         type: string
-        default: '100'
+        default: '1000'
       tags:
         description: Jamendo 标签，多个标签用 + 连接
         required: false
@@ -73,7 +73,7 @@ jobs:
         if: ${{ steps.config.outputs.skip != 'true' }}
         env:
           JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-          JAMENDO_LIMIT: ${{ inputs.limit || vars.JAMENDO_LIMIT || '100' }}
+          JAMENDO_LIMIT: ${{ inputs.limit || vars.JAMENDO_LIMIT || '1000' }}
           JAMENDO_TAGS: ${{ inputs.tags || vars.JAMENDO_TAGS || '' }}
           JAMENDO_LANG: ${{ inputs.lang || vars.JAMENDO_LANG || '' }}
         run: |
