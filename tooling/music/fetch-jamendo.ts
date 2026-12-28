@@ -4,8 +4,10 @@
  * 用法：
  *   JAMENDO_CLIENT_ID=xxx bun run tooling/music/fetch-jamendo.ts \
  *     --output music-source/jamendo-playlist.json \
- *     --limit 100
+ *     --limit 1000
  *
+ * Jamendo 单次最多返回 200 条，脚本会自动分页；官方排序枚举没有 random，
+ * 因此分页拉取后在本地使用 Fisher–Yates 洗牌，使每次快照顺序不同。
  * 脚本只访问 Jamendo 官方 API，不下载音频文件，也不保存 Client ID。
  * 输出曲目保留 Jamendo 详情页、作者和许可链接，供播放器署名与跳转。
  */
@@ -13,8 +15,9 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const API_URL = 'https://api.jamendo.com/v3.0/tracks/';
-const DEFAULT_LIMIT = 100;
-const MAX_LIMIT = 200;
+const DEFAULT_LIMIT = 1000;
+const MAX_LIMIT = 1000;
+const API_PAGE_LIMIT = 200;
 
 interface JamendoHeaders {
   status?: string;
@@ -65,6 +68,7 @@ interface Snapshot {
     tags: string;
     lang: string;
     order: string;
+    random: boolean;
   };
   tracks: MusicTrack[];
 }
@@ -75,6 +79,7 @@ interface CliArgs {
   tags: string;
   lang: string;
   order: string;
+  random: boolean;
 }
 
 function parseArgs(argv: readonly string[]): CliArgs {
@@ -86,7 +91,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
 
   const limitValue = Number.parseInt(getValue('--limit', String(DEFAULT_LIMIT)), 10);
   const limit = Number.isFinite(limitValue)
-    ? Math.min(MAX_LIMIT, Math.max(1, limitValue))
+    ? Math.min(MAX_LIMIT, Math.max(1, Math.trunc(limitValue)))
     : DEFAULT_LIMIT;
 
   return {
@@ -95,7 +100,17 @@ function parseArgs(argv: readonly string[]): CliArgs {
     tags: getValue('--tags', ''),
     lang: getValue('--lang', ''),
     order: getValue('--order', 'popularity_total'),
+    random: !argv.includes('--no-random'),
   };
+}
+
+function shuffleTracks(tracks: readonly MusicTrack[]): MusicTrack[] {
+  const result = [...tracks];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
 }
 
 function normalizeText(value: unknown): string | undefined {
@@ -158,11 +173,17 @@ function normalizeTrack(raw: JamendoTrackResponse): MusicTrack | null {
   return track;
 }
 
-async function fetchTracks(args: CliArgs, clientId: string): Promise<MusicTrack[]> {
+async function fetchJamendoPage(
+  args: CliArgs,
+  clientId: string,
+  offset: number,
+  pageLimit: number,
+): Promise<JamendoTrackResponse[]> {
   const params = new URLSearchParams({
     client_id: clientId,
     format: 'json',
-    limit: String(args.limit),
+    limit: String(pageLimit),
+    offset: String(offset),
     order: args.order,
     groupby: 'artist_id',
     audioformat: 'mp32',
@@ -193,16 +214,39 @@ async function fetchTracks(args: CliArgs, clientId: string): Promise<MusicTrack[
     throw new Error(header.error_message || `Jamendo API error code ${header.code ?? 'unknown'}`);
   }
 
-  const results = Array.isArray(payload?.results) ? payload.results : [];
-  const tracks = results
-    .map(normalizeTrack)
-    .filter((track): track is MusicTrack => track !== null);
+  return Array.isArray(payload?.results) ? payload.results : [];
+}
+
+async function fetchTracks(args: CliArgs, clientId: string): Promise<MusicTrack[]> {
+  const seenIds = new Set<string>();
+  const tracks: MusicTrack[] = [];
+  let offset = 0;
+
+  while (tracks.length < args.limit) {
+    const pageLimit = Math.min(API_PAGE_LIMIT, args.limit - tracks.length);
+    const results = await fetchJamendoPage(args, clientId, offset, pageLimit);
+
+    let addedCount = 0;
+    for (const raw of results) {
+      const track = normalizeTrack(raw);
+      if (!track || seenIds.has(track.id)) continue;
+
+      seenIds.add(track.id);
+      tracks.push(track);
+      addedCount += 1;
+
+      if (tracks.length >= args.limit) break;
+    }
+
+    if (results.length === 0 || addedCount === 0 || results.length < pageLimit) break;
+    offset += results.length;
+  }
 
   if (tracks.length === 0) {
     throw new Error('Jamendo API 未返回可播放且带许可信息的曲目');
   }
 
-  return tracks;
+  return args.random ? shuffleTracks(tracks) : tracks;
 }
 
 async function writeSnapshot(outputPath: string, snapshot: Snapshot): Promise<void> {
@@ -228,15 +272,22 @@ async function main(): Promise<void> {
       tags: args.tags,
       lang: args.lang,
       order: args.order,
+      random: args.random,
     },
     tracks,
   };
 
   await writeSnapshot(args.output, snapshot);
-  console.log(`[jamendo] 已写入 ${args.output}：${tracks.length} 首授权曲目`);
+  console.log(
+    `[jamendo] 已写入 ${args.output}：${tracks.length} 首授权曲目${args.random ? '（随机排序）' : ''}`,
+  );
 }
 
-main().catch((error: unknown) => {
-  console.error('[jamendo] 快照生成失败', error);
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((error: unknown) => {
+    console.error('[jamendo] 快照生成失败', error);
+    process.exit(1);
+  });
+}
+
+export { parseArgs, shuffleTracks };
