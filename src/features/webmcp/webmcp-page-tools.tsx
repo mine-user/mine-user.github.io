@@ -164,13 +164,13 @@ const tools = [
     name: 'navigate_to_page',
     title: '在站内导航',
     description:
-      '在当前站点内跳转到指定路径或锚点，例如 /#contact。只允许同源 http/https 地址；不要用于外部网站或危险协议。',
+      '在当前站点内跳转到指定同源路径或锚点，例如 /。只允许同源 http/https 地址；不要用于外部网站或危险协议。',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
-          description: '站内路径、锚点或同源绝对 URL，例如 /#music。',
+          description: '站内路径、锚点或同源绝对 URL，例如 /。',
         },
       },
       required: ['path'],

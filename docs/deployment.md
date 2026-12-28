@@ -86,6 +86,7 @@
 - 当前开放页面读取、同源导航、音乐搜索和音乐播放控制；工具结果不包含 QQ 临时音频直链。
 - 留言提交、打赏、删除、账号设置等副作用操作未注册。后续新增工具时必须校验参数、限制同源/路径范围，并在描述中明确是否有副作用。
 - 本地验证：Chrome/Edge 开启 `chrome://flags/#enable-webmcp-testing`（Edge 按对应实验旗标），打开站点后在 DevTools 的 WebMCP 面板查看工具。WebMCP 仍处于实验阶段，浏览器 API 可能变化。
+- 完整使用说明、Agent 自然语言示例、Console 手动调用和排障方法见 [webmcp.md](./webmcp.md)。
 
 ## 自动发版
 
