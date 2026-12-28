@@ -3,7 +3,9 @@ import type { Metadata, Viewport } from 'next';
 import {
   SITE_APPLE_SPLASH_SCREENS,
   SITE_AUTHOR_NAME,
+  SITE_BING_SITE_VERIFICATION,
   SITE_DESCRIPTION,
+  SITE_GOOGLE_SITE_VERIFICATION,
   SITE_JOB_TITLE,
   SITE_KEYWORDS,
   SITE_KNOWS_ABOUT,
@@ -52,6 +54,14 @@ export const structuredData = {
       inLanguage: SITE_LANG,
       about: { '@id': `${SITE_URL}/#person` },
       publisher: { '@id': `${SITE_URL}/#person` },
+    },
+    {
+      '@type': 'ProfilePage',
+      '@id': `${SITE_URL}/#profile-page`,
+      url: SITE_URL,
+      name: `${SITE_NAME} - ${SITE_AUTHOR_NAME}`,
+      inLanguage: SITE_LANG,
+      mainEntity: { '@id': `${SITE_URL}/#person` },
     },
     {
       '@type': 'Person',
@@ -147,6 +157,12 @@ export const siteMetadata: Metadata = {
     // iOS 18 起采用标准属性，旧版系统仍读取 apple- 前缀。
     'apple-mobile-web-app-capable': 'yes',
     'format-detection': 'telephone=no',
+    ...(SITE_GOOGLE_SITE_VERIFICATION
+      ? { 'google-site-verification': SITE_GOOGLE_SITE_VERIFICATION }
+      : {}),
+    ...(SITE_BING_SITE_VERIFICATION
+      ? { 'msvalidate.01': SITE_BING_SITE_VERIFICATION }
+      : {}),
   },
 };
 

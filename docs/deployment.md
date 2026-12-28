@@ -8,7 +8,8 @@
 源码 push → main
  ├─ main.yml       → bun install → bun run build（output: 'export'）→ 供应链证明 → GitHub Pages
  ├─ publish.yml    → 版本号 +1 → 发 GitHub Packages → 回写版本号 → 建 Release
- └─ edgeone-purge.yml → 部署完成后刷新腾讯云 EdgeOne 缓存
+ ├─ edgeone-purge.yml → 部署完成后刷新腾讯云 EdgeOne 缓存
+ └─ indexnow-ping.yml → SEO/首屏相关变更部署成功后推送 IndexNow URL
 
 访客
  ├─ `www.zhang-wentao.tech` / `zhang-wentao.tech` → 腾讯云 EdgeOne（HTTPS 边缘 + 回源 GitHub Pages）
@@ -70,6 +71,15 @@
   工作流刷新当前 HTML，并对比上一版 Pages 产物，精准刷新发生变化的 `music/**` 文件（如 `qq-playlist.json`、`lyrics.json`、`.lrc`）；上一版产物不可用时回退刷新当前音乐 JSON/LRC。
   需配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`；未配置时工作流跳过刷新。
 
+## 搜索收录与 AI 抓取
+
+- `robots.txt` 由 `src/app/robots.ts` 静态生成，除通配爬虫外显式允许常见 AI 搜索/抓取令牌；`sitemap.xml` 由 `src/app/sitemap.ts` 生成。
+- `public/llms.txt` 提供 AI 代理可读的站点摘要和入口，首页 HTML 通过 `rel="describedby"` 关联。
+- IndexNow 密钥文件为 `public/indexnow-key.txt`，部署后可通过 `https://www.zhang-wentao.tech/indexnow-key.txt` 访问。`indexnow-ping.yml` 在 Pages 部署成功后推送；带 `[skip ci]` / `[skip release]` 的版本或数据快照提交会跳过，手动运行可传入指定 URL。
+- 如需暂停自动推送，可停用 `indexnow-ping.yml` 工作流；手动运行仍可按需执行。
+- Google 不支持 IndexNow。Google Search Console 需手动验证域名并提交 `sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap，并在 IndexNow 报告中查看接收状态。
+- 如需 HTML 验证标签，可在 Pages 构建环境配置 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` 和/或 `NEXT_PUBLIC_BING_SITE_VERIFICATION`，重新部署后生效。
+
 ## 自动发版
 
 `publish.yml` 在每次推送到 `main` 时递增版本号（patch 满 50 进位 minor、minor 满 50 进位 major）、
@@ -89,6 +99,8 @@
 7. `curl -sIL https://zhang-wentao.tech/<path>?query=1` 最终为 `200`，URL 收敛到
    `https://www.zhang-wentao.tech/<path>?query=1`；`mine-user.github.io` 允许经过 GitHub 旧缓存
    跳转，但最终链路不能出现同址循环。
+8. `/robots.txt`、`/sitemap.xml`、`/llms.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
+9. 手动运行一次 `IndexNow URL push`，确认脚本输出 HTTP `200` 或 `202`；`202` 表示密钥仍在异步验证，稍后重试即可。
 
 EdgeOne 迁移专项验证还应包含：
 

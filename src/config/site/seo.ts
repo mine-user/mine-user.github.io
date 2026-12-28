@@ -8,6 +8,14 @@
 /** Twitter/X 账号，不含 @。留空则不输出 twitter:site / twitter:creator */
 export const SITE_TWITTER_HANDLE = '';
 
+/** Google Search Console 的站点验证值；公开 meta，不是密钥。 */
+export const SITE_GOOGLE_SITE_VERIFICATION =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ?? '';
+
+/** Bing Webmaster Tools 的站点验证值；公开 meta，不是密钥。 */
+export const SITE_BING_SITE_VERIFICATION =
+  process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() ?? '';
+
 /** 分享卡片主图尺寸：1200×630，微信 / QQ / Twitter / Telegram 通用 */
 export const SITE_SOCIAL_IMAGE_SIZE = {
   width: 1200,

@@ -47,6 +47,8 @@
 | --- | --- | --- |
 | `NEXT_PUBLIC_BASE_PATH` | `main.yml`（自定义域名设为空串） | 站点子路径前缀（`basePath` + 客户端 SW / 曲库路径）；未设置时按 `GITHUB_REPOSITORY` 仓库名推导 |
 | `BUILD_ID` | `main.yml`（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | 可选构建期变量 | Google Search Console 的 HTML 验证值；会输出 `google-site-verification` meta。验证值本身是公开标识，不是密钥 |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION` | 可选构建期变量 | Bing Webmaster Tools 的 HTML 验证值；会输出 `msvalidate.01` meta |
 | `GITHUB_REPOSITORY` | Actions 内置 | 未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
 | `NODE_ENV` | 框架内置 | 区分开发与生产行为 |
 
@@ -57,6 +59,7 @@
 | `main.yml`（Pages 部署） | Environment `pages-build` | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
+| `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
 | `qq-music-snapshot.yml`（QQ 快照） | Repository Secrets | `QQ_MUSIC_CREDENTIAL` | QQ 完整凭证 JSON；刷新后由工作流用 GitHub App 短期令牌写回同名 Secret |
 | `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
@@ -77,7 +80,7 @@
 | 模块 | 导出 | 作用 |
 | --- | --- | --- |
 | `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
-| `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS` | 分享卡尺寸与 Apple 启动图设备表 |
+| `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`SITE_GOOGLE_SITE_VERIFICATION`、`SITE_BING_SITE_VERIFICATION` | 分享卡尺寸、Apple 启动图设备表与搜索引擎站点验证值 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |

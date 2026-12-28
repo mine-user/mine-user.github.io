@@ -37,7 +37,7 @@
 | 打赏 | 聚合收款码：电脑端在浏览器里画二维码给手机扫，移动端按 UA 直达收银台；纯静态、到账由支付 App 提示 |
 | 音乐胶囊 | 右下角悬浮播放器，支持本地曲库、QQ 热歌榜与 Jamendo 合法独立音乐；本地 LRC 同步，外部榜单由 Actions 生成静态快照并保留许可署名 |
 | PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
-| 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD 结构化数据 |
+| 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD、`llms.txt`、IndexNow 推送 |
 | 兼容兜底 | 首帧脚本识别旧 UA 并跳零 JS 提示页，误判可一键放行 |
 | 安全 | CSP 经 `meta` 下发（白名单单一来源 `SITE_PWA.csp`）、自动化依赖与供应链证明（SLSA provenance）、内置 vendor 副本不拉 npm |
 
@@ -115,6 +115,14 @@ bun run dev                        # http://localhost:3000
 
 完整迁移记录、验证结果和 EdgeOne 刷新密钥配置见 **[docs/edgeone-migration.md](docs/edgeone-migration.md)**。
 
+## 搜索收录与 AI 抓取
+
+- `src/app/robots.ts` 允许通用爬虫，并显式放行 `OAI-SearchBot`、`GPTBot`、`ClaudeBot`、`PerplexityBot`、`Google-Extended` 等 AI 搜索/抓取令牌。
+- `public/llms.txt` 为 AI 代理提供站点摘要、首页、GitHub、sitemap 和机器可读音乐清单；HTML 头部通过 `rel="describedby"` 指向它。
+- `src/config/seo/metadata.ts` 输出 `WebSite`、`ProfilePage`、`Person` JSON-LD，并支持 Google Search Console / Bing Webmaster 验证 meta。
+- `.github/workflows/indexnow-ping.yml` 在 Pages 部署成功后读取线上 sitemap，并通过 IndexNow 通知 Bing、Yandex 等参与引擎；版本号、音乐快照等带 `[skip ci]` / `[skip release]` 的提交会跳过，也可手动运行并指定 URL。
+- Google 不参与 IndexNow。Google Search Console 仍需手动验证域名并提交 `https://www.zhang-wentao.tech/sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap 并查看 IndexNow 接收状态。
+
 ## 目录结构
 
 ```text
@@ -129,6 +137,7 @@ src/
 music-source/          本地曲库导入源（每首歌一个子目录）与 QQ/Jamendo 快照源文件
 public/music/          生成曲库（整体 gitignore，构建时由导入脚本生成）
 tooling/music/         本地曲库导入、QQ 热歌榜与 Jamendo 快照脚本
+tooling/seo/           IndexNow URL 推送脚本
 tooling/               校验、曲库导入、PostCSS 插件、依赖同步脚本
 docs/                  配置、部署、迁移、模块与排障文档
 .github/               workflows、ISSUE_TEMPLATE、dependabot、FUNDING

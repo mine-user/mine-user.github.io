@@ -1,0 +1,85 @@
+name: IndexNow URL push
+
+# Pages 部署成功后推送 sitemap 中的 URL；版本号/音乐快照等 [skip ci]、[skip release]
+# 提交不会触发。也可以手动运行并传入 URL。
+# Google 不参与 IndexNow，Google 收录仍需在 Search Console 提交 sitemap。
+
+on:
+  workflow_run:
+    workflows: ["Deploy Next.js to GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "可选：逗号或换行分隔的 URL；留空时读取线上 sitemap"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-ping
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: 判断是否需要推送
+        id: gate
+        run: |
+          set -euo pipefail
+
+          event_name="$GITHUB_EVENT_NAME"
+          event_path="$GITHUB_EVENT_PATH"
+
+          if [ "$event_name" = "workflow_dispatch" ]; then
+            urls="$(jq -r '.inputs.urls // ""' "$event_path")"
+            delimiter="INDEXNOW_URLS_EOF_$(date +%s%N)"
+            {
+              printf 'INDEXNOW_URLS<<%s\n' "$delimiter"
+              printf '%s\n' "$urls"
+              printf '%s\n' "$delimiter"
+            } >> "$GITHUB_ENV"
+            echo "INDEXNOW_SHOULD_SUBMIT=true" >> "$GITHUB_ENV"
+            echo "INDEXNOW_SKIP_REASON=manual" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          conclusion="$(jq -r '.workflow_run.conclusion // ""' "$event_path")"
+          message="$(jq -r '.workflow_run.head_commit.message // ""' "$event_path")"
+
+          if [ "$conclusion" != "success" ]; then
+            echo "INDEXNOW_SHOULD_SUBMIT=false" >> "$GITHUB_ENV"
+            echo "INDEXNOW_SKIP_REASON=deploy-failed" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if printf '%s' "$message" | grep -Eq '\[skip (ci|release)\]'; then
+            echo "INDEXNOW_SHOULD_SUBMIT=false" >> "$GITHUB_ENV"
+            echo "INDEXNOW_SKIP_REASON=skip-commit" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          echo "INDEXNOW_SHOULD_SUBMIT=true" >> "$GITHUB_ENV"
+          echo "INDEXNOW_SKIP_REASON=deploy-success" >> "$GITHUB_ENV"
+
+      - name: 推送 URL 到 IndexNow
+        run: |
+          if [ "$INDEXNOW_SHOULD_SUBMIT" != "true" ]; then
+            echo "跳过 IndexNow：$INDEXNOW_SKIP_REASON"
+            exit 0
+          fi
+          bun run tooling/seo/submit-indexnow.ts
+        env:
+          SITE_URL: https://www.zhang-wentao.tech
