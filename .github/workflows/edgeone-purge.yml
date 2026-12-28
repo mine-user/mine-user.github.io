@@ -1,8 +1,9 @@
-name: Purge EdgeOne cache
+name: Purge CDN caches
 
-# Pages 部署完成后，把这一版产出的 HTML 按 URL 刷到 EdgeOne。
+# Pages 部署完成后，把这一版产出的 HTML 按 URL 刷到 EdgeOne；
+# 若配置了 FASTLY_API_TOKEN，也会同步刷新可选的 Fastly 边缘。
 # 与旧 DCDN 工作流并存：火山观察期结束前，两条刷新链路都保留。
-# 未配置 TENCENT_SECRET_ID / TENCENT_SECRET_KEY 时脚本自行跳过，作业仍然成功。
+# 未配置对应密钥时脚本自行跳过，作业仍然成功。
 
 on:
   workflow_run:
@@ -109,3 +110,8 @@ jobs:
           TENCENT_SECRET_KEY: ${{ secrets.TENCENT_SECRET_KEY || secrets.TENCENTCLOUD_SECRETKEY }}
           EDGEONE_ZONE_ID: ${{ vars.EDGEONE_ZONE_ID || 'zone-3z31tumpb505' }}
         run: bun run tooling/purge-edgeone.ts --base "https://www.zhang-wentao.tech,https://zhang-wentao.tech" --paths-file "$RUNNER_TEMP/purge-paths.txt"
+
+      - name: 提交 Fastly 刷新任务
+        env:
+          FASTLY_API_TOKEN: ${{ secrets.FASTLY_API_TOKEN || secrets.FASTLY_TOKEN }}
+        run: bun run tooling/purge-fastly.ts --base "https://www.zhang-wentao.tech,https://zhang-wentao.tech" --paths-file "$RUNNER_TEMP/purge-paths.txt"
