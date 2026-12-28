@@ -1,1 +1,3 @@
-client-id: ${{ secrets.QQ_MUSIC_CLIENT_ID }}
+FORCE_REFRESH: ${{ inputs.force_refresh || github.event_name == 'schedule' }}
+if: always()
+credential_file="$RUNNER_TEMP/qq-music-credential.json"
