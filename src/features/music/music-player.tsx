@@ -64,6 +64,11 @@ const readTrackArray = (value: unknown): unknown[] => {
   return [];
 };
 
+const normalizePlaylist = (value: unknown): MusicTrack[] =>
+  readTrackArray(value)
+    .filter(isMusicTrack)
+    .map(normalizeMusicTrack);
+
 // 歌词映射（导入脚本生成的 lyrics.json）：模块级缓存，加载失败记为 null 不再重试
 let lyricsMap: Record<string, string> | null | undefined;
 const loadLyricsMap = async (): Promise<Record<string, string> | null> => {
@@ -281,6 +286,96 @@ const ModeLoopIcon: React.FC<{ mode: PlayMode }> = ({ mode }) => (
   </svg>
 );
 
+interface PlaylistRowProps {
+  track: MusicTrack;
+  index: number;
+  active: boolean;
+  playing: boolean;
+  onSelect: (index: number) => void;
+}
+
+const PlaylistRow = React.memo(function PlaylistRow({
+  track,
+  index,
+  active,
+  playing,
+  onSelect,
+}: PlaylistRowProps) {
+  return (
+    <li style={{ height: ROW_HEIGHT }}>
+      <button
+        type="button"
+        aria-current={active ? 'true' : undefined}
+        aria-label={track.title}
+        onClick={() => onSelect(index)}
+        className={cn(
+          'flex h-full w-full items-center gap-2.5 px-2.5 text-left transition-colors',
+          active
+            ? 'bg-white/[0.06]'
+            : 'hover:bg-white/[0.04] focus-visible:bg-white/[0.06]',
+          'focus-visible:outline-none disabled:cursor-wait disabled:opacity-60',
+        )}
+      >
+        <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.05] text-white/60">
+          {track.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={track.cover}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="size-full object-cover"
+            />
+          ) : (
+            <MusicIcon />
+          )}
+          {active && playing ? (
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 grid place-items-center bg-black/50 text-[color:var(--accent-ink)]"
+            >
+              <PauseIcon />
+            </span>
+          ) : null}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-xs',
+                active
+                  ? 'font-semibold text-[color:var(--accent-ink-strong)]'
+                  : 'text-white/80',
+              )}
+            >
+              {track.title}
+            </span>
+            {track.source === 'qq' ? (
+              <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
+                QQ
+              </span>
+            ) : null}
+            {track.source === 'jamendo' ? (
+              <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
+                JM
+              </span>
+            ) : null}
+          </span>
+          <span className="block truncate text-[10px] leading-tight text-white/45">
+            {track.artist || '未知歌手'}
+          </span>
+        </span>
+        {active ? (
+          <span
+            aria-hidden="true"
+            className="h-6 w-[2px] shrink-0 rounded-full bg-[color:var(--accent-ink)]"
+          />
+        ) : null}
+      </button>
+    </li>
+  );
+});
+
 export const MusicPlayer: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const pendingPlayRef = useRef(false);
@@ -331,7 +426,12 @@ export const MusicPlayer: React.FC = () => {
   const current = tracks[index] ?? tracks[0] ?? EMPTY_TRACK;
   const hasTrack = tracks.length > 0;
   const currentId = current.id;
+  const currentIdRef = useRef(currentId);
   const currentSrc = current.audio || undefined;
+
+  useLayoutEffect(() => {
+    currentIdRef.current = currentId;
+  }, [currentId]);
   const lyricKey = currentId || undefined;
 
   useEffect(() => {
@@ -350,54 +450,71 @@ export const MusicPlayer: React.FC = () => {
     if (!isDesktop || !SITE_MUSIC.enabled) return;
     let cancelled = false;
     setTracks([]);
-    void (async () => {
+
+    const fetchJson = async (url: string): Promise<unknown> => {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+
+    // 各音源独立到达后立即合并上屏，避免最慢的 JSON 阻塞整个列表。
+    const playlistSources = {
+      local: [] as MusicTrack[],
+      qq: [] as MusicTrack[],
+      jamendo: [] as MusicTrack[],
+    };
+
+    const applyPlaylist = () => {
+      if (cancelled) return;
+
+      // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ/Jamendo 字段用于兜底。
+      const list = mergeMusicTracks(
+        playlistSources.local,
+        playlistSources.qq,
+        playlistSources.jamendo,
+      );
+      if (list.length === 0) return;
+
+      const activeId = currentIdRef.current;
+      setTracks(list);
+      setIndex((prev) => {
+        // 音源分批到达可能改变顺序，优先按当前曲目 ID 保持播放位置。
+        if (activeId) {
+          const nextIndex = list.findIndex((track) => track.id === activeId);
+          if (nextIndex >= 0) return nextIndex;
+        }
+        return Math.min(Math.max(prev, 0), list.length - 1);
+      });
+    };
+
+    const loadPlaylistSource = async (
+      key: keyof typeof playlistSources,
+      filename: string,
+    ): Promise<void> => {
       try {
-        const fetchJson = async (url: string): Promise<unknown> => {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.json();
-        };
-
-        // 本地曲库由 import-local.ts 生成；QQ/Jamendo 快照由 Actions 生成并提交。
-        // 快照缺失或过期时允许失败，只保留已成功加载的音源。
-        const [localResult, qqResult, jamendoResult] = await Promise.allSettled([
-          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.playlistFile}`),
-          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.qqPlaylistFile}`),
-          fetchJson(`${MUSIC_ROOT}/${SITE_MUSIC.jamendoPlaylistFile}`),
-        ]);
-
+        const json = await fetchJson(`${MUSIC_ROOT}/${filename}`);
         if (cancelled) return;
-
-        const localTracks =
-          localResult.status === 'fulfilled'
-            ? readTrackArray(localResult.value)
-                .filter(isMusicTrack)
-                .map(normalizeMusicTrack)
-            : [];
-        const qqTracks =
-          qqResult.status === 'fulfilled'
-            ? readTrackArray(qqResult.value)
-                .filter(isMusicTrack)
-                .map(normalizeMusicTrack)
-            : [];
-
-        const jamendoTracks =
-          jamendoResult.status === 'fulfilled'
-            ? readTrackArray(jamendoResult.value)
-                .filter(isMusicTrack)
-                .map(normalizeMusicTrack)
-            : [];
-
-        // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ/Jamendo 字段用于兜底。
-        const list = mergeMusicTracks(localTracks, qqTracks, jamendoTracks);
-        if (list.length === 0) throw new Error('empty playlist');
-
-        setTracks(list);
-        setIndex((prev) => (prev >= 0 && prev < list.length ? prev : 0));
+        playlistSources[key] = normalizePlaylist(json);
       } catch {
-        if (!cancelled) setNotice('播放列表加载失败');
+        if (cancelled) return;
+        // 快照缺失或过期时允许失败，只保留已成功加载的音源。
+        playlistSources[key] = [];
       }
-    })();
+      applyPlaylist();
+    };
+
+    void Promise.allSettled([
+      loadPlaylistSource('local', SITE_MUSIC.playlistFile),
+      loadPlaylistSource('qq', SITE_MUSIC.qqPlaylistFile),
+      loadPlaylistSource('jamendo', SITE_MUSIC.jamendoPlaylistFile),
+    ]).then(() => {
+      if (cancelled) return;
+      const hasAnyTrack = Object.values(playlistSources).some(
+        (source) => source.length > 0,
+      );
+      if (!hasAnyTrack) setNotice('播放列表加载失败');
+    });
+
     return () => {
       cancelled = true;
     };
@@ -505,6 +622,22 @@ export const MusicPlayer: React.FC = () => {
       setDuration(0);
     },
     [tracks, index, syncPlayingFromMedia],
+  );
+
+  const handleSelectTrack = useCallback(
+    (nextIndex: number) => {
+      const track = tracks[nextIndex];
+      if (!track) return;
+
+      // 快照中没有可用直链时，打开官方详情页作为兜底。
+      if (!track.audio && track.pageUrl) {
+        window.open(track.pageUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      switchTrack(nextIndex, true);
+    },
+    [tracks, switchTrack],
   );
 
   /** 寻找下一首未失败的曲目；全部失败时返回 -1 */
@@ -940,85 +1073,15 @@ export const MusicPlayer: React.FC = () => {
           >
             {tracks.slice(vStart, vEnd).map((track, i) => {
               const idx = vStart + i;
-              const active = idx === index;
               return (
-                <li key={`${track.id}-${idx}`} style={{ height: ROW_HEIGHT }}>
-                  <button
-                    type="button"
-                    aria-current={active ? 'true' : undefined}
-                    aria-label={track.title}
-                    onClick={() => {
-                      // 快照中没有可用直链时，打开 QQ 官方详情页作为兜底。
-                      if (!track.audio && track.pageUrl) {
-                        window.open(track.pageUrl, '_blank', 'noopener,noreferrer');
-                        return;
-                      }
-                      switchTrack(idx, true);
-                    }}
-                    className={cn(
-                      'flex h-full w-full items-center gap-2.5 px-2.5 text-left transition-colors',
-                      active
-                        ? 'bg-white/[0.06]'
-                        : 'hover:bg-white/[0.04] focus-visible:bg-white/[0.06]',
-                      'focus-visible:outline-none disabled:cursor-wait disabled:opacity-60',
-                    )}
-                  >
-                    <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.05] text-white/60">
-                      {track.cover ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={track.cover}
-                          alt=""
-                          decoding="async"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <MusicIcon />
-                      )}
-                      {active && playing ? (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-0 grid place-items-center bg-black/50 text-[color:var(--accent-ink)]"
-                        >
-                          <PauseIcon />
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            'min-w-0 flex-1 truncate text-xs',
-                            active
-                              ? 'font-semibold text-[color:var(--accent-ink-strong)]'
-                              : 'text-white/80',
-                          )}
-                        >
-                          {track.title}
-                        </span>
-                        {track.source === 'qq' ? (
-                          <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
-                            QQ
-                          </span>
-                        ) : null}
-                        {track.source === 'jamendo' ? (
-                          <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
-                            JM
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="block truncate text-[10px] leading-tight text-white/45">
-                        {track.artist || '未知歌手'}
-                      </span>
-                    </span>
-                    {active ? (
-                      <span
-                        aria-hidden="true"
-                        className="h-6 w-[2px] shrink-0 rounded-full bg-[color:var(--accent-ink)]"
-                      />
-                    ) : null}
-                  </button>
-                </li>
+                <PlaylistRow
+                  key={`${track.id}-${idx}`}
+                  track={track}
+                  index={idx}
+                  active={idx === index}
+                  playing={playing}
+                  onSelect={handleSelectTrack}
+                />
               );
             })}
           </ul>
