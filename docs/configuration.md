@@ -63,7 +63,7 @@
 | `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
 | `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
 | `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用。工作流还复用 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY` 生成提交令牌 |
-| `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
+| `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照，默认北京时间每日 00:00（UTC 前一天 16:00）运行；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
 
 > 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
 >

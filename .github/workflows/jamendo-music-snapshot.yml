@@ -2,7 +2,8 @@ name: Jamendo Music Snapshot
 
 on:
   schedule:
-    - cron: '43 4 * * *'
+    # 北京时间每日 00:00，对应 UTC 前一天 16:00。
+    - cron: '0 16 * * *'
   workflow_dispatch:
     inputs:
       limit:
