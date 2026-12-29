@@ -13,6 +13,8 @@ export const SITE_LOCALE = 'zh_CN';
 
 /** 浏览器标签页标题、结构化数据 name */
 export const SITE_NAME = '张文涛 · 个人主页';
+/** 首页 SEO 标题：比品牌名包含更多页面主题与关键词，避免标题过短。 */
+export const SITE_SEO_TITLE = '张文涛的个人主页｜全栈开发、开源项目与技术实践';
 /** meta description 与 manifest description */
 export const SITE_DESCRIPTION = '张文涛的个人主页，分享全栈开发、开源项目与技术实践。';
 /** meta keywords */

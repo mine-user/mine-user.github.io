@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: '离线',
+  title: {
+    absolute: '离线页面暂时无法访问 - 张文涛的个人主页',
+  },
   robots: { index: false, follow: false },
 };
 

@@ -48,10 +48,12 @@ export default function RootLayout({
         <link rel="describedby" href={`${SITE_BASE_PATH}/llms.txt`} />
         {/* 新字体由 index.css 的 @font-face 按需加载，font-display: swap
             保证首屏先用回退字体绘制，不做预加载以免拖慢关键资源 */}
-        {/* QQ Sharing 专用元标签（使用绝对路径更保险） */}
+        {/* QQ Sharing 专用 Microdata（使用绝对路径更保险）。
+            不要在这里再写 name="description"：Next metadata 已输出唯一的 SEO description，
+            重复 name 会被搜索引擎识别为多个 meta description。 */}
         <meta itemProp="name" content={qqSharingMeta.name} />
         <meta itemProp="image" content={qqSharingMeta.image} />
-        <meta name="description" itemProp="description" content={qqSharingMeta.description} />
+        <meta itemProp="description" content={qqSharingMeta.description} />
       </head>
       <body>
         <PwaRegistration>
