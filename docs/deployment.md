@@ -74,7 +74,7 @@
 ## 搜索收录与 AI 抓取
 
 - `robots.txt` 由 `src/app/robots.ts` 静态生成，除通配爬虫外显式允许常见 AI 搜索/抓取令牌；`sitemap.xml` 由 `src/app/sitemap.ts` 生成。
-- `public/llms.txt` 提供 AI 代理可读的站点摘要和入口，首页 HTML 通过 `rel="describedby"` 关联。
+- `public/llms.txt` 提供 AI 代理可读的站点摘要和入口，`public/llms-full.txt` 提供完整技术栈、功能、数据接口与引用边界；首页 HTML 通过 `rel="describedby"` 关联 `llms.txt`。
 - IndexNow 密钥文件为 `public/indexnow-key.txt`，部署后可通过 `https://www.zhang-wentao.tech/indexnow-key.txt` 访问。`indexnow-ping.yml` 在 Pages 部署成功后推送；带 `[skip ci]` / `[skip release]` 的版本或数据快照提交会跳过，手动运行可传入指定 URL。
 - 如需暂停自动推送，可停用 `indexnow-ping.yml` 工作流；手动运行仍可按需执行。
 - Google 不支持 IndexNow。Google Search Console 需手动验证域名并提交 `sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap，并在 IndexNow 报告中查看接收状态。
@@ -109,7 +109,7 @@
 7. `curl -sIL https://zhang-wentao.tech/<path>?query=1` 最终为 `200`，URL 收敛到
    `https://www.zhang-wentao.tech/<path>?query=1`；`mine-user.github.io` 允许经过 GitHub 旧缓存
    跳转，但最终链路不能出现同址循环。
-8. `/robots.txt`、`/sitemap.xml`、`/llms.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
+8. `/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/llms-full.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
 9. 手动运行一次 `IndexNow URL push`，确认脚本输出 HTTP `200` 或 `202`；`202` 表示密钥仍在异步验证，稍后重试即可。
 10. 在支持 WebMCP 的 Chromium 浏览器中确认 `get_current_page`、`search_music` 可返回结果，`control_music` 能播放/切歌；不支持的浏览器无控制台报错。
 
