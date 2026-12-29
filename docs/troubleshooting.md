@@ -17,6 +17,7 @@
 | 歌词不显示 | `public/music/lyrics/<id>.lrc` 是否与曲目 ID 同名、是否为有效 LRC |
 | 页面控制台报 CSP 拦截 | 新加的跨域资源要先进 `SITE_PWA.csp`（或留言 Webhook 的 `CONTACT_WEBHOOK_ORIGIN`），再重新构建；`meta` 形态的 CSP 不认 `frame-ancestors`，别往那里写 |
 | 发版在「回写版本号」失败 | 先看 GraphQL 错误：`expectedHeadOid` 冲突就重试；`Repository rule violations` / `Changes must be made through a pull request` 说明当前令牌不能绕过 `main` 规则集。内置 `GITHUB_TOKEN` 不能加入仓库规则集 bypass，应改用已加入 bypass 列表且有 Contents 写权限的 `MUSIC_GITHUB_APP_*` 令牌。签名由 GitHub 完成，不需要 PAT 或本地 GPG 私钥 |
+| 回写成功后创建 Release 报 `unknown revision ...^` | GraphQL 提交只存在于远端，本地没有该 commit 对象；创建 Release Notes 前需 `git fetch` 最新 `main` 引用。工作流已在 Release 步骤自动补拉取 |
 | 打赏二维码扫不出收银台 / 收银台 404 | 聚合收款码链接失效或被平台换过：改 `src/config/site/donation.ts` 默认值，或用 `NEXT_PUBLIC_DONATION_PAY_URL` 覆盖；构建期求值，改完要重新部署 |
 
 ## CDN 缓存与分流
