@@ -94,9 +94,11 @@
 
 `publish.yml` 在每次推送到 `main` 时递增版本号（patch 满 50 进位 minor、minor 满 50 进位 major）、
 发 GitHub Packages、回写 `package.json` 版本号、建 Release + tag。发版提交带 `[skip ci]`，
-不会重复触发 Pages 部署。回写使用内置 `GITHUB_TOKEN` 调用 GitHub GraphQL
+不会重复触发 Pages 部署。回写使用 `MUSIC_GITHUB_APP_CLIENT_ID` /
+`MUSIC_GITHUB_APP_PRIVATE_KEY` 生成的短期 GitHub App 令牌调用 GitHub GraphQL
 `createCommitOnBranch`，提交由 GitHub 自动签名；因此即使规则集要求 Verified 提交，
-也不需要 PAT、GPG 私钥或 Actions bypass。脚本位于
+也不需要 PAT 或 GPG 私钥。内置 `GITHUB_TOKEN` 不能加入仓库规则集 bypass 名单，
+所以该自建 App 必须同时具备 Contents 读写权限并位于规则集 bypass 列表。脚本位于
 `tooling/github/create-signed-commit.sh`，并发重试时以最新远端 HEAD 作为
 `expectedHeadOid`。
 
