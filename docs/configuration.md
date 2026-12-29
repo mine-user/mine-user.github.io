@@ -35,11 +35,11 @@ WebMCP 是浏览器实验能力。Chrome、Edge 等浏览器的 Origin Trial tok
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
-| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 否 | Edge WebMCP Origin Trial token。未设置时使用 `src/config/site/webmcp.ts` 中已提交的默认 Edge token；轮换时可用该变量覆盖，也可以更新代码默认值。 |
-| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 否 | Chrome WebMCP Origin Trial token。需要在 Chrome Origin Trials 中为 `https://zhang-wentao.tech` 注册；若要覆盖 `www.zhang-wentao.tech`，开启子域名匹配。 |
+| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 否 | Edge WebMCP Origin Trial token 的可选覆盖值。默认值与 Edge token 一样写在 `src/config/site/webmcp.ts`；轮换时可更新代码默认值，也可以通过构建变量临时覆盖。 |
+| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 否 | Chrome WebMCP Origin Trial token 的可选覆盖值。与 Edge 使用相同的“代码默认值 + 环境变量覆盖”方式；Chrome token 写入 `CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`，未配置时默认为空。 |
 | `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 否 | 通用追加 token，可用于其他 Chromium 试验或额外 token；多个 token 会去重后分别输出为 `<meta http-equiv="origin-trial">`。 |
 
-本地开发可写入 `.env.local`；GitHub Actions 构建时由 `main.yml` 从 `pages-build` 环境或仓库 Variables/Secrets 注入。由于变量名以 `NEXT_PUBLIC_` 开头，它们会在构建期内联进静态 HTML/JS，不适合存放任何需要保密的凭据。
+Chrome 与 Edge 的主配置方式保持一致：token 默认写在 `src/config/site/webmcp.ts`，本地开发可写入 `.env.local`，GitHub Actions 构建时由 `main.yml` 读取同名环境变量作为可选覆盖。由于变量名以 `NEXT_PUBLIC_` 开头，它们会在构建期内联进静态 HTML/JS，不适合存放任何需要保密的凭据。
 
 Chrome token 注册入口：<https://developer.chrome.google.cn/origintrials/#/register_trial/4163014905550602241>。Edge token 注册入口：<https://developer.microsoft.com/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a>。token 到期前需要在对应控制台 Renew；修改环境变量后必须重新构建并发布，EdgeOne 缓存刷新后线上 HTML 才会更新。
 
@@ -47,11 +47,8 @@ Chrome token 注册入口：<https://developer.chrome.google.cn/origintrials/#/r
 
 1. 在 Chrome/Edge Origin Trials 后台注册域名。域名按控制台要求填写裸域 `zhang-wentao.tech`，并开启子域名匹配，使 `www.zhang-wentao.tech` 也能使用；不要填写路径、查询参数或末尾斜杠。
 2. 复制控制台生成的 Origin Trial token。它是公开浏览器令牌，不是 GitHub App Client ID、私钥或服务端密钥。
-3. 进入仓库 **Settings → Secrets and variables → Actions**：
-   - 推荐选择 **Variables → New repository variable**，名称填写 `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`，值粘贴 Chrome token。
-   - 如果只希望 Pages 构建环境使用，也可以进入 **Settings → Environments → pages-build → Environment variables** 添加同名变量。
-   - 若此前已误加到 Secrets，`main.yml` 也兼容读取 `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`；但由于 token 会进入公开 HTML，优先使用 Variables。
-4. Edge token 轮换时使用 `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`；其他 Chromium 试验 token 可放入 `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`。
+3. 与 Edge 一样写入 `src/config/site/webmcp.ts`：Chrome token 填入 `CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`，Edge token 继续使用 `EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`。
+4. 如果需要在不修改代码的情况下轮换或临时覆盖，再配置同名构建变量：Chrome 使用 `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`，Edge 使用 `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`，其他 Chromium 试验 token 使用 `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`。`main.yml` 会从 `pages-build` 环境或仓库 Variables/Secrets 读取；这只是覆盖入口，不是 Chrome 的必需配置。
 5. 合并到 `main` 触发 Pages 构建，或在 Actions 手动运行 `Deploy Next.js to GitHub Pages`。构建完成并刷新 EdgeOne 后，检查初始 HTML 是否包含对应 meta：
 
 ```bash
@@ -86,8 +83,8 @@ await document.modelContext?.getTools()
 | `BUILD_ID` | `main.yml`（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | 可选构建期变量 | Google Search Console 的 HTML 验证值；会输出 `google-site-verification` meta。验证值本身是公开标识，不是密钥 |
 | `NEXT_PUBLIC_BING_SITE_VERIFICATION` | 可选构建期变量 | Bing Webmaster Tools 的 HTML 验证值；会输出 `msvalidate.01` meta |
-| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖默认 Edge WebMCP Origin Trial token；未配置时使用代码中的公开默认值 |
-| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 注入 Chrome WebMCP Origin Trial token，并在根布局输出对应 meta |
+| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的公开默认值 |
+| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的 Chrome 默认值（当前为空） |
 | `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 追加其他 WebMCP/Chromium Origin Trial token |
 | `GITHUB_REPOSITORY` | Actions 内置 | 未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
 | `NODE_ENV` | 框架内置 | 区分开发与生产行为 |
@@ -97,7 +94,7 @@ await document.modelContext?.getTools()
 | 工作流 | 位置 | 名称 | 用途 |
 | --- | --- | --- | --- |
 | `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
-| `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables（推荐）或 Secrets（兼容） | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`（均可选） | WebMCP 浏览器 Origin Trial 公开 token；构建时注入并输出到初始 HTML。Edge 已有代码默认值，Chrome/通用 token 未配置时不输出对应 meta |
+| `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets（均为可选覆盖） | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | WebMCP 浏览器 Origin Trial 公开 token 的 CI 覆盖入口；Chrome/Edge 的主默认值均在 `src/config/site/webmcp.ts`，未配置覆盖变量时使用代码默认值 |
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
