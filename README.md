@@ -161,6 +161,7 @@ docs/                  配置、部署、迁移、模块与排障文档
 - **门禁**：`type:check` → `lint` → `build`，发版工作流在发包前跑一遍，失败不会白烧一个版本号。
 - **分支保护**：`main` 目前**没有**规则集 / 分支保护（原规则集已删除，这样内置 `GITHUB_TOKEN` 才能回写版本号）。走 PR、线性历史、签名提交全靠自觉；真正拦住坏提交的是 `publish.yml` 发包前的门禁，合入 `main` 即触发部署与发版。
 - **依赖**：Dependabot 每周一 09:00（Asia/Shanghai）提 PR，次版本与补丁合并成一个 PR；`next` / `react` 的主版本留人工升级。
+- **社区文件**：[行为准则](CODE_OF_CONDUCT.md)、[贡献指南](CONTRIBUTING.md)、[辅助功能说明](ACCESSIBILITY.md)。无障碍问题可使用专用 Issue 模板报告。
 
 ## 文档
 

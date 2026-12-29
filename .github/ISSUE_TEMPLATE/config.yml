@@ -3,6 +3,9 @@ contact_links:
   - name: 安全漏洞（请勿公开提交）
     url: https://github.com/mine-user/mine-user.github.io/blob/main/SECURITY.md
     about: 安全问题按 SECURITY.md 私下报告，公开 issue 会被直接关闭
+  - name: 无障碍问题
+    url: https://github.com/mine-user/mine-user.github.io/issues/new?template=accessibility.yml
+    about: 键盘、读屏、对比度、字号、动画、焦点或表单可访问性问题
   - name: 站点留言 / 打赏问题
     url: https://www.zhang-wentao.tech/
     about: 内容、打赏、留言相关的问题请直接在站内处理

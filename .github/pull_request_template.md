@@ -16,6 +16,7 @@
 - [ ] `bun run type:check`
 - [ ] `bun run lint`
 - [ ] `bun run build`
+- [ ] 涉及交互或视觉变化时，已检查键盘焦点、语义、对比度、减少动态效果和移动端视口
 
 ## 风险与回滚
 
