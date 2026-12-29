@@ -127,7 +127,7 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 
 | 模块 | 导出 | 作用 |
 | --- | --- | --- |
-| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_SEO_TITLE`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、品牌名、SEO 标题、描述、备案、社交链接、版权起始年 |
+| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_SEO_TITLE`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_AUTHOR_ALTERNATE_NAMES`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_ORGANIZATION`、`SITE_ALUMNI`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、品牌名、SEO 标题、描述、英文名、职位、机构/教育经历、备案、社交链接、版权起始年 |
 | `analytics.ts` | `SITE_CLARITY_PROJECT_ID`、`CLARITY_CSP` | Microsoft Clarity Project ID 与 CSP 脚本/上报域名白名单 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`SITE_GOOGLE_SITE_VERIFICATION`、`SITE_BING_SITE_VERIFICATION` | 分享卡尺寸、Apple 启动图设备表与搜索引擎站点验证值 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
@@ -144,5 +144,6 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 
 - `SITE_NAME` 是品牌主标题 `张文涛 · 个人主页`，用于 `applicationName`、manifest、OG `siteName`、JSON-LD 等位置；浏览器标签页和搜索结果标题使用以该主标题开头、并补充主题关键词的 `SITE_SEO_TITLE`，避免标题过短。
 - Next.js metadata 是页面唯一的 `meta[name="description"]` 来源。QQ 分享兼容标签只输出 `itemProp="description"`，不要同时写 `name="description"`。
+- `Person` JSON-LD 会输出 `alternateName`、`jobTitle`、`mainEntityOfPage`、`knowsAbout`、`sameAs`；`worksFor` 与 `alumniOf` 只有在 `SITE_ORGANIZATION` / `SITE_ALUMNI` 填写真实名称后才输出，避免结构化数据与页面内容不一致。
 - 404、离线兜底等不希望被索引的页面使用完整的 `title.absolute`，并设置 `robots: { index: false, follow: false }`。
 - Bing 站点验证值内置在 `src/config/site/seo.ts`，也可通过 `NEXT_PUBLIC_BING_SITE_VERIFICATION` 覆盖；Google 验证使用 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`。

@@ -24,9 +24,21 @@ export const SITE_SIGNATURE = '分享 · 开源 · 实践';
 
 /** 结构化数据与页脚使用的真实姓名 */
 export const SITE_AUTHOR_NAME = '张文涛';
+/** 英文名、曾用名或搜索别名；没有可靠来源时留空数组 */
+export const SITE_AUTHOR_ALTERNATE_NAMES = ['Wentao Zhang'] as const;
 export const SITE_JOB_TITLE = '全栈开发者';
 /** 页脚英文职称 */
 export const SITE_JOB_TITLE_EN = 'Full Stack Developer';
+/** 现职机构；未确认前保持为空，避免结构化数据与真实经历不一致 */
+export const SITE_ORGANIZATION = {
+  name: '',
+  url: '',
+} as const;
+/** 教育经历；未确认前保持为空 */
+export const SITE_ALUMNI = {
+  name: '',
+  url: '',
+} as const;
 /** JSON-LD knowsAbout */
 export const SITE_KNOWS_ABOUT = ['全栈开发', '开源项目', 'Web 开发'] as const;
 
