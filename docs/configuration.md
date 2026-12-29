@@ -119,7 +119,9 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 
 > 自动发版的 npm 发布仍使用内置 `GITHUB_TOKEN`，但版本回写使用 `MUSIC_GITHUB_APP_*` 生成的短期 App 令牌调用 GitHub GraphQL `createCommitOnBranch`，GitHub 会自动签名并标记 Verified。Jamendo 音乐快照也使用同一签名提交脚本。
 >
-> 内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份；若 `main` 规则集仍要求 PR、部署环境、CodeQL 或代码质量检查，必须把已安装的自建 GitHub App 加入 bypass 列表。若启用全分支 `Require signed commits`，本地开发者需要配置 GPG/SSH 签名；GraphQL 生成的自动化提交本身仍为 Verified。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
+> 内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份；若 `main` 规则集仍要求 PR、部署环境、CodeQL 或代码质量检查，必须把已安装的自建 GitHub App 加入 bypass 列表。
+>
+> `all-branches-signed-commits` 规则集（ID `30831777`）已对 `refs/heads/*` 启用 `required_signatures`，且不设置 bypass。本地开发者必须配置 SSH/GPG 签名并把公钥加入 GitHub Signing Keys；GraphQL 生成的自动化提交本身为 Verified。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
 
 ## 站点配置模块（`src/config/site/`）
 
