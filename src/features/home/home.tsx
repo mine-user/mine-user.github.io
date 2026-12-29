@@ -14,6 +14,7 @@ import { ProfileWrapper } from '@/features/profile/wrapper';
 import { DetroitBackground } from './background';
 import { Footer } from './footer';
 import { Header } from './header';
+import { HomeSeoContent } from './seo-content';
 
 // preload-skip 在水合前由同步脚本写入，之后不再变化。
 const subscribeToPreloadSkip = () => () => {};
@@ -99,6 +100,7 @@ const Home: React.FC = () => {
                 }}
               />
             </div>
+            <HomeSeoContent onContactClick={() => setContactOpen(true)} />
           </main>
           <Footer />
         </ScrollArea>
