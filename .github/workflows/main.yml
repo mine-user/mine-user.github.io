@@ -62,6 +62,12 @@ jobs:
       # （访客 IP 不可控）。Secrets / Variables 二选一配置即可，同名时 Secrets 优先。
       NEXT_PUBLIC_CONTACT_WEBHOOK_URL: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_URL || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_URL }}
       NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET: ${{ secrets.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET || vars.NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET }}
+      # —— WebMCP 浏览器 Origin Trial token（公开值，会进入静态 HTML）——
+      # Edge 未配置时使用 src/config/site/webmcp.ts 的默认 token；Chrome/通用
+      # token 仅在配置后输出。GitHub Variables 优先推荐，Secrets 仅兼容旧配置。
+      NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN: ${{ secrets.NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN || vars.NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN }}
+      NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN: ${{ secrets.NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN || vars.NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN }}
+      NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN: ${{ secrets.NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN || vars.NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN }}
       # 用提交号作为 BUILD_ID（next.config.ts 已支持），便于把线上版本与提交对应
       BUILD_ID: ${{ github.sha }}
     steps:

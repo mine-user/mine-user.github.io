@@ -22,20 +22,32 @@ WebMCP 仍是实验性 API，不同浏览器的入口和支持范围不同。本
 
 ### 生产环境 Origin Trial
 
-Chrome 和 Edge 的 Origin Trial token 不通用，需要分别注册。本站在根布局中按 token 数组输出所有已配置的 Origin Trial meta：
+Chrome 和 Edge 的 Origin Trial token 不通用，需要分别注册。注册时域名填写裸域 `https://zhang-wentao.tech`，并开启子域名匹配以覆盖 `www.zhang-wentao.tech`；不要填写路径、查询参数或末尾斜杠。
+
+- Chrome 注册入口：<https://developer.chrome.google.cn/origintrials/#/register_trial/4163014905550602241>
+- Edge 注册入口：<https://developer.microsoft.com/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a>
+
+本站在根布局中按 token 数组输出所有已配置的 Origin Trial meta：
 
 ```html
 <meta http-equiv="origin-trial" content="EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN">
 <meta http-equiv="origin-trial" content="CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN">
 ```
 
-Token 配置在 `src/config/site/webmcp.ts`，也可以通过以下构建变量覆盖或增加：
+Chrome 与 Edge 使用相同的注入方式：token 默认直接写在 `src/config/site/webmcp.ts`：
+
+- Edge：`EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`
+- Chrome：`CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`
+
+如需在不修改代码的情况下覆盖或追加 token，可使用以下构建变量：
 
 - `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`
 - `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`
 - `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`（通用追加 token）
 
-Origin Trial token 是浏览器端公开令牌，不是服务端密钥；token 到期或轮换后，需要在对应浏览器的 Origin Trials 后台 Renew，并更新配置或构建变量。Firefox 的旧 `navigator.modelContext` 入口不需要 Origin Trial，但它只代表实验实现，不能替代 Chrome/Edge 的正式试用配置。
+本地开发可写入 `.env.local`；GitHub Actions 构建时，`main.yml` 会从 `pages-build` 环境或仓库 Variables/Secrets 读取同名变量并注入。GitHub Variables/Secrets 只是可选覆盖入口，不是 Chrome token 的必需配置。变量修改后必须重新构建、发布并刷新 EdgeOne HTML 缓存。
+
+Origin Trial token 是浏览器端公开令牌，不是服务端密钥；token 到期或轮换后，需要在对应浏览器的 Origin Trials 后台 Renew，并更新代码默认值、`.env.local` 或 GitHub 构建变量。Firefox 的旧 `navigator.modelContext` 入口不需要 Origin Trial，但它只代表实验实现，不能替代 Chrome/Edge 的正式试用配置。
 
 ### 查看已注册工具
 
