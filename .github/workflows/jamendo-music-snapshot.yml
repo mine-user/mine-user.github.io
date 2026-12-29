@@ -87,7 +87,7 @@ jobs:
       - name: 提交签名快照
         if: ${{ steps.config.outputs.skip != 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
           if git diff --quiet -- music-source/jamendo-playlist.json; then
