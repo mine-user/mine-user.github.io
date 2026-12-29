@@ -63,6 +63,16 @@ await document.modelContext?.getTools()
 
 如果页面没有输出 `origin-trial` meta，优先确认变量是否在构建时存在、工作流是否重新运行、EdgeOne 是否仍缓存旧 HTML；如果 meta 存在但 API 不可用，再检查浏览器版本、Origin Trial 有效期、域名/子域名配置和浏览器 flag。
 
+## 访问分析（Microsoft Clarity）
+
+站点接入 Microsoft Clarity 用于会话回放、热力图和行为分析。Project ID 是浏览器端公开标识，默认值写在 `src/config/site/analytics.ts`，不是服务端密钥；Clarity 脚本由浏览器异步加载，不阻塞首屏渲染。
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CLARITY_PROJECT_ID` | 否 | 覆盖默认 Clarity Project ID（当前为 `100qxr36k3c`）。留空且未设置代码默认值时不输出脚本。 |
+
+CSP 白名单同样集中在 `analytics.ts`：脚本与上报域名包含 `https://www.clarity.ms`、`https://*.clarity.ms` 和 `https://c.bing.com`；图片资源继续由现有 `img-src https:` 兜底。Clarity 会收集访客行为数据，隐私政策和数据跨境合规要求需由站点所有者自行评估并在必要时补充告知/同意机制。
+
 ## 本地开发
 
 | 变量 | 必填 | 说明 |
@@ -86,6 +96,7 @@ await document.modelContext?.getTools()
 | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的公开默认值 |
 | `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的 Chrome 默认值（当前为空） |
 | `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 追加其他 WebMCP/Chromium Origin Trial token |
+| `NEXT_PUBLIC_CLARITY_PROJECT_ID` | 可选构建期变量 | 覆盖 Microsoft Clarity Project ID；未配置时使用 `analytics.ts` 中的公开默认值 |
 | `GITHUB_REPOSITORY` | Actions 内置 | 未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
 | `NODE_ENV` | 框架内置 | 区分开发与生产行为 |
 
@@ -95,6 +106,7 @@ await document.modelContext?.getTools()
 | --- | --- | --- | --- |
 | `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
 | `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets（均为可选覆盖） | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | WebMCP 浏览器 Origin Trial 公开 token 的 CI 覆盖入口；Chrome/Edge 的主默认值均在 `src/config/site/webmcp.ts`，未配置覆盖变量时使用代码默认值 |
+| `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets（可选覆盖） | `NEXT_PUBLIC_CLARITY_PROJECT_ID` | Microsoft Clarity 公开 Project ID 的 CI 覆盖入口；未配置时使用 `src/config/site/analytics.ts` 默认值 |
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
@@ -116,6 +128,8 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 | 模块 | 导出 | 作用 |
 | --- | --- | --- |
 | `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_SEO_TITLE`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、品牌名、SEO 标题、描述、备案、社交链接、版权起始年 |
+| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
+| `analytics.ts` | `SITE_CLARITY_PROJECT_ID`、`CLARITY_CSP` | Microsoft Clarity Project ID 与 CSP 脚本/上报域名白名单 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`SITE_GOOGLE_SITE_VERIFICATION`、`SITE_BING_SITE_VERIFICATION` | 分享卡尺寸、Apple 启动图设备表与搜索引擎站点验证值 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
