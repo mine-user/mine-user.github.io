@@ -13,9 +13,9 @@
 #   「上次包发成功但 push 被拒了」这种中断，下一次运行会自动补号继续，不会卡死。
 #
 # 死循环防护（两道，别删）：
-#   本工作流会往 main 推提交。GITHUB_TOKEN 产生的事件不会再生成工作流运行，但这层保护
-#   换成 PAT 就失效；所以提交信息固定带 `[skip ci]`，并用 gate 作业跳过 HEAD 标题含
-#   [skip ci] 或 [skip release]（音乐快照自动提交）的运行。两道一起用才与 token 类型无关。
+#   本工作流会往 main 推提交。内置 GITHUB_TOKEN 与 GitHub App 令牌产生的推送都不会触发
+#   新的工作流运行；为防止后续更换令牌或事件行为变化，提交信息仍固定带 `[skip ci]`，
+#   并用 gate 作业跳过 HEAD 标题含 [skip ci] 或 [skip release]（音乐快照自动提交）的运行。
 #
 # 版本规则：沿用你的 patch 满 50 进位 minor、minor 满 50 进位 major；
 #   先剥掉 -prerelease / +build 后缀再比数值（否则 [ 1-0 -lt 50 ] 会报 integer expression
@@ -24,13 +24,13 @@
 # 前置条件：
 #   1) Settings → Actions → General → Workflow permissions = Read and write，
 #      否则发包/建 Release 都报 403 Resource not accessible by integration。
-#   2) 回写版本号使用内置 GITHUB_TOKEN 调 GitHub GraphQL createCommitOnBranch，
-#      提交由 GitHub 自动签名，可通过「Require signed commits」规则；不需要 PAT，
-#      也不需要在仓库里保存 GPG/SSH 私钥。
+#   2) 回写版本号使用 MUSIC_GITHUB_APP_* 生成的短期 GitHub App 令牌调 GraphQL
+#      createCommitOnBranch；提交由 GitHub 自动签名，可通过「Require signed commits」规则。
+#      内置 GITHUB_TOKEN 不能作为仓库规则集的 bypass 身份，因此不能直接绕过 PR/部署规则。
 #   3) 所有 action 固定到完整 commit SHA（本仓库策略），且都属 runs.using: node24 那代：
 #      actions/checkout v7.0.1 / oven-sh/setup-bun v2.2.0 / actions/cache v6.1.0。
-#   4) 发包与建 Release、回写提交都用内置 GITHUB_TOKEN。给「工作流之外」装包才需要 classic PAT
-#      （GPR 不支持 fine-grained PAT）。
+#   4) 发包与建 Release 用内置 GITHUB_TOKEN；git fetch 与 GraphQL 回写使用 GitHub App 令牌。
+#      给「工作流之外」装包才需要 classic PAT（GPR 不支持 fine-grained PAT）。
 #   5) 与 main.yml 共存：同一次用户 push 会既部署 Pages 又发一个 npm 版本；本工作流自己的
 #      版本号提交带 [skip ci]，不会重复触发 Pages 部署。
 #   6) 供应链证明（artifact attestation）需要 id-token: write（OIDC 无密钥签名）与
@@ -94,12 +94,22 @@ jobs:
       PKG_NAME: personal-site-nextjs
       MAX_COMPONENT: '50'
     steps:
+      - name: 生成 GitHub App 短期令牌
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.MUSIC_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MUSIC_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: 获取源码
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0 # Release 正文要按「上一个 tag 起」列提交，需要历史与 tag
           # 凭据不进仓库：v7 用 includeIf 引入 $RUNNER_TEMP 下的凭据文件，回写那一步会自己
-          # 用 GITHUB_TOKEN 设置 origin，两套凭据互不覆盖。
+          # 用 App 令牌设置 origin，两套凭据互不覆盖。
           persist-credentials: false
 
       - name: 安装 Bun
@@ -252,13 +262,13 @@ jobs:
         id: push
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
           BRANCH="${GITHUB_REF_NAME:?push 事件应有分支名}"
 
           # checkout v7 可能通过 includeIf/extraheader 注入凭据；GraphQL 回写只使用
-          # GH_TOKEN，git fetch 仍需要读取远端引用，因此先清理旧凭据并显式设置 origin。
+          # App 令牌，git fetch 仍需要读取远端引用，因此先清理旧凭据并显式设置 origin。
           for key in $(git config --local --name-only --get-regexp '^(http\..*\.extraheader|includeif\..*\.path)$' || true); do
             git config --local --unset-all "$key" || true
           done
@@ -312,7 +322,7 @@ jobs:
       - name: 创建 GitHub Release（同时产生 tag）
         env:
           NEW_VERSION: ${{ steps.ver.outputs.version }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TARGET_SHA: ${{ steps.push.outputs.pushed_sha }}
           TGZ_PATH: ${{ steps.pack.outputs.tgz }}
           BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
@@ -383,7 +393,7 @@ jobs:
           echo "403 Resource not accessible by integration → Settings → Actions → General → Workflow permissions 改成 Read and write"
           echo "401 → GITHUB_TOKEN 只对触发 workflow 的仓库有效，PKG_SCOPE 必须等于 owner（@mine-user）"
           echo "type:check / lint 失败 → 本地先跑 bun run type:check && bun run lint 修掉"
-          echo "包已发但回写失败 → 检查 GraphQL createCommitOnBranch 权限、expectedHeadOid 冲突与 GITHUB_TOKEN 写权限；该版本号作废，下次运行会自动补号"
+          echo "包已发但回写失败 → 检查 MUSIC_GITHUB_APP_* 令牌、App 的 Contents 写权限/规则集 bypass、GraphQL expectedHeadOid 冲突；该版本号作废，下次运行会自动补号"
           echo "回写报 fatal: ambiguous object name → refspec 的目标没写成全限定的 refs/remotes/...，git 生成了 refs/heads/origin/<分支> 造成歧义 ref"
           echo "gh release create 报 tag 已存在 → 本步骤已先 view 判存在；若仍冲突，说明 tag 指向旧提交，删该 tag 后重跑"
           echo "attest 步骤失败 → permissions 需 id-token: write 与 attestations: write，且仓库必须 public（私有库的 attestation 要 GitHub Enterprise）"
