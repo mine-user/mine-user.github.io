@@ -159,7 +159,16 @@ docs/                  配置、部署、迁移、模块与排障文档
 ## 质量与协作
 
 - **门禁**：`type:check` → `lint` → `build`，发版工作流在发包前跑一遍，失败不会白烧一个版本号。
-- **分支保护**：`main` 已启用规则集，要求 PR、必需部署环境、CodeQL 和代码质量检查；自动版本回写与音乐快照使用 `MUSIC_GITHUB_APP_*` 短期令牌调用 `createCommitOnBranch`，由 GitHub 生成 Verified 提交。内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份，因此自动化必须使用已加入 bypass 名单的自建 GitHub App。开启全分支签名规则后，本地提交也必须配置 GPG/SSH 签名。
+- **分支保护**：`main` 已启用规则集，要求 PR、必需部署环境、CodeQL 和代码质量检查；自动版本回写与音乐快照使用 `MUSIC_GITHUB_APP_*` 短期令牌调用 `createCommitOnBranch`，由 GitHub 生成 Verified 提交。内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份，因此自动化必须使用已加入 bypass 名单的自建 GitHub App。
+- **提交签名**：`all-branches-signed-commits` 规则集（ID `30831777`）已对 `refs/heads/*` 启用 `required_signatures`，且不设置 bypass。本地首次推送前需配置 SSH 或 GPG 签名，并把对应公钥加入 GitHub 的 Signing Keys：
+
+```bash
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+```
+
+GitHub 网页合并、GraphQL 自动提交和已签名的 PR 合并提交均满足该规则；未签名的本地直推会被拒绝。
 - **依赖**：Dependabot 每周一 09:00（Asia/Shanghai）提 PR，次版本与补丁合并成一个 PR；`next` / `react` 的主版本留人工升级。
 - **社区文件**：[行为准则](CODE_OF_CONDUCT.md)、[贡献指南](CONTRIBUTING.md)、[辅助功能说明](ACCESSIBILITY.md)。无障碍问题可使用专用 Issue 模板报告。
 

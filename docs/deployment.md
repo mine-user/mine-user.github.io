@@ -100,7 +100,8 @@
 也不需要 PAT 或 GPG 私钥。内置 `GITHUB_TOKEN` 不能加入仓库规则集 bypass 名单，
 所以该自建 App 必须同时具备 Contents 读写权限并位于规则集 bypass 列表。脚本位于
 `tooling/github/create-signed-commit.sh`，并发重试时以最新远端 HEAD 作为
-`expectedHeadOid`。
+`expectedHeadOid`。Release Notes 步骤会先 fetch 最新 `main` 引用，避免 GraphQL 提交只存在于远端、
+本地执行 `git log <version-sha>^` 时找不到父提交。
 
 ## 上线验证清单
 
