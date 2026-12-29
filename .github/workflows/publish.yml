@@ -333,6 +333,12 @@ jobs:
             echo "Release $TAG 已存在，跳过创建"
             exit 0
           fi
+          # GraphQL 回写只在远端创建提交，本地 checkout 不会自动获得该对象。
+          # 生成 Release Notes 前必须拉取最新分支引用，否则 git log "$SHA^" 会报
+          # unknown revision。
+          if [ -n "$TARGET_SHA" ]; then
+            git fetch --no-tags origin "+refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}"
+          fi
           SHA="${TARGET_SHA:-$GITHUB_SHA}"
           PREV=$(git describe --tags --abbrev=0 "$SHA^" 2>/dev/null || true)
           if [ -n "$PREV" ]; then
