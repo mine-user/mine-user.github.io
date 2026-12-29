@@ -7,6 +7,7 @@ import {
   sendMusicCommand,
   type MusicControlAction,
 } from '@/features/music/music-control-bus';
+import { getWebMcpContext } from './webmcp-context';
 
 const MAX_QUERY_LENGTH = 100;
 const MAX_SEARCH_LIMIT = 20;
@@ -227,17 +228,21 @@ const tools = [
 
 export function WebMcpPageTools() {
   useEffect(() => {
-    const context = document.modelContext;
+    const context = getWebMcpContext();
     if (!context) return;
 
     const controller = new AbortController();
-    const registrations = tools.map((tool) =>
-      Promise.resolve(context.registerTool(tool, { signal: controller.signal })).catch(
-        (error: unknown) => error,
+    const registrationPromise = Promise.allSettled(
+      tools.map((tool) =>
+        Promise.resolve(context.registerTool(tool, { signal: controller.signal })).catch(
+          (error: unknown) => error,
+        ),
       ),
     );
 
-    void Promise.allSettled(registrations);
+    // Chrome 160+ 可让 Agent 等待异步注册完成；旧浏览器没有该方法时忽略。
+    context.waitForToolsUntil?.(registrationPromise);
+    void registrationPromise;
 
     return () => controller.abort();
   }, []);

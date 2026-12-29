@@ -5,7 +5,7 @@ import { PwaRegistration } from '@/features/pwa/pwa-registration';
 import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
-import { EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN, SITE_BASE_PATH, SITE_LANG } from '@/config/site';
+import { SITE_BASE_PATH, SITE_LANG, WEBMCP_ORIGIN_TRIAL_TOKENS } from '@/config/site';
 import { buildPageCsp } from '@/lib/csp';
 
 import './globals.css';
@@ -25,13 +25,11 @@ export default function RootLayout({
       <head>
         {/* 禁止浏览器把页面自动翻译成其他语言，避免中文文案被改写 */}
         <meta name="google" content="notranslate" />
-        {/* Edge WebMCP Origin Trial：必须在初始 HTML 的 head 中提前提供。 */}
-        {EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN ? (
-          <meta
-            httpEquiv="origin-trial"
-            content={EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN}
-          />
-        ) : null}
+        {/* WebMCP Origin Trial：必须在初始 HTML 的 head 中提前提供；
+            不同浏览器的 token 互不通用，因此按 token 分别输出。 */}
+        {WEBMCP_ORIGIN_TRIAL_TOKENS.map((token) => (
+          <meta key={token} httpEquiv="origin-trial" content={token} />
+        ))}
         {/* 静态托管（GitHub Pages）无法自定义响应头：CSP 只能以 meta 下发
             （frame-ancestors 等仅响应头有效的指令被浏览器忽略，故不生成）。
             移出 Vercel 形态后这里无条件输出，客户端/服务端求值一致，

@@ -8,24 +8,34 @@
 
 ### 浏览器要求
 
-- 使用支持 WebMCP 的 Chromium 系浏览器，例如较新版本的 Chrome、Edge、Brave 或 Opera。
-- 生产环境必须通过 HTTPS 访问；本地开发可使用 `localhost`。
-- 如果当前版本仍需实验开关：
-  - Chrome：打开 `chrome://flags/#enable-webmcp-testing`，启用后重启浏览器。
-  - Edge：打开 `edge://flags`，搜索 `webmcp`，启用 **WebMCP for testing** 后重启浏览器。
-  - 其他 Chromium 浏览器以对应 Flag 或官方发布说明为准。
+WebMCP 仍是实验性 API，不同浏览器的入口和支持范围不同。本站只做特性检测和旧入口兼容，不会为不支持的浏览器模拟 WebMCP 运行时。
 
-### Edge 生产环境 Origin Trial
+| 浏览器 | 当前适配方式 |
+| --- | --- |
+| Chrome | Chrome 149+ 可通过 Chrome Origin Trial 或 `chrome://flags/#enable-webmcp-testing` 启用；生产 token 与 Edge 不通用。 |
+| Edge | Edge 159+ 可通过 Edge Origin Trial 启用；本地可在 `edge://flags` 搜索 `webmcp`，启用 **WebMCP for testing** 后重启。 |
+| Opera、Brave、Arc 等 Chromium 浏览器 | 通常可使用 Chromium 的 WebMCP 实现或浏览器自身的 Agent 能力，但 Origin Trial、Flag 和 Agent 集成可能不同，需要按具体版本验证。 |
+| Firefox | 早期实验版本曾使用 `navigator.modelContext`；本站会在该入口存在时尝试注册。稳定版未开放前，不保证生产可用。 |
+| Safari / WebKit | 目前没有可用的站点侧 WebMCP 生产实现；普通页面、音乐播放器和其他功能不受影响。 |
 
-Edge 159 或更高版本可通过 Origin Trial 在正式域名上启用 WebMCP，无需用户手动打开 Flag。本站已在根布局输出 Edge Origin Trial meta：
+生产环境必须通过 HTTPS 访问；本地开发可使用 `localhost`。Chrome 本地开关为 `chrome://flags/#enable-webmcp-testing`，Edge 本地开关为 `edge://flags` 中的 **WebMCP for testing**。
+
+### 生产环境 Origin Trial
+
+Chrome 和 Edge 的 Origin Trial token 不通用，需要分别注册。本站在根布局中按 token 数组输出所有已配置的 Origin Trial meta：
 
 ```html
 <meta http-equiv="origin-trial" content="EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN">
+<meta http-equiv="origin-trial" content="CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN">
 ```
 
-Token 配置在 `src/config/site/webmcp.ts`，也可以通过构建变量 `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` 覆盖。它是浏览器端公开 token，不是服务端密钥；token 到期或轮换后，需要在 Edge Origin Trials 后台 Renew，并更新配置或构建变量。
+Token 配置在 `src/config/site/webmcp.ts`，也可以通过以下构建变量覆盖或增加：
 
-Edge 与 Chrome 的 Origin Trial token 不通用；Chrome 若也要面向正式用户开放，需要单独注册并输出 Chrome token。
+- `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`
+- `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`
+- `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`（通用追加 token）
+
+Origin Trial token 是浏览器端公开令牌，不是服务端密钥；token 到期或轮换后，需要在对应浏览器的 Origin Trials 后台 Renew，并更新配置或构建变量。Firefox 的旧 `navigator.modelContext` 入口不需要 Origin Trial，但它只代表实验实现，不能替代 Chrome/Edge 的正式试用配置。
 
 ### 查看已注册工具
 
@@ -35,7 +45,7 @@ Edge 与 Chrome 的 Origin Trial token 不通用；Chrome 若也要面向正式�
 4. 也可以在 Console 执行：
 
 ```js
-const context = document.modelContext;
+const context = document.modelContext ?? navigator.modelContext;
 
 if (!context) {
   console.warn('当前浏览器未提供 WebMCP API');

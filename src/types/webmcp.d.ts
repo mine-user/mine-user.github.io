@@ -45,9 +45,15 @@ declare global {
       options?: WebMcpRegisterOptions,
     ) => Promise<unknown> | unknown;
     getTools?: (options?: { fromOrigins?: string[] }) => Promise<unknown[]> | unknown[];
+    waitForToolsUntil?: (readyPromise: Promise<unknown>) => void;
   }
 
   interface Document {
+    modelContext?: WebMcpModelContext;
+  }
+
+  interface Navigator {
+    /** Firefox 早期 WebMCP 原型使用的旧入口。 */
     modelContext?: WebMcpModelContext;
   }
 }
