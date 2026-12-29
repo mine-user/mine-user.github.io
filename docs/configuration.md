@@ -43,6 +43,29 @@ WebMCP 是浏览器实验能力。Chrome、Edge 等浏览器的 Origin Trial tok
 
 Chrome token 注册入口：<https://developer.chrome.google.cn/origintrials/#/register_trial/4163014905550602241>。Edge token 注册入口：<https://developer.microsoft.com/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a>。token 到期前需要在对应控制台 Renew；修改环境变量后必须重新构建并发布，EdgeOne 缓存刷新后线上 HTML 才会更新。
 
+### GitHub Actions 配置步骤
+
+1. 在 Chrome/Edge Origin Trials 后台注册域名。域名按控制台要求填写裸域 `zhang-wentao.tech`，并开启子域名匹配，使 `www.zhang-wentao.tech` 也能使用；不要填写路径、查询参数或末尾斜杠。
+2. 复制控制台生成的 Origin Trial token。它是公开浏览器令牌，不是 GitHub App Client ID、私钥或服务端密钥。
+3. 进入仓库 **Settings → Secrets and variables → Actions**：
+   - 推荐选择 **Variables → New repository variable**，名称填写 `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`，值粘贴 Chrome token。
+   - 如果只希望 Pages 构建环境使用，也可以进入 **Settings → Environments → pages-build → Environment variables** 添加同名变量。
+   - 若此前已误加到 Secrets，`main.yml` 也兼容读取 `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`；但由于 token 会进入公开 HTML，优先使用 Variables。
+4. Edge token 轮换时使用 `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`；其他 Chromium 试验 token 可放入 `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`。
+5. 合并到 `main` 触发 Pages 构建，或在 Actions 手动运行 `Deploy Next.js to GitHub Pages`。构建完成并刷新 EdgeOne 后，检查初始 HTML 是否包含对应 meta：
+
+```bash
+curl -L https://www.zhang-wentao.tech/ | grep -o '<meta http-equiv="origin-trial"[^>]*>'
+```
+
+6. 在对应浏览器中打开站点，通过 DevTools Console 检查上下文和工具：
+
+```js
+await document.modelContext?.getTools()
+```
+
+如果页面没有输出 `origin-trial` meta，优先确认变量是否在构建时存在、工作流是否重新运行、EdgeOne 是否仍缓存旧 HTML；如果 meta 存在但 API 不可用，再检查浏览器版本、Origin Trial 有效期、域名/子域名配置和浏览器 flag。
+
 ## 本地开发
 
 | 变量 | 必填 | 说明 |
