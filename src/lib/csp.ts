@@ -1,4 +1,4 @@
-import { CONTACT_WEBHOOK_ORIGIN, SITE_PWA } from '@/config/site';
+import { CLARITY_CSP, CONTACT_WEBHOOK_ORIGIN, SITE_PWA } from '@/config/site';
 
 /**
  * 页面 CSP 组装的唯一实现，白名单单一来源是 SITE_PWA.csp。
@@ -12,8 +12,14 @@ export function buildPageCsp(options?: {
   /** 是否追加 upgrade-insecure-requests（仅生产构建需要，本地 http 调试会打断） */
   allowUpgradeInsecureRequests?: boolean;
 }): string {
-  const script = SITE_PWA.csp.script.join(' ');
-  const connect = [...SITE_PWA.csp.connectShared, CONTACT_WEBHOOK_ORIGIN].filter(Boolean).join(' ');
+  const script = [...SITE_PWA.csp.script, ...CLARITY_CSP.script].join(' ');
+  const connect = [
+    ...SITE_PWA.csp.connectShared,
+    CONTACT_WEBHOOK_ORIGIN,
+    ...CLARITY_CSP.connect,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const frame = SITE_PWA.csp.frame.join(' ');
   const image = SITE_PWA.csp.imageSrc.join(' ');
 

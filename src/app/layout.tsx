@@ -2,6 +2,7 @@ import { MusicPlayer } from '@/features/music/music-player';
 import { WebMcpPageTools } from '@/features/webmcp/webmcp-page-tools';
 import { PageRestoreCoordinator } from '@/features/pwa/page-restore-coordinator';
 import { PwaRegistration } from '@/features/pwa/pwa-registration';
+import { ClarityAnalytics } from '@/components/analytics/clarity-analytics';
 import { HeadScripts } from '@/components/head-scripts';
 import { SiteInteractionGuard } from '@/components/site-interaction/guard';
 import { qqSharingMeta, siteMetadata, siteViewport, structuredData } from '@/config/seo/metadata';
@@ -41,6 +42,8 @@ export default function RootLayout({
         {/* 点击劫持：frame-ancestors 只能走响应头，静态托管下没有这个通道，
             站点也不提供被嵌入的场景，故不再单独生成。 */}
         <HeadScripts />
+        {/* Microsoft Clarity 行为分析：外链脚本异步加载，不阻塞首屏。 */}
+        <ClarityAnalytics />
         {/* AI 代理发现站点说明：llms.txt 是社区约定，不是搜索排名信号。 */}
         <link rel="describedby" href={`${SITE_BASE_PATH}/llms.txt`} />
         {/* 新字体由 index.css 的 @font-face 按需加载，font-display: swap
