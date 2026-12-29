@@ -1,0 +1,67 @@
+name: 无障碍问题
+description: 键盘、屏幕阅读器、对比度、字号、动画、焦点或表单可访问性问题
+title: "[a11y] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量提供复现步骤、环境和录屏/截图。安全漏洞不要公开提交，见 [SECURITY.md](https://github.com/mine-user/mine-user.github.io/blob/main/SECURITY.md)。
+  - type: input
+    id: url
+    attributes:
+      label: 页面 URL 或操作路径
+      placeholder: https://www.zhang-wentao.tech/music 或打开音乐胶囊后的播放列表
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题类型
+      multiple: true
+      options:
+        - 键盘操作 / 焦点丢失或不可见
+        - 屏幕阅读器朗读或语义错误
+        - 颜色对比度 / 字号 / 缩放
+        - 表单错误提示或 label 缺失
+        - 弹窗、抽屉或焦点陷阱
+        - 动画 / 减少动态效果
+        - 文本选择或复制
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 用户希望如何完成任务
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 发生了什么，焦点停在哪里，屏幕阅读器朗读了什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 使用 Tab 聚焦到音乐胶囊
+        2. 按 Enter 打开播放列表
+        3. 按方向键或 Esc
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 浏览器、系统与辅助技术
+      placeholder: Chrome 125 / Windows 11 / NVDA 2024.4；或 iPhone 17 / iOS 18 / VoiceOver
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图、录屏或朗读记录
+      description: 焦点截图、键盘操作录屏或屏幕阅读器文本导出会显著帮助定位
