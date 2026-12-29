@@ -62,8 +62,10 @@
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
 | `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用 |
-| `jamendo-music-snapshot.yml` | Repository Secrets | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | 可选的 GitHub App Client ID 与私钥，用于生成提交快照所需的短期令牌。迁移期也兼容旧名称 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY`；配置新名称并确认工作流成功后，可删除旧 QQ 名称 Secret |
+| `jamendo-music-snapshot.yml` | Repository Secrets | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | 启用 Jamendo 快照时需要的 GitHub App Client ID 与私钥，用于生成提交快照所需的短期令牌；App 需授予仓库 Contents 读写权限并安装到本仓库 |
 | `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照，默认北京时间每日 00:00（UTC 前一天 16:00）运行；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
+
+QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`、`QQ_MUSIC_COOKIE`、`QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` 和旧数字 App ID `QQ_MUSIC_APP_ID` 均不再被当前工作流引用。确认 Jamendo 使用 `MUSIC_GITHUB_APP_*` 运行成功后，可以在 GitHub Secrets 页面清理这些旧 Secret。
 
 > 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
 >
