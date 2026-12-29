@@ -1,6 +1,6 @@
 # WebMCP 页面工具使用说明
 
-本站通过浏览器原生 WebMCP API，把少量页面能力注册给浏览器内置 Agent、桌面端 AI 助手或受支持的浏览器扩展。它不是独立 MCP Server，也不需要后端接口、API Key 或 QQ 音乐 Cookie；工具直接在当前页面的 JavaScript 运行时中执行。
+本站通过浏览器原生 WebMCP API，把少量页面能力注册给浏览器内置 Agent、桌面端 AI 助手或受支持的浏览器扩展。它不是独立 MCP Server，也不需要后端接口、API Key 或第三方音乐平台 Cookie；工具直接在当前页面的 JavaScript 运行时中执行。
 
 > WebMCP 仍是实验性 API，浏览器版本、Flag、面板位置和工具调用协议可能变化。本站采用特性检测：不支持时不会注册工具，也不会影响普通浏览。
 
@@ -70,7 +70,7 @@ Agent 会读取工具描述和 JSON Schema，自行决定是否调用工具。�
 }
 ```
 
-返回内容只包含曲目元数据、来源、时长、是否有可播放音频、详情页和许可链接等，不包含 QQ 临时音频直链或任何 Cookie/凭证。
+返回内容只包含曲目元数据、来源、时长、是否有可播放音频、详情页和许可链接等，不包含第三方音乐平台的临时音频直链、Cookie 或凭证。
 
 ### `control_music` 示例
 
@@ -95,7 +95,7 @@ Agent 会读取工具描述和 JSON Schema，自行决定是否调用工具。�
 ```
 
 ```json
-{ "action": "select", "id": "qq-xxxxxxxx" }
+{ "action": "select", "id": "jamendo-xxxxxxxx" }
 ```
 
 ```json
@@ -133,7 +133,7 @@ const result = await document.modelContext.executeTool(
 
 ## 5. 安全边界
 
-- 工具只注册在当前页面的文档上下文中，不暴露服务端密钥、QQ Cookie、刷新令牌、音频签名 URL 或用户私有数据。
+- 工具只注册在当前页面的文档上下文中，不暴露服务端密钥、第三方音乐平台 Cookie、刷新令牌、音频签名 URL 或用户私有数据。
 - `navigate_to_page` 只允许与当前页面同源的 HTTP/HTTPS 地址，不能跳转到外部网站或危险协议。
 - 所有工具参数都按不可信输入校验：限制查询长度、数量、下标范围和允许的动作枚举。
 - 当前没有注册留言提交、打赏、删除、账号设置、表单发送等有副作用或涉及用户数据的操作。

@@ -35,7 +35,7 @@
 | 首屏形象 | Live2D 看板（WebGL 能力检测 + SDK 动态加载）、视差背景、打字机签名、全局自定义光标、CSS 渐进入场 |
 | 留言 | react-hook-form + zod 校验 + 蜜罐，浏览器直连机器人 Webhook，按主机名自适应飞书 / 钉钉 / 企微协议 |
 | 打赏 | 聚合收款码：电脑端在浏览器里画二维码给手机扫，移动端按 UA 直达收银台；纯静态、到账由支付 App 提示 |
-| 音乐胶囊 | 右下角悬浮播放器，支持本地曲库、QQ 热歌榜与 Jamendo 合法独立音乐；本地 LRC 同步，外部榜单由 Actions 生成静态快照并保留许可署名 |
+| 音乐胶囊 | 右下角悬浮播放器，支持本地曲库与 Jamendo 合法独立音乐；本地 LRC 同步，外部曲库由 Actions 生成静态快照并保留许可署名 |
 | PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
 | 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD、`llms.txt`、IndexNow 推送 |
 | 兼容兜底 | 首帧脚本识别旧 UA 并跳零 JS 提示页，误判可一键放行 |
@@ -147,9 +147,9 @@ src/
   lib/                 notify（Webhook 协议适配）、csp、logger、browser-support 等跨业务工具
   scripts/             首帧同步与兼容性脚本（构建为带 hash 的静态资源）
   vendor/              内置第三方副本与 Live2D 资源（各自保留上游许可）
-music-source/          本地曲库导入源（每首歌一个子目录）与 QQ/Jamendo 快照源文件
+music-source/          本地曲库导入源（每首歌一个子目录）与 Jamendo 快照源文件
 public/music/          生成曲库（整体 gitignore，构建时由导入脚本生成）
-tooling/music/         本地曲库导入、QQ 热歌榜与 Jamendo 快照脚本
+tooling/music/         本地曲库导入与 Jamendo 快照脚本
 tooling/seo/           IndexNow URL 推送脚本
 tooling/               校验、曲库导入、PostCSS 插件、依赖同步脚本
 docs/                  配置、部署、迁移、模块与排障文档
@@ -177,7 +177,7 @@ docs/                  配置、部署、迁移、模块与排障文档
 ## 隐私
 
 - 不引入第三方统计或广告脚本；访客数据不落库，留言只经机器人 Webhook 直达。
-- 本地音乐来自仓库内导入的曲库；QQ 音乐凭证与 Jamendo Client ID 仅保存在 GitHub Actions Secret 中，浏览器只读取不含凭证的静态快照。
+- 本地音乐来自仓库内导入的曲库；Jamendo Client ID 仅保存在 GitHub Actions Secret 中，浏览器只读取不含凭证的静态快照。
 
 ## 许可
 

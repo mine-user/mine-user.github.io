@@ -33,7 +33,7 @@
 | 新版本推不下去 | `/sw.js` 与 HTML 同源站策略：浏览器侧 `max-age=600`，最多滞后 10 分钟；确认 EdgeOne 没给 `/*` 配强制缓存（SW 一旦被边缘按长 TTL 缓存，客户端会长期停在旧版） |
 | 改了 EdgeOne 配置但头部没变 | 配置下发和节点生效有延迟；验证时加 `?cb=<时间戳>` 制造新缓存键，或在 EdgeOne 控制台刷新对应 URL。随机 query 还可能影响 EdgeOne 缓存键，需确认 query 忽略策略 |
 | `edgeone-purge.yml` 显示成功但 EdgeOne 没刷新 | 未配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` 时脚本会跳过并以成功退出；检查 Actions 日志是否出现“未配置”，并到 EdgeOne 控制台确认 `CreatePurgeTask` 任务记录。已配置密钥且日志出现 `JobId`、失败 0 个时，才表示接口提交成功 |
-| QQ 快照更新后仍读到旧 JSON/LRC | 检查 `edgeone-purge.yml` 日志中的“变更音乐文件数”和最终 URL 清单；若上一版 Pages 产物下载失败，工作流会回退刷新当前 `music/` 下的 JSON/LRC。`music/lyrics/<id>.lrc` 等非哈希路径不会因文件名变化而自动绕过边缘缓存 |
+| Jamendo 快照更新后仍读到旧 JSON/LRC | 检查 `edgeone-purge.yml` 日志中的“变更音乐文件数”和最终 URL 清单；若上一版 Pages 产物下载失败，工作流会回退刷新当前 `music/` 下的 JSON/LRC。`music/lyrics/<id>.lrc` 等非哈希路径不会因文件名变化而自动绕过边缘缓存 |
 | 发版后十分钟内出现 404（`_next/static` 旧哈希） | 旧 HTML 还在浏览器里，而 Pages 只保留最新一次部署，旧哈希文件已被删。首帧脚本会兜底：脚本 / chunk 加载失败时带 `_r` 重新导航一次拿新 HTML（`sessionStorage` 10 秒冷却，防循环）。要缩短窗口只能让 HTML 更短命，或把静态资源拆到独立域名 |
 | 新浏览器被拦在「版本过低」页 | 点兜底页底部「仍要继续访问」（`?browser-check-continue=1`，脚本写会话 Cookie 放行）；批量误判需调 `SITE_BROWSER_MINIMUMS` 或补 `browser-support.ts` 的 UA 解析 |
 | DNS 改了不生效 | TrafficRoute 记录 TTL 为 600 秒，公共递归 DNS 可能等待 10 分钟以上；`www` 与裸域是两条独立记录、两个 EdgeOne 域名，改一条不会自动同步另一条。可用 `1.1.1.1`、`8.8.8.8`、`223.5.5.5` 分别核对 |

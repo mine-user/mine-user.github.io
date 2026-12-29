@@ -37,7 +37,7 @@
 
 ## 本地音乐
 
-音乐胶囊读取本地曲库、QQ 静态快照和 Jamendo 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。QQ 快照源文件 `music-source/qq-playlist.json` 和歌词目录 `music-source/qq/` 由 GitHub Actions 生成并提交；Jamendo 快照源文件 `music-source/jamendo-playlist.json` 由 Jamendo Actions 生成并提交。导入脚本会复制两个快照到 `public/music/`，复制 QQ 歌词到 `public/music/lyrics/` 并生成统一的 `lyrics.json`。配置见 [music-source/README.md](../music-source/README.md)，细节见 [modules.md](modules.md#音乐胶囊)。
+音乐胶囊读取本地曲库和 Jamendo 静态快照。把有授权的音频 / 封面 / 歌词按**每首歌一个子目录**放入 `music-source/<歌曲>/`（约定见该目录 `README.md`），启动或构建前会自动执行 `bun run music:import` 生成本地 `public/music/` 文件（已 gitignore）。Jamendo 快照源文件 `music-source/jamendo-playlist.json` 由 Jamendo Actions 生成并提交；导入脚本会复制快照到 `public/music/`，并生成统一的 `lyrics.json`。配置见 [music-source/README.md](../music-source/README.md)，细节见 [modules.md](modules.md#音乐胶囊)。
 
 ## 构建 / 部署变量
 
@@ -61,12 +61,8 @@
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
 | `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并回写版本号提交 |
-| `qq-music-snapshot.yml`（QQ 快照） | Repository Secrets | `QQ_MUSIC_CREDENTIAL` | QQ 完整凭证 JSON；刷新后由工作流用 GitHub App 短期令牌写回同名 Secret |
-| `qq-music-snapshot.yml` | Repository Secrets | `QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | GitHub App Client ID（`Iv` 开头，不是数字 App ID）与私钥；App 需有 Contents/Secrets 读写权限并安装到本仓库。内置 `GITHUB_TOKEN` 不能写 Actions Secret。旧版数字 ID Secret `QQ_MUSIC_APP_ID` 已不再被当前工作流使用 |
-| `qq-music-snapshot.yml` | Repository Secrets（可选） | `QQ_MUSIC_COOKIE` | 旧版 Cookie；仅能拉取/换链，不能自动续期 |
-| `qq-music-snapshot.yml` | Repository Variables（可选） | `QQ_TOP_ID`、`QQ_MUSIC_LIMIT`、`QQ_ROTATE_TOP`、`QQ_LYRICS_DIR` | 固定榜单 ID、每轮曲目数量（默认 100）、是否每次随机换榜（默认 true）和 QQ 歌词目录（默认 `music-source/qq`）；`QQ_TOP_ID=random` 且换榜开启时每次随机选择 |
-| `qq-credential-health.yml`（QQ 凭证巡检） | Repository Secrets | `QQ_MUSIC_CREDENTIAL`、`QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` | 每日北京时间 03:23 强制验证一次 `refresh_token` 续期链路；只检查/更新凭证，不抓取榜单或提交快照。刷新后的凭证仍由 GitHub App 令牌写回。旧 Cookie 没有 `refresh_token` 时巡检会明确失败 |
-| `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用。工作流还复用 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY` 生成提交令牌 |
+| `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用 |
+| `jamendo-music-snapshot.yml` | Repository Secrets | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | 可选的 GitHub App Client ID 与私钥，用于生成提交快照所需的短期令牌。迁移期也兼容旧名称 `QQ_MUSIC_CLIENT_ID` / `QQ_MUSIC_APP_PRIVATE_KEY`；配置新名称并确认工作流成功后，可删除旧 QQ 名称 Secret |
 | `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照，默认北京时间每日 00:00（UTC 前一天 16:00）运行；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
 
 > 自动发版不需要任何仓库 secret：回写版本号用的是内置 `GITHUB_TOKEN`。仓库**没有**规则集 / 分支保护 —— 原来那条 `main` 规则集已删除，所以「怎么把 Actions App 放进 bypass 名单」这件事已经不存在了（UI 里本来也没这一项，API 会报 `Actor GitHub Actions integration must be part of the ruleset source or owner organization`）。
@@ -85,7 +81,7 @@
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
-| `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`qqPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 QQ 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
+| `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`jamendoPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 Jamendo 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
 | `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
 
 `src/config/seo/metadata.ts` 负责 `metadata` / `viewport`、OG 与 QQ 分享 Microdata 的装配。
