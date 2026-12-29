@@ -71,7 +71,7 @@ await document.modelContext?.getTools()
 | --- | --- | --- |
 | `NEXT_PUBLIC_CLARITY_PROJECT_ID` | 否 | 覆盖默认 Clarity Project ID（当前为 `100qxr36k3c`）。留空且未设置代码默认值时不输出脚本。 |
 
-CSP 白名单同样集中在 `analytics.ts`：脚本与上报域名包含 `https://www.clarity.ms`、`https://*.clarity.ms` 和 `https://c.bing.com`；图片资源继续由现有 `img-src https:` 兜底。Clarity 会收集访客行为数据，隐私政策和数据跨境合规要求需由站点所有者自行评估并在必要时补充告知/同意机制。
+CSP 白名单同样集中在 `analytics.ts`：脚本与上报域名包含 `https://www.clarity.ms`、`https://*.clarity.ms` 和 `https://c.bing.com`；图片资源继续由现有 `img-src https:` 兜底。引导脚本使用 Microsoft 官方片段的 `https://www.clarity.ms/tag/<project-id>`，不附加额外来源参数。Clarity 会收集访客行为数据，隐私政策和数据跨境合规要求需由站点所有者自行评估并在必要时补充告知/同意机制。
 
 ## 本地开发
 
@@ -128,7 +128,6 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 | 模块 | 导出 | 作用 |
 | --- | --- | --- |
 | `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_SEO_TITLE`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、品牌名、SEO 标题、描述、备案、社交链接、版权起始年 |
-| `identity.ts` | `SITE_URL`、`SITE_LANG`、`SITE_LOCALE`、`SITE_NAME`、`SITE_DESCRIPTION`、`SITE_KEYWORDS`、`SITE_SIGNATURE`、`SITE_AUTHOR_NAME`、`SITE_JOB_TITLE`、`SITE_JOB_TITLE_EN`、`SITE_KNOWS_ABOUT`、`ICP_NUMBER`、`ICP_LINK`、`SITE_COPYRIGHT_START`、`SITE_SOCIAL_LINKS` | 域名、语言、文案、备案、社交链接、版权起始年 |
 | `analytics.ts` | `SITE_CLARITY_PROJECT_ID`、`CLARITY_CSP` | Microsoft Clarity Project ID 与 CSP 脚本/上报域名白名单 |
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`SITE_GOOGLE_SITE_VERIFICATION`、`SITE_BING_SITE_VERIFICATION` | 分享卡尺寸、Apple 启动图设备表与搜索引擎站点验证值 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
@@ -140,3 +139,10 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 | `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
 
 `src/config/seo/metadata.ts` 负责 `metadata` / `viewport`、OG 与 QQ 分享 Microdata 的装配。
+
+### SEO 标题与描述
+
+- `SITE_NAME` 仍是品牌名，用于 `applicationName`、manifest、OG `siteName`、JSON-LD 等位置；浏览器标签页和搜索结果标题使用信息量更完整的 `SITE_SEO_TITLE`。
+- Next.js metadata 是页面唯一的 `meta[name="description"]` 来源。QQ 分享兼容标签只输出 `itemProp="description"`，不要同时写 `name="description"`。
+- 404、离线兜底等不希望被索引的页面使用完整的 `title.absolute`，并设置 `robots: { index: false, follow: false }`。
+- Bing 站点验证值内置在 `src/config/site/seo.ts`，也可通过 `NEXT_PUBLIC_BING_SITE_VERIFICATION` 覆盖；Google 验证使用 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`。

@@ -119,7 +119,7 @@ bun run dev                        # http://localhost:3000
 
 - `src/app/robots.ts` 允许通用爬虫，并显式放行 `OAI-SearchBot`、`GPTBot`、`ClaudeBot`、`PerplexityBot`、`Google-Extended` 等 AI 搜索/抓取令牌。
 - `public/llms.txt` 为 AI 代理提供站点摘要、首页、GitHub、sitemap 和机器可读音乐清单；HTML 头部通过 `rel="describedby"` 指向它。
-- `src/config/seo/metadata.ts` 输出 `WebSite`、`ProfilePage`、`Person` JSON-LD，并支持 Google Search Console / Bing Webmaster 验证 meta。
+- `src/config/seo/metadata.ts` 输出 `WebSite`、`ProfilePage`、`Person` JSON-LD，并支持 Google Search Console / Bing Webmaster 验证 meta。首页使用完整 SEO 标题 `SITE_SEO_TITLE`，每个可索引页面只保留一个 `meta[name="description"]`；QQ 分享 Microdata 仅使用 `itemProp="description"`。
 - `.github/workflows/indexnow-ping.yml` 在 Pages 部署成功后读取线上 sitemap，并通过 IndexNow 通知 Bing、Yandex 等参与引擎；版本号、音乐快照等带 `[skip ci]` / `[skip release]` 的提交会跳过，也可手动运行并指定 URL。
 - Google 不参与 IndexNow。Google Search Console 仍需手动验证域名并提交 `https://www.zhang-wentao.tech/sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap 并查看 IndexNow 接收状态。
 
