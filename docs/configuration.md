@@ -82,7 +82,7 @@ await document.modelContext?.getTools()
 | `NEXT_PUBLIC_BASE_PATH` | `main.yml`（自定义域名设为空串） | 站点子路径前缀（`basePath` + 客户端 SW / 曲库路径）；未设置时按 `GITHUB_REPOSITORY` 仓库名推导 |
 | `BUILD_ID` | `main.yml`（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | 可选构建期变量 | Google Search Console 的 HTML 验证值；会输出 `google-site-verification` meta。验证值本身是公开标识，不是密钥 |
-| `NEXT_PUBLIC_BING_SITE_VERIFICATION` | 可选构建期变量 | Bing Webmaster Tools 的 HTML 验证值；会输出 `msvalidate.01` meta |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION` | 可选构建期变量 | Bing Webmaster Tools 的 HTML 验证值；未设置时使用 `src/config/site/seo.ts` 中内置的 `5CAD41AF615E4B7199D53AE6655E84FB`，会输出 `msvalidate.01` meta |
 | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的公开默认值 |
 | `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖 `CHROME_WEBMCP_ORIGIN_TRIAL_TOKEN_VALUE`；未配置时使用代码中的 Chrome 默认值（当前为空） |
 | `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 追加其他 WebMCP/Chromium Origin Trial token |
