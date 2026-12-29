@@ -13,8 +13,11 @@ export const SITE_GOOGLE_SITE_VERIFICATION =
   process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ?? '';
 
 /** Bing Webmaster Tools 的站点验证值；公开 meta，不是密钥。 */
+const BING_SITE_VERIFICATION_DEFAULT = '5CAD41AF615E4B7199D53AE6655E84FB';
+
 export const SITE_BING_SITE_VERIFICATION =
-  process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() ?? '';
+  process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION?.trim() ||
+  BING_SITE_VERIFICATION_DEFAULT;
 
 /** 分享卡片主图尺寸：1200×630，微信 / QQ / Twitter / Telegram 通用 */
 export const SITE_SOCIAL_IMAGE_SIZE = {
