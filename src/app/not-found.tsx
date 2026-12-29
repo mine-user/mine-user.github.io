@@ -1,4 +1,12 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: {
+    absolute: '页面不存在或已移动 - 张文涛的个人主页',
+  },
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (

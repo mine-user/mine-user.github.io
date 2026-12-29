@@ -79,6 +79,7 @@
 - 如需暂停自动推送，可停用 `indexnow-ping.yml` 工作流；手动运行仍可按需执行。
 - Google 不支持 IndexNow。Google Search Console 需手动验证域名并提交 `sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap，并在 IndexNow 报告中查看接收状态。
 - Bing 的 HTML 验证标签已内置在 `src/config/site/seo.ts`，部署后会输出 `<meta name="msvalidate.01" content="5CAD41AF615E4B7199D53AE6655E84FB" />`；如需覆盖，可配置 `NEXT_PUBLIC_BING_SITE_VERIFICATION`。Google 验证值仍可通过 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` 配置，重新部署后生效。
+- 每个可索引页面只能有一个 `meta[name="description"]`。QQ 分享需要的 Microdata 描述使用 `itemProp="description"`，不要再写 `name="description"`；首页 SEO 标题使用 `SITE_SEO_TITLE`，404/离线等不收录页面使用完整的 absolute 标题并保持 `noindex`。
 
 ## 浏览器 Agent 工具（WebMCP）
 
