@@ -25,7 +25,7 @@
 | 形态 | Next.js 16 App Router 纯静态导出（`output: 'export'`）+ 可安装 PWA（iOS 主屏 / 桌面 WCO） |
 | 在线 | <https://www.zhang-wentao.tech>（Pages 静态版，www 与裸域均 CNAME 到 EdgeOne）· `mine-user.github.io`（GitHub 边缘 301 到 www；旧 Fastly 缓存可能短暂先到裸域或 HTTP） |
 | 镜像 | [gitee.com/mine-user/mine-user](https://gitee.com/mine-user/mine-user)（同步可能滞后，以 GitHub 为准） |
-| 交付 | GitHub Actions 负责静态部署与自动发版；`main` 规则集要求 PR、部署环境、CodeQL 与代码质量检查，版本回写和音乐快照通过 GitHub GraphQL 签名提交，发包前还有 `type:check` → `lint` → `build` 门禁 |
+| 交付 | GitHub Actions 负责静态部署与自动发版；`main` 规则集要求 PR、部署环境、CodeQL 与代码质量检查，版本回写和音乐快照通过自建 GitHub App 短期令牌调用 GitHub GraphQL 签名提交，发包前还有 `type:check` → `lint` → `build` 门禁 |
 | 授权 | 代码 AGPL-3.0-only，内容 CC BY-NC 4.0，`src/vendor` 保留上游许可 |
 
 ## 能力一览
@@ -159,7 +159,7 @@ docs/                  配置、部署、迁移、模块与排障文档
 ## 质量与协作
 
 - **门禁**：`type:check` → `lint` → `build`，发版工作流在发包前跑一遍，失败不会白烧一个版本号。
-- **分支保护**：`main` 已启用规则集，要求 PR、必需部署环境、CodeQL 和代码质量检查；自动版本回写与音乐快照使用 `createCommitOnBranch`，由 GitHub 生成 Verified 提交。开启全分支签名规则后，本地提交也必须配置 GPG/SSH 签名。
+- **分支保护**：`main` 已启用规则集，要求 PR、必需部署环境、CodeQL 和代码质量检查；自动版本回写与音乐快照使用 `MUSIC_GITHUB_APP_*` 短期令牌调用 `createCommitOnBranch`，由 GitHub 生成 Verified 提交。内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份，因此自动化必须使用已加入 bypass 名单的自建 GitHub App。开启全分支签名规则后，本地提交也必须配置 GPG/SSH 签名。
 - **依赖**：Dependabot 每周一 09:00（Asia/Shanghai）提 PR，次版本与补丁合并成一个 PR；`next` / `react` 的主版本留人工升级。
 - **社区文件**：[行为准则](CODE_OF_CONDUCT.md)、[贡献指南](CONTRIBUTING.md)、[辅助功能说明](ACCESSIBILITY.md)。无障碍问题可使用专用 Issue 模板报告。
 

@@ -110,16 +110,16 @@ CSP 白名单同样集中在 `analytics.ts`：脚本与上报域名包含 `https
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
-| `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` | — | 发布 `@mine-user/personal-site-nextjs` 到 GitHub Packages、创建 Release，并通过 GraphQL 签名提交回写版本号 |
+| `publish.yml`（自动发版） | 内置 `GITHUB_TOKEN` + `MUSIC_GITHUB_APP_*` | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | `GITHUB_TOKEN` 用于发布 GitHub Packages；GitHub App 短期令牌用于 git fetch、GraphQL 签名回写版本号和创建 Release |
 | `jamendo-music-snapshot.yml` | Repository Secrets | `JAMENDO_CLIENT_ID` | Jamendo Developer Portal 申请的公开 API Client ID；仅在 Actions 服务端使用 |
-| `jamendo-music-snapshot.yml` | Repository Secrets | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | 启用 Jamendo 快照时需要的 GitHub App Client ID 与私钥，用于生成提交快照所需的短期令牌；App 需授予仓库 Contents 读写权限并安装到本仓库 |
+| `jamendo-music-snapshot.yml` | Repository Secrets | `MUSIC_GITHUB_APP_CLIENT_ID`、`MUSIC_GITHUB_APP_PRIVATE_KEY` | Jamendo 快照与发版回写共用的 GitHub App 凭据；App 需授予仓库 Contents 读写权限、安装到本仓库，并加入 `main` 规则集 bypass 列表 |
 | `jamendo-music-snapshot.yml` | Repository Variables（可选） | `JAMENDO_ENABLED`、`JAMENDO_LIMIT`、`JAMENDO_TAGS`、`JAMENDO_LANG` | 设为 `true` 后启用每日快照，默认北京时间每日 00:00（UTC 前一天 16:00）运行；数量默认 1000、最大 1000，脚本按 Jamendo 单次最多 200 条自动分页，并在本地随机排序。标签用 `+` 连接，语言过滤如 `zh`。Jamendo 主要是独立音乐，不是华语热歌榜 |
 
 QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`、`QQ_MUSIC_COOKIE`、`QQ_MUSIC_CLIENT_ID`、`QQ_MUSIC_APP_PRIVATE_KEY` 和旧数字 App ID `QQ_MUSIC_APP_ID` 均不再被当前工作流引用。确认 Jamendo 使用 `MUSIC_GITHUB_APP_*` 运行成功后，可以在 GitHub Secrets 页面清理这些旧 Secret。
 
-> 自动发版不需要任何仓库 secret：回写版本号使用内置 `GITHUB_TOKEN` 调用 GitHub GraphQL `createCommitOnBranch`，GitHub 会自动签名并标记 Verified。Jamendo 音乐快照也使用同一签名提交脚本。
+> 自动发版的 npm 发布仍使用内置 `GITHUB_TOKEN`，但版本回写使用 `MUSIC_GITHUB_APP_*` 生成的短期 App 令牌调用 GitHub GraphQL `createCommitOnBranch`，GitHub 会自动签名并标记 Verified。Jamendo 音乐快照也使用同一签名提交脚本。
 >
-> 若启用全分支 `Require signed commits`，本地开发者需要配置 GPG/SSH 签名；GitHub Actions 生成的提交由 GraphQL 自动签名，不需要把 Actions 加入 bypass。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
+> 内置 `github-actions[bot]` 不能作为仓库规则集 bypass 身份；若 `main` 规则集仍要求 PR、部署环境、CodeQL 或代码质量检查，必须把已安装的自建 GitHub App 加入 bypass 列表。若启用全分支 `Require signed commits`，本地开发者需要配置 GPG/SSH 签名；GraphQL 生成的自动化提交本身仍为 Verified。历史配置的 `RELEASE_PAT` 已不再被任何工作流引用。
 
 ## 站点配置模块（`src/config/site/`）
 
