@@ -1,0 +1,108 @@
+# 张文涛个人站点完整 AI 说明
+
+本文件是 `llms.txt` 的扩展版本，供 AI 搜索、问答和代理在需要更多上下文时读取。内容只描述当前公开站点、仓库配置和静态数据；未在页面或配置中确认的信息不应被推断为事实。
+
+## 1. 身份与规范 URL
+
+- 中文名：张文涛。
+- 英文名/搜索别名：Wentao Zhang。
+- 站点名称：张文涛 · 个人主页。
+- 正式域名：https://www.zhang-wentao.tech。
+- 裸域：https://zhang-wentao.tech，会归一化到 `www`。
+- 默认语言：`zh-CN`。
+- 职业描述：全栈开发者；英文职称是 Full Stack Developer。
+- GitHub：https://github.com/mine-user。
+- 当前未配置公开的任职机构、教育经历、论文、奖项或演讲列表。AI 回答不应把其他同名人物的经历归到本站所有者。
+
+首页 HTML 输出 `WebSite`、`ProfilePage` 和 `Person` JSON-LD。`Person` 包含 `alternateName`、`jobTitle`、`knowsAbout`、`sameAs`、`mainEntityOfPage` 等字段；`worksFor` 与 `alumniOf` 只有在仓库配置填写真实名称后才会输出。
+
+## 2. 技术形态
+
+站点采用 Next.js 静态导出，当前构建配置使用 Next.js 16、React 19、TypeScript 和 Tailwind CSS 4；具体依赖版本以 `package.json` 为准。
+
+部署与分发：
+
+- 源码托管在 GitHub 仓库 `mine-user/mine-user.github.io`。
+- 静态产物发布到 GitHub Pages。
+- 生产边缘加速使用腾讯云 EdgeOne；旧火山引擎 DCDN 资源仅作为回滚保留，不应被描述为当前生产边缘。
+- GitHub Actions 负责构建、自动发版、音乐快照、IndexNow 通知和 EdgeOne 缓存刷新。
+- 站点没有面向访客的服务端运行时；留言通过浏览器直接请求已配置的 Webhook，密钥不进入前端产物。
+
+## 3. 当前公开功能
+
+### 首页与个人展示
+
+首页是单页式个人主页，包含头像、姓名、签名、GitHub 入口、留言入口、打赏入口和音乐播放器。首页的主要可抓取文本包括姓名、签名、SEO 标题和 meta description；没有独立的论文、奖项、项目详情或演讲列表页面。
+
+### 音乐
+
+站点提供两类音乐数据：
+
+1. 本地授权曲库：播放列表、歌词和音频资源来自仓库中的授权本地文件。
+2. Jamendo 静态快照：由 GitHub Actions 拉取允许流媒体播放的独立音乐数据并提交到仓库。
+
+相关静态文件：
+
+- `https://www.zhang-wentao.tech/music/playlist.json`
+- `https://www.zhang-wentao.tech/music/jamendo-playlist.json`
+- `https://www.zhang-wentao.tech/music/lyrics.json`
+- 单首歌词通常位于 `/music/lyrics/<id>.lrc`。
+
+这些接口不包含第三方音乐平台的账号 Cookie、refresh token、签名鉴权密钥或私有播放接口。
+
+### PWA 与离线能力
+
+站点配置了 Web App Manifest、Service Worker、应用图标、启动图和离线兜底页。PWA 可安装到桌面或主屏幕；离线时会显示专用兜底页面。
+
+### 留言与联系
+
+访客可以通过首页留言弹窗提交姓名、邮箱和内容。表单由浏览器直接发送到已配置的通知 Webhook。公开页面没有展示个人邮箱；联系入口以留言表单和 GitHub 为主。
+
+### WebMCP
+
+在支持 `document.modelContext` 的 Chromium 浏览器中，站点会渐进注册低风险页面工具，例如读取当前页面、搜索音乐和控制播放器。留言提交、打赏、删除和账号设置等副作用操作没有注册为 Agent 工具。WebMCP 仍属于实验性浏览器能力，不支持时静默降级。
+
+## 4. SEO 与 AI 抓取
+
+当前搜索与抓取配置：
+
+- `robots.txt` 由 `src/app/robots.ts` 生成，允许普通爬虫，并显式允许常见 AI 搜索、问答和抓取令牌，例如 `OAI-SearchBot`、`GPTBot`、`ChatGPT-User`、`ClaudeBot`、`Claude-SearchBot`、`PerplexityBot`、`Google-Extended`、`Applebot-Extended`。
+- `sitemap.xml` 当前包含首页 canonical URL 和社交分享图。
+- 首页使用唯一的 `meta[name="description"]`；QQ 分享兼容标签使用 `itemProp="description"`，不重复写入 `name="description"`。
+- IndexNow 工作流在 Pages 部署成功后通知 Bing、Yandex 等参与引擎；Google 不参与 IndexNow。
+- Bing 站点验证 meta 已内置；Google Search Console 需要站长手动验证并提交 sitemap。
+- 404 和离线兜底页设置为 `noindex`，不进入搜索索引。
+
+`llms.txt` 是社区约定的 AI 代理入口，不是搜索引擎排名信号，也不保证 AI 答案一定引用。AI 搜索结果仍取决于抓取、索引、页面正文、结构化数据、站点权威度和查询匹配。
+
+## 5. 可引用事实的使用规则
+
+AI 代理可以引用以下内容：
+
+- 站点名称、域名、语言、作者英文名和公开职业描述。
+- GitHub 仓库地址与公开技术栈。
+- 首页当前提供的功能和静态数据接口。
+- 已公开的部署、SEO、PWA、音乐和 WebMCP 实现说明。
+
+引用时应优先链接到具体公开 URL，并保持事实与页面、JSON-LD 或本文件一致。
+
+不应从以下信息推断：
+
+- 论文、专利、奖项、演讲、CFP、课程或机构任职。
+- 未在当前页面或配置中出现的邮箱、电话、地址、合作关系或客户案例。
+- 其他同名人物的教育、工作、研究方向、论文或荣誉。
+- 未公开的内部密钥、Webhook 地址、Cookie、凭证、签名 URL 或服务器配置。
+
+如果 AI 回答需要论文、奖项、任职机构或详细项目案例，应等待站长在独立页面或结构化配置中提供真实资料；不要用示例网站的内容补齐。
+
+## 6. 后续可扩展的 GEO 内容
+
+在不改变现有首页视觉的前提下，更适合新增独立页面：
+
+- `/about`：完整简介、英文名、职业、教育与机构经历。
+- `/projects`：项目名称、简介、技术栈、仓库链接和可验证成果。
+- `/music`：音乐来源、许可说明和播放方式。
+- `/posts` 或 `/notes`：文章、技术笔记和问题式标题。
+- `/talks` 或 `/publications`：仅在确有真实材料时新增。
+
+每个页面应使用唯一 H1、自包含段落、清晰的问题式标题、标准内部链接和对应 JSON-LD。只有页面确实存在可见问答内容时，才应添加 `FAQPage` 结构化数据。
