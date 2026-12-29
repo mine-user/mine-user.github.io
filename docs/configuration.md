@@ -142,7 +142,7 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 
 ### SEO 标题与描述
 
-- `SITE_NAME` 仍是品牌名，用于 `applicationName`、manifest、OG `siteName`、JSON-LD 等位置；浏览器标签页和搜索结果标题使用信息量更完整的 `SITE_SEO_TITLE`。
+- `SITE_NAME` 是品牌主标题 `张文涛 · 个人主页`，用于 `applicationName`、manifest、OG `siteName`、JSON-LD 等位置；浏览器标签页和搜索结果标题使用以该主标题开头、并补充主题关键词的 `SITE_SEO_TITLE`，避免标题过短。
 - Next.js metadata 是页面唯一的 `meta[name="description"]` 来源。QQ 分享兼容标签只输出 `itemProp="description"`，不要同时写 `name="description"`。
 - 404、离线兜底等不希望被索引的页面使用完整的 `title.absolute`，并设置 `robots: { index: false, follow: false }`。
 - Bing 站点验证值内置在 `src/config/site/seo.ts`，也可通过 `NEXT_PUBLIC_BING_SITE_VERIFICATION` 覆盖；Google 验证使用 `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`。
