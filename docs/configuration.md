@@ -29,6 +29,20 @@
 | --- | --- | --- |
 | `NEXT_PUBLIC_DONATION_PAY_URL` | 否 | 覆盖默认的拉卡拉聚合收款码链接（微信 / 支付宝都能识别的那种统一收银链接）。**构建期求值，改完要重新构建** |
 
+## WebMCP Origin Trial（浏览器端公开 token）
+
+WebMCP 是浏览器实验能力。Chrome、Edge 等浏览器的 Origin Trial token 只用于让已注册域名在试验期内启用对应 API，会输出到初始 HTML 中，因此**不是服务端密钥**；但不同浏览器、不同 Origin Trial 的 token 不通用，不能互相复用。
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 否 | Edge WebMCP Origin Trial token。未设置时使用 `src/config/site/webmcp.ts` 中已提交的默认 Edge token；轮换时可用该变量覆盖，也可以更新代码默认值。 |
+| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 否 | Chrome WebMCP Origin Trial token。需要在 Chrome Origin Trials 中为 `https://zhang-wentao.tech` 注册；若要覆盖 `www.zhang-wentao.tech`，开启子域名匹配。 |
+| `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 否 | 通用追加 token，可用于其他 Chromium 试验或额外 token；多个 token 会去重后分别输出为 `<meta http-equiv="origin-trial">`。 |
+
+本地开发可写入 `.env.local`；GitHub Actions 构建时由 `main.yml` 从 `pages-build` 环境或仓库 Variables/Secrets 注入。由于变量名以 `NEXT_PUBLIC_` 开头，它们会在构建期内联进静态 HTML/JS，不适合存放任何需要保密的凭据。
+
+Chrome token 注册入口：<https://developer.chrome.google.cn/origintrials/#/register_trial/4163014905550602241>。Edge token 注册入口：<https://developer.microsoft.com/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a>。token 到期前需要在对应控制台 Renew；修改环境变量后必须重新构建并发布，EdgeOne 缓存刷新后线上 HTML 才会更新。
+
 ## 本地开发
 
 | 变量 | 必填 | 说明 |
@@ -49,6 +63,9 @@
 | `BUILD_ID` | `main.yml`（`github.sha`） | Next `generateBuildId` 与 SW 离线兜底页修订号 |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | 可选构建期变量 | Google Search Console 的 HTML 验证值；会输出 `google-site-verification` meta。验证值本身是公开标识，不是密钥 |
 | `NEXT_PUBLIC_BING_SITE_VERIFICATION` | 可选构建期变量 | Bing Webmaster Tools 的 HTML 验证值；会输出 `msvalidate.01` meta |
+| `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 覆盖默认 Edge WebMCP Origin Trial token；未配置时使用代码中的公开默认值 |
+| `NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 注入 Chrome WebMCP Origin Trial token，并在根布局输出对应 meta |
+| `NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN` | 可选构建期变量 | 追加其他 WebMCP/Chromium Origin Trial token |
 | `GITHUB_REPOSITORY` | Actions 内置 | 未提供 `NEXT_PUBLIC_BASE_PATH` 时推导 basePath |
 | `NODE_ENV` | 框架内置 | 区分开发与生产行为 |
 
@@ -56,7 +73,8 @@
 
 | 工作流 | 位置 | 名称 | 用途 |
 | --- | --- | --- | --- |
-| `main.yml`（Pages 部署） | Environment `pages-build` | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
+| `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables 或 Secrets | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`、`NEXT_PUBLIC_CONTACT_WEBHOOK_SECRET`（可选） | 留言直连飞书；**构建后内联进公开 JS，不是保密值** |
+| `main.yml`（Pages 部署） | Environment `pages-build` / Repository Variables（推荐）或 Secrets（兼容） | `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_CHROME_ORIGIN_TRIAL_TOKEN`、`NEXT_PUBLIC_WEBMCP_ORIGIN_TRIAL_TOKEN`（均可选） | WebMCP 浏览器 Origin Trial 公开 token；构建时注入并输出到初始 HTML。Edge 已有代码默认值，Chrome/通用 token 未配置时不输出对应 meta |
 | `edgeone-purge.yml`（EdgeOne 缓存刷新） | Repository Secrets | `TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`（兼容 `TENCENTCLOUD_SECRETID` / `TENCENTCLOUD_SECRETKEY`） | 调用 EdgeOne `CreatePurgeTask`；建议使用仅授予缓存刷新权限的子账号。未配置时脚本跳过且工作流成功，需看日志确认 |
 | `edgeone-purge.yml` | Repository Variables（可选） | `EDGEONE_ZONE_ID` | 覆盖脚本默认 EdgeOne 站点 ID |
 | `indexnow-ping.yml`（IndexNow 推送） | 公开文件 `public/indexnow-key.txt` | IndexNow key | 站点所有权证明；key 本身会随站点公开，不是密钥。工作流等待 `https://www.zhang-wentao.tech/indexnow-key.txt` 可访问后提交 sitemap URL；带 `[skip ci]` / `[skip release]` 的提交自动跳过 |
@@ -83,6 +101,7 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
 | `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
+| `webmcp.ts` | `WEBMCP_ORIGIN_TRIAL_TOKENS`、`EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN`（兼容旧导出） | 浏览器 WebMCP Origin Trial token 与构建变量覆盖；token 为公开浏览器标识 |
 | `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`jamendoPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 Jamendo 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |
 | `base-path.ts` | `SITE_BASE_PATH` | 部署前缀（`NEXT_PUBLIC_BASE_PATH`，自定义域名为空串） |
 
