@@ -12,8 +12,20 @@
 - 生产环境必须通过 HTTPS 访问；本地开发可使用 `localhost`。
 - 如果当前版本仍需实验开关：
   - Chrome：打开 `chrome://flags/#enable-webmcp-testing`，启用后重启浏览器。
-  - Edge：打开 `edge://flags/#enable-webmcp-testing`，启用后重启浏览器。
+  - Edge：打开 `edge://flags`，搜索 `webmcp`，启用 **WebMCP for testing** 后重启浏览器。
   - 其他 Chromium 浏览器以对应 Flag 或官方发布说明为准。
+
+### Edge 生产环境 Origin Trial
+
+Edge 159 或更高版本可通过 Origin Trial 在正式域名上启用 WebMCP，无需用户手动打开 Flag。本站已在根布局输出 Edge Origin Trial meta：
+
+```html
+<meta http-equiv="origin-trial" content="EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN">
+```
+
+Token 配置在 `src/config/site/webmcp.ts`，也可以通过构建变量 `NEXT_PUBLIC_WEBMCP_EDGE_ORIGIN_TRIAL_TOKEN` 覆盖。它是浏览器端公开 token，不是服务端密钥；token 到期或轮换后，需要在 Edge Origin Trials 后台 Renew，并更新配置或构建变量。
+
+Edge 与 Chrome 的 Origin Trial token 不通用；Chrome 若也要面向正式用户开放，需要单独注册并输出 Chrome token。
 
 ### 查看已注册工具
 
@@ -149,9 +161,10 @@ const result = await document.modelContext.executeTool(
 - 浏览器版本不支持或实验 Flag 未开启；
 - 页面不是 HTTPS，且不是 `localhost`；
 - 页面仍在加载，React 尚未完成水合和工具注册；
-- 当前使用的是不支持 WebMCP 的浏览器、嵌入式 WebView 或跨域 iframe。
+- 当前使用的是不支持 WebMCP 的浏览器、嵌入式 WebView 或跨域 iframe；
+- Edge Origin Trial token 的域名、子域名、有效期或 meta 位置不正确。
 
-普通访问不受影响；可先刷新页面并确认 Flag 已重启生效。
+普通访问不受影响；可先刷新页面并确认 Flag 已重启生效。生产环境可在 DevTools 的 Network/HTML 响应中确认 `<meta http-equiv="origin-trial">` 已出现在初始 `<head>`，并在 Edge Origin Trials 后台核对注册域名、子域名开关和到期时间。
 
 ### `search_music` 返回 `loading` 或 `error`
 

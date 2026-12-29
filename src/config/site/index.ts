@@ -7,3 +7,4 @@ export * from './identity';
 export * from './music';
 export * from './pwa';
 export * from './seo';
+export * from './webmcp';
