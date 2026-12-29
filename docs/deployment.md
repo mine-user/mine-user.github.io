@@ -109,7 +109,7 @@
 7. `curl -sIL https://zhang-wentao.tech/<path>?query=1` 最终为 `200`，URL 收敛到
    `https://www.zhang-wentao.tech/<path>?query=1`；`mine-user.github.io` 允许经过 GitHub 旧缓存
    跳转，但最终链路不能出现同址循环。
-8. `/robots.txt`、`/sitemap.xml`、`/llms.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
+8. `/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/llms-full.txt` 和 `/indexnow-key.txt` 均返回 `200`，且 robots 中包含 AI 爬虫允许规则。
 9. 手动运行一次 `IndexNow URL push`，确认脚本输出 HTTP `200` 或 `202`；`202` 表示密钥仍在异步验证，稍后重试即可。
 10. 在支持 WebMCP 的 Chromium 浏览器中确认 `get_current_page`、`search_music` 可返回结果，`control_music` 能播放/切歌；不支持的浏览器无控制台报错。
 
