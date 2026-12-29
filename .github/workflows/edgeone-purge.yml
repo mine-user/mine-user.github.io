@@ -33,8 +33,8 @@ jobs:
         with:
           bun-version: 1.4.5
 
-      # HTML 文件名不变，每次发布都要刷新；音乐 JSON/LRC 等非哈希快照文件按与上一版
-      # Pages 产物的实际差异刷新，避免每次发布全量刷新音乐资源。
+      # HTML 文件名不变，每次发布都要刷新；音乐 JSON/LRC 与 SEO/AI 静态文件按与上一版
+      # Pages 产物的实际差异刷新，避免每次发布全量刷新非哈希资源。
       - name: 从 Pages 产物生成刷新清单
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,10 +49,12 @@ jobs:
 
           html_list="$RUNNER_TEMP/html-paths.txt"
           music_list="$RUNNER_TEMP/music-paths.txt"
+          seo_list="$RUNNER_TEMP/seo-paths.txt"
           purge_list="$RUNNER_TEMP/purge-paths.txt"
 
           ( cd "$RUNNER_TEMP/site" && find . -type f -name '*.html' | sed 's#^[.]/##' | LC_ALL=C sort ) > "$html_list"
           : > "$music_list"
+          : > "$seo_list"
 
           previous_run_id="$(
             gh run list --workflow=main.yml --limit 100 \
@@ -78,29 +80,43 @@ jobs:
                 relative_path="${relative_path#$RUNNER_TEMP/site/}"
                 case "$relative_path" in
                   music/*) printf '%s\n' "$relative_path" >> "$music_list" ;;
+                  llms.txt|llms-full.txt|robots.txt|sitemap.xml|indexnow-key.txt)
+                    printf '%s\n' "$relative_path" >> "$seo_list"
+                    ;;
                 esac
               done < <(
                 git diff --no-index --name-status \
                   "$RUNNER_TEMP/previous-site" "$RUNNER_TEMP/site" || true
               )
             else
-              echo "::warning::上一版 Pages 产物下载或解压失败，回退刷新当前音乐 JSON/LRC"
+              echo "::warning::上一版 Pages 产物下载或解压失败，回退刷新当前音乐 JSON/LRC 与 SEO/AI 文件"
               if [ -d "$RUNNER_TEMP/site/music" ]; then
                 find "$RUNNER_TEMP/site/music" -type f \( -name '*.json' -o -name '*.lrc' \) -print \
                   | sed "s#^$RUNNER_TEMP/site/##" >> "$music_list"
               fi
+              for seo_path in llms.txt llms-full.txt robots.txt sitemap.xml indexnow-key.txt; do
+                if [ -f "$RUNNER_TEMP/site/$seo_path" ]; then
+                  printf '%s\n' "$seo_path" >> "$seo_list"
+                fi
+              done
             fi
           else
-            echo "未找到可对比的上一版 Pages run，回退刷新当前音乐 JSON/LRC"
+            echo "未找到可对比的上一版 Pages run，回退刷新当前音乐 JSON/LRC 与 SEO/AI 文件"
             if [ -d "$RUNNER_TEMP/site/music" ]; then
               find "$RUNNER_TEMP/site/music" -type f \( -name '*.json' -o -name '*.lrc' \) -print \
                 | sed "s#^$RUNNER_TEMP/site/##" >> "$music_list"
             fi
+            for seo_path in llms.txt llms-full.txt robots.txt sitemap.xml indexnow-key.txt; do
+              if [ -f "$RUNNER_TEMP/site/$seo_path" ]; then
+                printf '%s\n' "$seo_path" >> "$seo_list"
+              fi
+            done
           fi
 
-          sort -u "$html_list" "$music_list" > "$purge_list"
+          sort -u "$html_list" "$music_list" "$seo_list" > "$purge_list"
           echo "HTML 文件数：$(wc -l < "$html_list")"
           echo "变更音乐文件数：$(wc -l < "$music_list")"
+          echo "变更 SEO/AI 静态文件数：$(wc -l < "$seo_list")"
           echo "待刷新路径总数：$(wc -l < "$purge_list")"
           head -30 "$purge_list"
 
