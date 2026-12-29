@@ -68,13 +68,13 @@
   （旧 HTML 引用的旧哈希资源在 Pages 上已不存在）。
 - EdgeOne 强制 HTTPS 已在站点级配置为 301；裸域到 www 仍由 GitHub Pages 源站返回 301，EdgeOne 透传。
 - 发布后的 EdgeOne 刷新由 `.github/workflows/edgeone-purge.yml` 执行，脚本为 `tooling/purge-edgeone.ts`。
-  工作流刷新当前 HTML，并对比上一版 Pages 产物，精准刷新发生变化的 `music/**` 文件（如 `jamendo-playlist.json`、`lyrics.json`、`.lrc`）；上一版产物不可用时回退刷新当前音乐 JSON/LRC。
+  工作流刷新当前 HTML，并对比上一版 Pages 产物，精准刷新发生变化的 `music/**` 文件（如 `jamendo-playlist.json`、`lyrics.json`、`.lrc`）以及 `llms.txt`、`llms-full.txt`、`robots.txt`、`sitemap.xml`、`indexnow-key.txt`；上一版产物不可用时回退刷新当前音乐 JSON/LRC 和上述 SEO/AI 文件。
   需配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`；未配置时工作流跳过刷新。
 
 ## 搜索收录与 AI 抓取
 
 - `robots.txt` 由 `src/app/robots.ts` 静态生成，除通配爬虫外显式允许常见 AI 搜索/抓取令牌；`sitemap.xml` 由 `src/app/sitemap.ts` 生成。
-- `public/llms.txt` 提供 AI 代理可读的站点摘要和入口，首页 HTML 通过 `rel="describedby"` 关联。
+- `public/llms.txt` 提供 AI 代理可读的站点摘要和入口，`public/llms-full.txt` 提供完整技术栈、功能、数据接口与引用边界；首页 HTML 通过 `rel="describedby"` 关联 `llms.txt`。
 - IndexNow 密钥文件为 `public/indexnow-key.txt`，部署后可通过 `https://www.zhang-wentao.tech/indexnow-key.txt` 访问。`indexnow-ping.yml` 在 Pages 部署成功后推送；带 `[skip ci]` / `[skip release]` 的版本或数据快照提交会跳过，手动运行可传入指定 URL。
 - 如需暂停自动推送，可停用 `indexnow-ping.yml` 工作流；手动运行仍可按需执行。
 - Google 不支持 IndexNow。Google Search Console 需手动验证域名并提交 `sitemap.xml`；Bing Webmaster Tools 可提交同一 sitemap，并在 IndexNow 报告中查看接收状态。
