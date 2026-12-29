@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 
 import {
+  SITE_ALUMNI,
   SITE_APPLE_SPLASH_SCREENS,
+  SITE_AUTHOR_ALTERNATE_NAMES,
   SITE_AUTHOR_NAME,
   SITE_BING_SITE_VERIFICATION,
   SITE_DESCRIPTION,
   SITE_GOOGLE_SITE_VERIFICATION,
   SITE_JOB_TITLE,
+  SITE_JOB_TITLE_EN,
   SITE_KEYWORDS,
   SITE_KNOWS_ABOUT,
   SITE_LANG,
   SITE_LOCALE,
   SITE_NAME,
+  SITE_ORGANIZATION,
   SITE_PWA,
   SITE_SEO_TITLE,
   SITE_SOCIAL_LINKS,
@@ -68,11 +72,33 @@ export const structuredData = {
       '@type': 'Person',
       '@id': `${SITE_URL}/#person`,
       name: SITE_AUTHOR_NAME,
+      ...(SITE_AUTHOR_ALTERNATE_NAMES.length > 0
+        ? { alternateName: [...SITE_AUTHOR_ALTERNATE_NAMES] }
+        : {}),
       url: SITE_URL,
+      mainEntityOfPage: SITE_URL,
       image: siteImageUrl,
       description: SITE_DESCRIPTION,
-      jobTitle: SITE_JOB_TITLE,
+      jobTitle: [SITE_JOB_TITLE, SITE_JOB_TITLE_EN],
       knowsAbout: [...SITE_KNOWS_ABOUT],
+      ...(SITE_ORGANIZATION.name
+        ? {
+            worksFor: {
+              '@type': 'Organization',
+              name: SITE_ORGANIZATION.name,
+              ...(SITE_ORGANIZATION.url ? { url: SITE_ORGANIZATION.url } : {}),
+            },
+          }
+        : {}),
+      ...(SITE_ALUMNI.name
+        ? {
+            alumniOf: {
+              '@type': 'EducationalOrganization',
+              name: SITE_ALUMNI.name,
+              ...(SITE_ALUMNI.url ? { url: SITE_ALUMNI.url } : {}),
+            },
+          }
+        : {}),
       sameAs: Object.values(SITE_SOCIAL_LINKS).filter(Boolean),
     },
   ],
