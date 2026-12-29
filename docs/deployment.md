@@ -94,9 +94,11 @@
 
 `publish.yml` 在每次推送到 `main` 时递增版本号（patch 满 50 进位 minor、minor 满 50 进位 major）、
 发 GitHub Packages、回写 `package.json` 版本号、建 Release + tag。发版提交带 `[skip ci]`，
-不会重复触发 Pages 部署。回写用内置 `GITHUB_TOKEN`，这要求 `main` 上没有会拦住它的
-规则集 —— 原来那条 `main` 规则集已删除，仓库当前**没有任何分支保护**；若重新建规则集，
-必须同时把回写换成 PAT 或接入带 bypass 权限的身份，否则发版会红。
+不会重复触发 Pages 部署。回写使用内置 `GITHUB_TOKEN` 调用 GitHub GraphQL
+`createCommitOnBranch`，提交由 GitHub 自动签名；因此即使规则集要求 Verified 提交，
+也不需要 PAT、GPG 私钥或 Actions bypass。脚本位于
+`tooling/github/create-signed-commit.sh`，并发重试时以最新远端 HEAD 作为
+`expectedHeadOid`。
 
 ## 上线验证清单
 
