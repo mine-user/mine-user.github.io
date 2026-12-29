@@ -84,16 +84,21 @@ jobs:
           if [ -n "$JAMENDO_LANG" ]; then args+=(--lang $JAMENDO_LANG); fi
           bun run tooling/music/fetch-jamendo.ts "${args[@]}"
 
-      - name: 提交并推送快照
+      - name: 提交签名快照
         if: ${{ steps.config.outputs.skip != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git config user.name github-actions[bot]
-          git config user.email 41898283+github-actions[bot]@users.noreply.github.com
-          git add music-source/jamendo-playlist.json
-          if git diff --cached --quiet; then
+          if git diff --quiet -- music-source/jamendo-playlist.json; then
             echo 'Jamendo 快照无变化，跳过提交'
             exit 0
           fi
-          git commit -m 'chore(music): update Jamendo playlist snapshot [skip release]'
-          git push
+
+          EXPECTED_HEAD_OID="$(git rev-parse HEAD)"
+          COMMIT_OID="$(bash tooling/github/create-signed-commit.sh \
+            "${GITHUB_REF_NAME}" \
+            "$EXPECTED_HEAD_OID" \
+            'chore(music): update Jamendo playlist snapshot [skip release]' \
+            music-source/jamendo-playlist.json)"
+          echo "Jamendo 快照已签名提交：$COMMIT_OID"
