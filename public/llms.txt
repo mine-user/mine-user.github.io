@@ -14,5 +14,4 @@ Base URL: https://www.zhang-wentao.tech/
 ## 机器可读数据
 
 - [本地音乐清单](https://www.zhang-wentao.tech/music/playlist.json): 本地授权曲目的静态播放列表。
-- [QQ 音乐快照](https://www.zhang-wentao.tech/music/qq-playlist.json): 由 GitHub Actions 生成的 QQ 音乐榜单快照。
 - [Jamendo 音乐快照](https://www.zhang-wentao.tech/music/jamendo-playlist.json): Jamendo 独立音乐静态快照，包含许可信息。

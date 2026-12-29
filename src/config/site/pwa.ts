@@ -58,14 +58,13 @@ export const SITE_PWA = {
    *  - connectSwOnly：仅 SW 直连的来源（当前为空；如后续有 SW 专用跨域来源可加入）；
    *  - imageSrc：音乐封面等图片资源的显式来源。
    *
-   * image-src 仍保留 https: 兜底，以兼容后续新增的外部封面图床；
-   * 显式条目用于记录当前已确认的 QQ 音乐封面来源，并不改变现有加载行为。
+   * image-src 仍保留 https: 兜底，以兼容后续新增的外部封面图床。
    */
   csp: {
     script: [],
     frame: [],
     connectShared: [],
     connectSwOnly: [],
-    imageSrc: ['https://y.gtimg.cn'],
+    imageSrc: [],
   },
 } as const;

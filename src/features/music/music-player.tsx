@@ -40,7 +40,7 @@ const MODE_LABEL: Record<PlayMode, string> = {
   shuffle: '随机播放',
 };
 
-// 本地曲库清单与 QQ 静态快照都随站点发布；播放器不实时请求 QQ 接口。
+// 本地曲库清单与 Jamendo 静态快照都随站点发布；播放器不实时请求音源接口。
 const MUSIC_ROOT = `${SITE_BASE_PATH}${SITE_MUSIC.baseUrl}`;
 const DESKTOP_QUERY = '(min-width: 640px)';
 
@@ -389,11 +389,6 @@ const PlaylistRow = React.memo(function PlaylistRow({
             >
               {track.title}
             </span>
-            {track.source === 'qq' ? (
-              <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
-                QQ
-              </span>
-            ) : null}
             {track.source === 'jamendo' ? (
               <span className="shrink-0 rounded border border-white/15 px-1 py-px text-[9px] leading-tight text-white/45">
                 JM
@@ -502,17 +497,15 @@ export const MusicPlayer: React.FC = () => {
     // 各音源独立到达后立即合并上屏，避免最慢的 JSON 阻塞整个列表。
     const playlistSources = {
       local: [] as MusicTrack[],
-      qq: [] as MusicTrack[],
       jamendo: [] as MusicTrack[],
     };
 
     const applyPlaylist = () => {
       if (cancelled) return;
 
-      // 相同曲目 ID 只保留一条：本地音频和元数据优先，QQ/Jamendo 字段用于兜底。
+      // 相同曲目 ID 只保留一条：本地音频和元数据优先，Jamendo 字段用于兜底。
       const list = mergeMusicTracks(
         playlistSources.local,
-        playlistSources.qq,
         playlistSources.jamendo,
       );
       if (list.length === 0) return;
@@ -547,7 +540,6 @@ export const MusicPlayer: React.FC = () => {
 
     void Promise.allSettled([
       loadPlaylistSource('local', SITE_MUSIC.playlistFile),
-      loadPlaylistSource('qq', SITE_MUSIC.qqPlaylistFile),
       loadPlaylistSource('jamendo', SITE_MUSIC.jamendoPlaylistFile),
     ]).then(() => {
       if (cancelled) return;
@@ -708,7 +700,7 @@ export const MusicPlayer: React.FC = () => {
 
     consecutiveFailuresRef.current += 1;
     if (consecutiveFailuresRef.current > tracks.length) {
-      setNotice('音频加载失败，可能是本地文件缺失或 QQ 临时地址已过期');
+      setNotice('音频加载失败，可能是本地文件缺失或外部音频地址已失效');
       return;
     }
 

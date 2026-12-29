@@ -122,7 +122,7 @@ EdgeOne 规则引擎中已发布规则 **Next.js 哈希静态资源长缓存**�
 EdgeOne 刷新自动化已通过 PR #89 合入：
 
 - `tooling/purge-edgeone.ts` 调用 EdgeOne `CreatePurgeTask`，使用 `purge_url` 类型和 TC3-HMAC-SHA256 签名；
-- `.github/workflows/edgeone-purge.yml` 在 Pages 部署成功后下载本次 HTML 产物，枚举 HTML 路径；同时下载上一版成功部署的 Pages 产物，通过 `git diff --no-index --name-status` 找出本次发生变化的 `music/**` 文件（包括 `qq-playlist.json`、`lyrics.json`、按歌曲的 `.lrc`、封面和其他音乐静态资源），并对 www 与裸域分别提交完整 URL；
+- `.github/workflows/edgeone-purge.yml` 在 Pages 部署成功后下载本次 HTML 产物，枚举 HTML 路径；同时下载上一版成功部署的 Pages 产物，通过 `git diff --no-index --name-status` 找出本次发生变化的 `music/**` 文件（包括 `jamendo-playlist.json`、`lyrics.json`、按歌曲的 `.lrc`、封面和其他音乐静态资源），并对 www 与裸域分别提交完整 URL；
 - 若上一版产物不可下载或解压，工作流会回退刷新当前 `music/` 下的 JSON/LRC 文件；
 - 工作流也支持 `workflow_dispatch` 手动触发。
 

@@ -14,14 +14,11 @@
  *   music-source/<id>/<id>.jpg | cover.jpg | 任意图片                       封面（可选）
  *   music-source/<id>/<id>.json | meta.json                                 元数据（可选：{ "title", "artist", "album" }）
  *
- * QQ 快照的歌词/元数据由 Actions 生成在 music-source/qq/<qq-track-id>/：
- *   music-source/qq/<qq-track-id>/lyrics.lrc
- *   music-source/qq/<qq-track-id>/meta.json
+ * Jamendo 快照由 Actions 生成在 music-source/jamendo-playlist.json。
  *
  * 产物（public/music/）：
  *   playlist.json  本地曲目清单（MusicTrack[]，路径相对 /music/）
- *   lyrics.json    歌词映射（id -> LRC 文本，包含本地与 QQ 曲目）
- *   qq-playlist.json     从 music-source/qq-playlist.json 同步的 QQ 静态快照
+ *   lyrics.json    歌词映射（id -> LRC 文本）
  *   jamendo-playlist.json 从 music-source/jamendo-playlist.json 同步的 Jamendo 快照
  *   audio/ covers/ lyrics/  复制后的资源文件
  */
@@ -34,10 +31,7 @@ const OUT_DIR = path.resolve(ROOT, 'public/music');
 const AUDIO_DIR = path.join(OUT_DIR, 'audio');
 const COVER_DIR = path.join(OUT_DIR, 'covers');
 const LYRIC_DIR = path.join(OUT_DIR, 'lyrics');
-const QQ_PLAYLIST_FILE = 'qq-playlist.json';
 const JAMENDO_PLAYLIST_FILE = 'jamendo-playlist.json';
-const QQ_SOURCE_DIRNAME = 'qq';
-const QQ_SOURCE_DIR = path.join(SOURCE_DIR, QQ_SOURCE_DIRNAME);
 
 const AUDIO_EXTS: readonly string[] = ['.mp3', '.m4a', '.aac', '.ogg', '.wav', '.flac'];
 const IMAGE_EXTS: readonly string[] = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -100,56 +94,8 @@ async function syncSnapshot(filename: string, label: string): Promise<void> {
   console.log(`[music-import] 已同步 ${label} 快照：${filename}`);
 }
 
-async function syncQqPlaylist(): Promise<void> {
-  await syncSnapshot(QQ_PLAYLIST_FILE, 'QQ');
-}
-
 async function syncJamendoPlaylist(): Promise<void> {
   await syncSnapshot(JAMENDO_PLAYLIST_FILE, 'Jamendo');
-}
-
-/**
- * QQ 曲目没有本地音频文件，Actions 只把歌词、封面和元数据按曲目目录落盘。
- * 这里复制歌词/封面，使 QQ 曲目与本地曲目共用 public/music/lyrics 和 covers 目录。
- */
-async function importQqAssets(): Promise<{ lyrics: number; covers: number }> {
-  if (!(await exists(QQ_SOURCE_DIR))) return { lyrics: 0, covers: 0 };
-
-  await ensureDirs();
-  const entries = await readdir(QQ_SOURCE_DIR, { withFileTypes: true });
-  const songDirs = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((a, b) => a.localeCompare(b, 'zh-CN'));
-
-  let lyrics = 0;
-  let covers = 0;
-
-  for (const id of songDirs) {
-    const songDir = path.join(QQ_SOURCE_DIR, id);
-    const files = (await readdir(songDir, { withFileTypes: true }))
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name);
-
-    const lyricFile = pickSongFile(files, id, ['.lrc'], ['lyrics']);
-    if (lyricFile) {
-      await copyFile(path.join(songDir, lyricFile), path.join(LYRIC_DIR, `${id}.lrc`));
-      lyrics += 1;
-    }
-
-    const coverFile = pickSongFile(files, id, IMAGE_EXTS, ['cover']);
-    if (coverFile) {
-      await copyFile(path.join(songDir, coverFile), path.join(COVER_DIR, `${id}${extname(coverFile)}`));
-      covers += 1;
-    }
-  }
-
-  if (lyrics > 0 || covers > 0) {
-    console.log(
-      `[music-import] 已同步 QQ 素材：${lyrics} 份歌词，${covers} 张封面`,
-    );
-  }
-  return { lyrics, covers };
 }
 
 function findExt(files: readonly string[], name: string, exts: readonly string[]): string | undefined {
@@ -187,11 +133,7 @@ function pickSongFile(
 async function importFrom(sourceDir: string): Promise<void> {
   const entries = await readdir(sourceDir, { withFileTypes: true });
   const songDirs = entries
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        !(sourceDir === SOURCE_DIR && entry.name === QQ_SOURCE_DIRNAME),
-    )
+    .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, 'zh-CN'));
 
@@ -336,8 +278,6 @@ async function main(): Promise<void> {
   if (!scanOnly) {
     if (await exists(sourceDir)) {
       await importFrom(sourceDir);
-      await importQqAssets();
-      await syncQqPlaylist();
       await syncJamendoPlaylist();
     } else {
       console.log(`[music-import] 未找到导入目录 ${sourceDir}，仅扫描 public/music 生成清单`);
