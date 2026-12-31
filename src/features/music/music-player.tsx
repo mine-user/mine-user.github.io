@@ -1357,7 +1357,7 @@ export const MusicPlayer: React.FC = () => {
           <IconButton
             label={listOpen ? '收起列表' : '播放列表'}
             aria-expanded={listOpen}
-            aria-controls="site-music-playlist"
+            aria-controls={listOpen ? 'site-music-playlist' : undefined}
             onClick={() => {
               setListOpen((value) => !value);
               setLyricsOpen(false);
@@ -1370,7 +1370,7 @@ export const MusicPlayer: React.FC = () => {
           <IconButton
             label={lyricsOpen ? '收起歌词' : '显示歌词'}
             aria-expanded={lyricsOpen}
-            aria-controls="site-music-lyrics"
+            aria-controls={lyricsOpen ? 'site-music-lyrics' : undefined}
             onClick={() => {
               setLyricsOpen((value) => !value);
               setListOpen(false);

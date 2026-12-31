@@ -123,7 +123,7 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
           target="_blank"
           style={itemStyle(i)}
           className={itemClass}
-          rel="noreferrer"
+          rel="noopener noreferrer"
         >
           {icon}
           {label}

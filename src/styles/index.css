@@ -536,17 +536,27 @@ html.preload-skip footer * {
   white-space: nowrap;
 }
 
-/* 自动化环境（部署截图）显示静态完整文案，隐藏打字机版本 */
-.profile-description-static {
-  display: none;
+/* 副标题逐字揭示：文本始终完整存在于 DOM（SSR 即完整），只用 clip-path 从左往右
+   扫出，时长与原先的 JS 打字机一致。原先 JS 打字机从空字符串逐帧拼文本，静态 HTML
+   里的 <h2> 是空的，会被无障碍与内容抽取工具判成空标题。 */
+.profile-description-typing {
+  animation: profile-description-typing 152ms steps(8, end) both;
 }
 
-html.preload-skip .profile-description-static {
-  display: flex;
+@keyframes profile-description-typing {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
 }
 
-html.preload-skip .profile-description > h2 {
-  display: none;
+@media (prefers-reduced-motion: reduce) {
+  .profile-description-typing {
+    animation: none;
+  }
 }
 
 /* -webkit-touch-callout 只有 WebKit 系实现，Chromium 不认这个属性，会整条丢弃并在
@@ -789,19 +799,28 @@ body [contenteditable=''] {
   text-shadow: rgba(6, 7, 25, 0.32) 0.05em 0.05em 0;
 }
 
-.typing-cursor::after {
-  animation: cursor-fade-out 0.3s ease infinite alternate-reverse;
-
-  @apply block h-full w-[1.67px] border-[#528bff] bg-[#528bff] content-[''];
+/*
+ * 跳转链接：默认移出视口，键盘聚焦时才出现在左上角。
+ * 站点只有一个 main 区，正文很短，但键盘与读屏用户仍需一条跳过页头时间的直达通道。
+ */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  transform: translateY(-120%);
+  padding: 0.5rem 1rem;
+  border-bottom-right-radius: 0.5rem;
+  background: #0d1117;
+  color: #ecf6ff;
+  font-size: 14px;
+  text-decoration: none;
 }
 
-@keyframes cursor-fade-out {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+.skip-link:focus-visible {
+  outline: 2px solid #528bff;
+  outline-offset: 2px;
+  transform: translateY(0);
 }
 
 /*

@@ -78,8 +78,12 @@ const Home: React.FC = () => {
     <LazyMotion features={loadMotionFeatures} strict>
       <MotionConfig reducedMotion="user">
         <ScrollArea className="ui-transition relative flex h-full w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto px-[max(var(--safe-left),var(--safe-right))] pt-[var(--safe-top)] pb-[var(--safe-bottom)] box-border">
+          {/* 键盘/读屏用户的第一站：跳过页头时钟直达 main（样式见 styles/index.css） */}
+          <a href="#main-content" className="skip-link">
+            跳到主要内容
+          </a>
           <Header />
-          <main className="flex flex-1 flex-col">
+          <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
             <DetroitBackground />
             <div className="home-stack my-auto flex w-full shrink-0 flex-col items-center gap-[clamp(0.75rem,calc(var(--viewport-height)*0.018),1rem)] py-4 text-center">
               <ProfileWrapper className="flex-center profile-reveal relative overflow-hidden">
@@ -90,14 +94,18 @@ const Home: React.FC = () => {
                   首屏内容必须等水合才可见，LCP 的「元素渲染延迟」就是这么来的。 */}
               <Name />
               <div className="h-7"><Description instant={preloadSkip} /></div>
-              <Links
-                onContactClick={() => {
-                  setContactOpen(true);
-                }}
-                onDonateClick={() => {
-                  setDonateOpen(true);
-                }}
-              />
+              {/* 首屏入口是站点里唯一的导航组：包成 <nav> 让读屏与解析工具能识别
+                  navigation 地标（外观完全由 Links 自己的 flex 样式决定，不受影响）。 */}
+              <nav aria-label="站点入口" className="flex w-full justify-center">
+                <Links
+                  onContactClick={() => {
+                    setContactOpen(true);
+                  }}
+                  onDonateClick={() => {
+                    setDonateOpen(true);
+                  }}
+                />
+              </nav>
             </div>
           </main>
           <Footer />
