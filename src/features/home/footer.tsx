@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -15,6 +15,9 @@ import {
 } from '@/config/site';
 import Link from 'next/link';
 
+/** 构建期注入的年份（next.config 的 env），保证服务端文本与客户端首帧一致 */
+const BUILD_YEAR = Number(process.env.NEXT_PUBLIC_BUILD_YEAR) || new Date().getFullYear();
+
 type IFooterProps = BasicsProps & {
   /** 打开隐私政策弹窗（带上触发元素，关闭后焦点回落到它）；不传时链接照常跳到 /privacy/ */
   onOpenPrivacy?: (trigger: HTMLElement) => void;
@@ -29,6 +32,14 @@ type IFooterProps = BasicsProps & {
  * 改用 CSS 后，动画在首帧就开始计时，不再依赖 JS。
  */
 export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy }) => {
+  const [year, setYear] = useState(BUILD_YEAR);
+
+  // 站点常年不重建也不会把版权年份停在构建年：挂载后换成真实当前年
+  useEffect(() => {
+    const current = new Date().getFullYear();
+    setYear((previous) => (previous === current ? previous : current));
+  }, []);
+
   return (
     <footer className={cn('footer font-playful flex h-16 shrink-0 items-center gap-4 pl-[var(--desktop-edge-inset)] max-sm:h-auto max-sm:min-h-16 max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-3 max-sm:pt-6 max-sm:pb-4 max-sm:pl-0', className)} style={style}>
       <Tooltip>
@@ -58,7 +69,12 @@ export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy
                 去下 712.77 KiB 的「其余片」——那片正好压在首屏关键路径上。
                 改用系统字体只渲染这一个符号，其余文字继续用品牌字体。 */}
             <span className="[font-family:system-ui,sans-serif]">&copy;</span>{' '}
-            {SITE_COPYRIGHT_START} - {new Date().getFullYear()}
+            {SITE_COPYRIGHT_START} -{' '}
+            {/* 年份用的是「构建年 → 挂载后换成真实当前年」两步：
+                HTML 里的年份是构建期写死的，跨年之后客户端直接算当前年就会和它不一致，
+                触发 React #418（hydration 文本不一致）。所以首次渲染取构建年（构建期
+                注入，服务端与客户端一致），挂载后再补一次当前年。 */}
+            <span>{year}</span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Link href="/" className="mx-1">

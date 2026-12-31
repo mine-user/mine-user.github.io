@@ -35,6 +35,12 @@ const nextConfig: NextConfig = {
   basePath: basePath || undefined,
   reactStrictMode: true,
   generateBuildId,
+  // 构建年份打进产物：页脚版权的年份是构建期写进 HTML 的，客户端首次渲染必须
+  // 得到同一个值才不会触发 React #418（跨年后服务端文本与客户端文本不一致）。
+  // 构建期注入后，客户端挂载后再用真实当前年覆盖。
+  env: {
+    NEXT_PUBLIC_BUILD_YEAR: process.env.NEXT_PUBLIC_BUILD_YEAR ?? String(new Date().getFullYear()),
+  },
   // 不输出浏览器 source map：避免源码经边缘网络公开，同时减小部署产物与上传体积
   productionBrowserSourceMaps: false,
   devIndicators: false,
