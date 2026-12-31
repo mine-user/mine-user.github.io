@@ -134,7 +134,7 @@ QQ 音乐快照与凭证巡检工作流已删除，因此 `QQ_MUSIC_CREDENTIAL`�
 | `seo.ts` | `SITE_TWITTER_HANDLE`、`SITE_SOCIAL_IMAGE_SIZE`、`SITE_APPLE_SPLASH_SCREENS`、`SITE_GOOGLE_SITE_VERIFICATION`、`SITE_BING_SITE_VERIFICATION` | 分享卡尺寸、Apple 启动图设备表与搜索引擎站点验证值 |
 | `assets.ts` | `SITE_FAVICON_PATH`、`SITE_ICON_192_PATH`、`SITE_SOCIAL_IMAGE`、`SITE_APPLE_TOUCH_ICONS`、`SITE_PWA_ICONS`、`SITE_PWA_SCREENSHOTS` | 资源 URL，全部来自构建产物，只被 metadata / manifest / sitemap 引用 |
 | `contact.ts` | `CONTACT_WEBHOOK_URL`、`CONTACT_WEBHOOK_SECRET`、`CONTACT_WEBHOOK_ORIGIN` | 留言直连与 CSP `connect-src` 放行源站 |
-| `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期、CSP 跨域白名单 |
+| `pwa.ts` | `SITE_PWA` | SW 路径（`staticExportSwUrl`）、`scope`、`offlineUrl`、旧 SW 清理清单、生命周期（`skipWaiting` / `clientsClaim` / `navigationPreload`）、发版跟版开关 `reloadOnUpdate`、CSP 跨域白名单 |
 | `browser.ts` | `SITE_BROWSER_MINIMUMS`、`SITE_BROWSER_UNSUPPORTED_PATH` | 最低浏览器版本与提示页路径 `/browser-unsupported.html` |
 | `webmcp.ts` | `WEBMCP_ORIGIN_TRIAL_TOKENS`、`EDGE_WEBMCP_ORIGIN_TRIAL_TOKEN`（兼容旧导出） | 浏览器 WebMCP Origin Trial token 与构建变量覆盖；token 为公开浏览器标识 |
 | `music.ts` | `SITE_MUSIC`（`enabled`、`baseUrl`、`playlistFile`、`jamendoPlaylistFile`、`lyricsFile`）、`MusicTrack` | 本地曲库与 Jamendo 静态快照配置（当前 `baseUrl: '/music'`、`enabled: true`） |

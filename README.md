@@ -36,7 +36,8 @@
 | 留言 | react-hook-form + zod 校验 + 蜜罐，浏览器直连机器人 Webhook，按主机名自适应飞书 / 钉钉 / 企微协议 |
 | 打赏 | 聚合收款码：电脑端在浏览器里画二维码给手机扫，移动端按 UA 直达收银台；纯静态、到账由支付 App 提示 |
 | 音乐胶囊 | 右下角悬浮播放器，支持本地曲库与 Jamendo 合法独立音乐；本地 LRC 同步，外部曲库由 Actions 生成静态快照并保留许可署名 |
-| PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加 |
+| PWA | Serwist 预缓存（不含 HTML）+ 离线兜底页，SW 独立 CSP，适配 iOS 主屏全屏与桌面窗口控件叠加；发版后新 SW 接管即让页面自动跟版 |
+| 隐私 | 隐私政策只有首页弹窗一种形态（无独立页面），与打赏/联系弹窗共用同一外壳 |
 | 增长与 SEO | Metadata API、`robots` / `sitemap`、OG 与 QQ 分享卡、JSON-LD、`llms.txt`、IndexNow 推送 |
 | 兼容兜底 | 首帧脚本识别旧 UA 并跳零 JS 提示页，误判可一键放行 |
 | 安全 | CSP 经 `meta` 下发（白名单单一来源 `SITE_PWA.csp`）、自动化依赖与供应链证明（SLSA provenance）、内置 vendor 副本不拉 npm |
