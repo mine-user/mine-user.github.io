@@ -19,7 +19,7 @@ import Link from 'next/link';
 const BUILD_YEAR = Number(process.env.NEXT_PUBLIC_BUILD_YEAR) || new Date().getFullYear();
 
 type IFooterProps = BasicsProps & {
-  /** 打开隐私政策弹窗（带上触发元素，关闭后焦点回落到它）；不传时链接照常跳到 /privacy/ */
+  /** 打开隐私政策弹窗（带上触发元素，关闭后焦点回落到这个按钮） */
   onOpenPrivacy?: (trigger: HTMLElement) => void;
 };
 
@@ -61,7 +61,7 @@ export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy
       </div>
       <div className="intro-fade intro-delay-4 max-sm:w-full max-sm:px-[clamp(0.75rem,4vw,1.5rem)] sm:translate-y-1">
         <Separator className="footer-line mb-0.5 h-[3px] rounded bg-transparent max-sm:my-1" />
-        <div className="footer-text font-playful flex gap-1 space-x-1 text-[13px] select-none max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:pb-0 max-sm:text-center [&_a]:cursor-pointer [&_a]:font-bold [&_a]:text-[color:var(--text-footer-link-color)] [&_a]:transition-colors [&_a]:duration-300 [&_p]:text-[color:var(--text-footer-color)] [&_p]:transition-colors [&_p]:duration-300">
+        <div className="footer-text font-playful flex gap-1 space-x-1 text-[13px] select-none max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-2 max-sm:pb-0 max-sm:text-center [&_a]:cursor-pointer [&_a]:font-bold [&_a]:text-[color:var(--text-footer-link-color)] [&_a]:transition-colors [&_a]:duration-300 [&_button]:cursor-pointer [&_button]:font-bold [&_button]:text-[color:var(--text-footer-link-color)] [&_button]:transition-colors [&_button]:duration-300 [&_p]:text-[color:var(--text-footer-color)] [&_p]:transition-colors [&_p]:duration-300">
           <p className="max-sm:max-w-full max-sm:text-center">
             Copyright{' '}
             {/* 版权符号不进品牌字体：Douyin Sans 按 unicode-range 切成两片，
@@ -86,23 +86,11 @@ export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy
             All rights reserved.
           </p>
           <p className="max-sm:hidden">/</p>
-          {/* 正常点击开弹窗，避免离开首页；修饰键点击 / 中键 / 右键仍走真实页面，
-              无 JS 时也还是 <Link> 到 /privacy/，搜索引擎同样能读到这个链接。 */}
-          <Link
-            href="/privacy"
-            // 首页不再跳这一页，没必要预取它的路由与 CSS（否则控制台会报 preload 未使用）
-            prefetch={false}
-            onClick={(event) => {
-              if (!onOpenPrivacy) return;
-              if (event.defaultPrevented) return;
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              if (typeof event.button === 'number' && event.button !== 0) return;
-              event.preventDefault();
-              onOpenPrivacy(event.currentTarget);
-            }}
-          >
+          {/* 隐私政策只有弹窗这一种形态（没有独立页面），所以这里用 button 而不是链接：
+              焦点落在按钮上，关闭弹窗时由 getReturnFocusTarget 还给它。 */}
+          <button type="button" onClick={(event) => onOpenPrivacy?.(event.currentTarget)}>
             隐私政策
-          </Link>
+          </button>
           {ICP_NUMBER && <p className="max-sm:hidden">/</p>}
           {ICP_NUMBER && (
             <Tooltip>

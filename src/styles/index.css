@@ -484,7 +484,8 @@ html.preload-skip footer * {
 /* 页脚三个链接（主页 / 隐私政策 / ICP 备案）只有 13px 字号，行内点击区高度 15~17px，
    低于 WCAG 2.2 Target Size (Minimum) 的 24×24。用内边距把可点区域撑到 24px，
    再用等量负外边距抵消，链接的视觉位置与原排版不变。 */
-.footer-text a {
+.footer-text a,
+.footer-text button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -496,14 +497,16 @@ html.preload-skip footer * {
 @media (hover: hover) {
   .footer-credit:hover .footer-credit-label { color: var(--accent-ink); }
   .footer-credit:hover .footer-credit-brand { color: var(--accent-ink-strong); }
-  .footer-text a:hover { color: var(--accent-ink-strong); }
+  .footer-text a:hover,
+  .footer-text button:hover { color: var(--accent-ink-strong); }
   .footer-text p:hover { color: var(--accent-ink); }
 }
 
 @media (hover: none) {
   .footer-credit:active .footer-credit-label { color: var(--accent-ink); }
   .footer-credit:active .footer-credit-brand { color: var(--accent-ink-strong); }
-  .footer-text a:active { color: var(--accent-ink-strong); }
+  .footer-text a:active,
+  .footer-text button:active { color: var(--accent-ink-strong); }
   .footer-text p:active { color: var(--accent-ink); }
 }
 

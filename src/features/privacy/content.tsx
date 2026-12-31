@@ -10,7 +10,7 @@ export const PRIVACY_UPDATED_AT = '2026-12-31';
  * 站点是纯静态导出，没有账号体系、没有自建数据库，所以这里能明确写「不收集什么」。
  * 新增第三方脚本或表单字段时必须同步改这一段。
  *
- * 页面（/privacy/）与首页弹窗共用同一份数据，避免两处说法不一致。
+ * 只有首页弹窗在用这份数据（站点没有独立的隐私政策页面）。
  */
 export const PRIVACY_SECTIONS = [
   {
@@ -64,51 +64,35 @@ export const PRIVACY_SECTIONS = [
 const HEADING_TAGS = { h2: 'h2', h3: 'h3' } as const;
 
 type IPrivacySectionsProps = {
-  /** 页面里是 h2，弹窗里降一级用 h3（弹窗标题本身占 h2 语义位） */
+  /** 弹窗里降一级用 h3（弹窗标题本身占 h2 语义位） */
   headingAs?: keyof typeof HEADING_TAGS;
-  /**
-   * 只改视觉、不改文案：页面版是连续段落；弹窗版把每节做成「发丝线分隔 + 标题前
-   * 一道渐变短竖条」的紧凑排版，窄屏里更好扫读。
-   */
-  variant?: 'page' | 'dialog';
   className?: string;
 };
 
 /**
  * 政策正文（标题 + 段落 + 联系与变更）。
- * 纯展示、无 hooks，因此既能被服务端页面渲染，也能被客户端弹窗渲染。
+ * 纯展示、无 hooks，弹窗里直接渲染。
  */
 export const PrivacySections: React.FC<IPrivacySectionsProps> = ({
-  headingAs = 'h2',
-  variant = 'page',
+  headingAs = 'h3',
   className,
 }) => {
   const Heading = HEADING_TAGS[headingAs];
-  const isDialog = variant === 'dialog';
 
-  const sectionClass = isDialog
-    ? 'border-t border-white/[0.07] pt-4 mt-4 first:mt-0 first:border-t-0 first:pt-0'
-    : 'mt-6 first:mt-0';
-  const titleClass = isDialog
-    ? 'flex items-center gap-2 text-sm font-semibold tracking-wide text-white/90'
-    : 'text-[15px] font-semibold text-white/85 sm:text-base';
-  const paragraphClass = isDialog
-    ? 'mt-2 text-[13px] leading-[1.85] text-white/60'
-    : 'mt-2 text-sm leading-7 text-white/65';
-  const noteClass = isDialog
-    ? 'mt-2 text-[12px] leading-[1.8] text-white/40'
-    : 'mt-2 text-sm leading-7 text-white/45';
-  const linkClass = isDialog
-    ? 'text-[#64c6f4] underline decoration-[#64c6f4]/30 underline-offset-2 hover:decoration-[#64c6f4]/70'
-    : 'text-[#0295e5] hover:underline';
+  const sectionClass = 'border-t border-white/[0.07] pt-4 mt-4 first:mt-0 first:border-t-0 first:pt-0';
+  const titleClass = 'flex items-center gap-2 text-sm font-semibold tracking-wide text-white/90';
+  const paragraphClass = 'mt-2 text-[13px] leading-[1.85] text-white/60';
+  const noteClass = 'mt-2 text-[12px] leading-[1.8] text-white/40';
+  const linkClass =
+    'text-[#64c6f4] underline decoration-[#64c6f4]/30 underline-offset-2 hover:decoration-[#64c6f4]/70';
 
-  /** 弹窗版标题前那道渐变短竖条：纯装饰，读屏跳过 */
-  const titleAccent = isDialog ? (
+  /** 标题前那道渐变短竖条：纯装饰，读屏跳过 */
+  const titleAccent = (
     <span
       aria-hidden
       className="h-3.5 w-[3px] shrink-0 rounded-full bg-gradient-to-b from-[#64c6f4] to-[#0295e5]"
     />
-  ) : null;
+  );
 
   return (
     <div className={className}>

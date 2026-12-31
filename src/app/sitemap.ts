@@ -17,10 +17,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
       images: [`${SITE_URL}${SITE_SOCIAL_IMAGE.path}`],
     },
-    {
-      url: `${SITE_URL}/privacy/`,
-      changeFrequency: 'yearly',
-      priority: 0.3,
-    },
   ];
 }

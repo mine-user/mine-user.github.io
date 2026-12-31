@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-import { IconExternalLink, IconShieldCheck } from '@/components/icons';
+import { IconShieldCheck } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -77,23 +77,9 @@ export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <PrivacySections headingAs="h3" variant="dialog" className="mt-5" />
+        <PrivacySections headingAs="h3" className="mt-5" />
 
-        <div className="mt-5 flex items-center gap-1.5 border-t border-white/[0.07] pt-3 text-[11.5px] text-white/35">
-          <IconExternalLink className="size-3.5 shrink-0" strokeWidth={1.75} />
-          <span>
-            也可以直接访问{' '}
-            <a
-              href="/privacy/"
-              className="text-white/55 underline decoration-white/20 underline-offset-2 hover:text-[#64c6f4] hover:decoration-[#64c6f4]/50"
-            >
-              /privacy/
-            </a>{' '}
-            查看页面版说明。
-          </span>
-        </div>
-
-        <DialogFooter className="mt-3">
+        <DialogFooter className="mt-5 border-t border-white/[0.07] pt-3">
           <Button
             type="button"
             variant="ghost"
