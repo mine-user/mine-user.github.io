@@ -92,6 +92,18 @@ Lighthouse 的「使用第三方 Cookie」会列出 5 个，**全部来自 Clari
 - 真要清掉只有两条路：① 同意门控 —— Clarity 后台 `Settings → Setup` 关闭默认 Cookie，页面侧调 `window.clarity('consentv2', { ad_Storage, analytics_Storage })` 传同意状态，未同意时 Clarity 进 cookieless 模式（每次 page view 一个临时 ID）；② 换第一方统计（自托管官方 umami + Supabase），彻底没有第三方 Cookie，但需要独立服务端运行时。
 - 隐私政策已如实告知（2027-01-01 版）：`src/features/privacy/content.tsx` 的「自动收集的技术信息」写明第一方 `_clck` / `_clsk` 与微软域名上的 `CLID`、`ANONCHK`、`MR`、`MUID`、`SM`，并声明站点自身不写任何第三方 Cookie。
 
+### DevTools「Issues」里的 Cookie 条目
+
+Chrome DevTools 的 Issues 面板还会把同一批 Cookie 列成「Cookie」类问题，来源固定是这三条请求：
+
+- `https://www.clarity.ms/tag/<project-id>`（引导脚本，响应头里下发 `CLID`，带 `SameSite=None; Secure`）
+- `https://scripts.clarity.ms/<version>/clarity.js`（主脚本，读取上述 Cookie 后决定是否继续上报）
+- `https://a.clarity.ms/collect`（上报端点）
+
+核对结论：**本站代码里 `document.cookie` 出现 0 次**，站点自身不写任何 Cookie；这些响应里下发的是 Clarity 自己的标识，Chrome 在拦截或限制第三方 Cookie 时会把它们记进 Issues。表现是统计退化（跨页会话合并变少），页面功能、样式、交互均不受影响，也不需要加 `SameSite` 之类的站点侧修复 —— 那是 Cookie 的签发方（Microsoft）才能改的。
+
+要让它彻底消失，只能走上面两条路之一：Clarity 同意门控，或换第一方统计。
+
 ## 本地开发
 
 | 变量 | 必填 | 说明 |
