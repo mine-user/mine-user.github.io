@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'read=只读打印现状 / zone=写 HSTS+智能压缩 / headers=写安全响应头规则'
+        description: 'read=只读打印现状 / zone=HSTS+智能压缩 / headers=安全响应头 / securitytxt=回源重写'
         required: true
         default: read
         type: choice
@@ -14,6 +14,7 @@ on:
           - read
           - zone
           - headers
+          - securitytxt
 
 permissions:
   contents: read
