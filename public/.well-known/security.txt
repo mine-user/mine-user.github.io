@@ -1,0 +1,7 @@
+# 安全漏洞报告方式（RFC 9116）
+# 站点是纯静态托管（GitHub Pages + 腾讯云 EdgeOne），没有服务端运行时。
+Contact: https://github.com/mine-user
+Contact: https://github.com/mine-user/mine-user.github.io/issues
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: zh-CN, en
+Canonical: https://www.zhang-wentao.tech/.well-known/security.txt

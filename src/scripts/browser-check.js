@@ -77,7 +77,10 @@
           'var o={a:1};o||={};class C{static s=1};return (o.a??0)+(C&&C.s||0);'
         )() === 2;
       } catch (e) {
-        return false;
+        /* 页面 CSP 已移除 'unsafe-eval'，new Function 会被直接拦下并抛错。
+         * 这里必须按「测不出来 = 放行」处理：若返回 false，等于给所有用户下发一次
+         * 重定向到版本过低页，整站白屏。旧内核本来也过不了上面的 UA 版本判断。 */
+        return true;
       }
     }
 
