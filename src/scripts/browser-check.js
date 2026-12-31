@@ -70,18 +70,31 @@
     }
 
     function syntaxSupported() {
+      /* 不能用 new Function 探测语法：站点 CSP 不含 'unsafe-eval'，
+       * 每次 new Function 都会产生一条 securitypolicyviolation，
+       * DevTools 的 Issues 面板会因此一直挂着「CSP blocks eval」。
+       *
+       * 改成插一段内联脚本（script-src 放行 'unsafe-inline'）：新版内核能执行、
+       * 并把结果写回 window；旧内核在解析阶段就 SyntaxError，标记保持 undefined。
+       * 全程不涉及动态求值。 */
+      var marker = '__siteSyntaxProbe';
+      var supported = false;
       try {
-        /* 实测可选链、空值合并、逻辑赋值与静态类字段，
-         * 用来兜住伪造高版本 UA、但内核实际过旧的浏览器。 */
-        return new Function(
-          'var o={a:1};o||={};class C{static s=1};return (o.a??0)+(C&&C.s||0);'
-        )() === 2;
+        var probe = document.createElement('script');
+        probe.textContent =
+          'window.' + marker + '=false;' +
+          'try{var o={a:1};o||={};class C{static s=1};' +
+          'window.' + marker + '=((o.a??0)+(C&&C.s||0))===2;}catch(e){}';
+        document.head.appendChild(probe);
+        document.head.removeChild(probe);
+        supported = window[marker] === true;
+        try { delete window[marker]; } catch (e) { window[marker] = undefined; }
       } catch (e) {
-        /* 页面 CSP 已不再放行动态求值，new Function 会被直接拦下并抛错。
-         * 这里必须按「测不出来 = 放行」处理：若返回 false，等于给所有用户下发一次
-         * 重定向到版本过低页，整站白屏。旧内核本来也过不了上面的 UA 版本判断。 */
+        /* 连内联脚本都插不进去（极旧内核或插件拦截）：按「测不出来 = 放行」处理，
+         * 否则等于给所有用户下发一次重定向到版本过低页，整站白屏。 */
         return true;
       }
+      return supported;
     }
 
     if (versionUnsupported(ua) || !syntaxSupported()) redirect();
