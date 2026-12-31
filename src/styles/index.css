@@ -710,6 +710,36 @@ body [contenteditable=''] {
   line-height: 1.5;
 }
 
+/* 隐私政策弹窗：正文长，滚动条收细、贴边，避免在深色底上割裂画面 */
+.privacy-dialog-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scroll-padding-block: 0.5rem;
+}
+
+/* 正文里的行内链接（GitHub、/privacy/）同样撑到 24px 点击高度：
+   正文行高 1.85 ≈ 24px，等量内边距/负外边距抵消后行距不变。 */
+.privacy-dialog-body :where(a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: 2px;
+  margin-inline: -2px;
+}
+
+.privacy-dialog-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.privacy-dialog-body::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.privacy-dialog-body::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
 .contact-dialog-form {
   margin-top: clamp(0.75rem, 3vh, 1.25rem);
 }
