@@ -1,6 +1,6 @@
 'use client';
 
-import React, { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { LazyMotion, MotionConfig } from '@/vendor/motion/react/index.mjs';
 import { Avatar } from '@/features/avatar/avatar';
@@ -29,8 +29,13 @@ const loadDonateDialog = () =>
   import('@/features/donate/donate-dialog').then(({ DonateDialog: Component }) => ({
     default: Component,
   }));
+const loadPrivacyDialog = () =>
+  import('@/features/privacy/privacy-dialog').then(({ PrivacyDialog: Component }) => ({
+    default: Component,
+  }));
 const ContactDialog = lazy(loadContactDialog);
 const DonateDialog = lazy(loadDonateDialog);
+const PrivacyDialog = lazy(loadPrivacyDialog);
 
 const Home: React.FC = () => {
   const preloadSkip = useSyncExternalStore(
@@ -40,6 +45,9 @@ const Home: React.FC = () => {
   );
   const [contactOpen, setContactOpen] = useState(false);
   const [donateOpen, setDonateOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  // 弹窗关闭后把焦点还给页脚那个链接，键盘用户不会掉回文档开头
+  const privacyTriggerRef = useRef<HTMLElement | null>(null);
 
   const handleContactOpenChange = (open: boolean) => {
     setContactOpen(open);
@@ -58,6 +66,7 @@ const Home: React.FC = () => {
       if (cancelled) return;
       void loadContactDialog();
       void loadDonateDialog();
+      void loadPrivacyDialog();
     };
 
     const idleId =
@@ -108,7 +117,12 @@ const Home: React.FC = () => {
               </nav>
             </div>
           </main>
-          <Footer />
+          <Footer
+            onOpenPrivacy={(trigger) => {
+              privacyTriggerRef.current = trigger;
+              setPrivacyOpen(true);
+            }}
+          />
         </ScrollArea>
         {contactOpen && (
           <Suspense fallback={null}>
@@ -125,6 +139,17 @@ const Home: React.FC = () => {
               onOpenChange={(open) => {
                 setDonateOpen(open);
               }}
+            />
+          </Suspense>
+        )}
+        {privacyOpen && (
+          <Suspense fallback={null}>
+            <PrivacyDialog
+              open={privacyOpen}
+              onOpenChange={(open) => {
+                setPrivacyOpen(open);
+              }}
+              getReturnFocusTarget={() => privacyTriggerRef.current}
             />
           </Suspense>
         )}
