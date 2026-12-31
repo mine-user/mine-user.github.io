@@ -61,9 +61,10 @@ const STATIC_TEXT_CACHE_PATHS = [
   '/indexnow-key.txt',
 ] as const;
 
-/** 表达式用正则匹配：多值 in ['a' 'b'] 在这个接口会报 ConfigConditionSyntaxError。 */
+/** 用 in [...] 枚举字面路径：多值必须逗号分隔（空格分隔会报语法错误）；
+ * 不用 matches 写正则，是因为这条接口对反斜杠转义有额外处理，实测解析失败。 */
 const STATIC_TEXT_CACHE_CONDITION =
-  "${http.request.uri.path} matches '^/(llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|indexnow-key\\.txt)$'";
+  "${http.request.uri.path} in [" + STATIC_TEXT_CACHE_PATHS.map((path) => `'${path}'`).join(',') + "]";
 
 
 /**
@@ -246,6 +247,7 @@ async function main() {
     if (list.some((rule) => rule.RuleName === STATIC_TEXT_CACHE_RULE_NAME)) {
       console.log(`[跳过] 规则「${STATIC_TEXT_CACHE_RULE_NAME}」已存在`);
     } else {
+      console.log('[condition]', STATIC_TEXT_CACHE_CONDITION);
       await callTencent({
         ...creds,
         action: 'CreateL7AccRules',
