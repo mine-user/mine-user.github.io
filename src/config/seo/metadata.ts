@@ -22,6 +22,7 @@ import {
   SITE_TWITTER_HANDLE,
   SITE_URL,
 } from '@/config/site';
+import { SITE_CONTENT_CREATED_AT, SITE_CONTENT_UPDATED_AT } from '@/lib/site-dates';
 import {
   SITE_APPLE_TOUCH_ICONS,
   SITE_FAVICON_PATH,
@@ -59,6 +60,9 @@ export const structuredData = {
       inLanguage: SITE_LANG,
       about: { '@id': `${SITE_URL}/#person` },
       publisher: { '@id': `${SITE_URL}/#person` },
+      // 机器可读日期：内容抽取类工具（含 AI 搜索）据此判断新鲜度。
+      // 取值来自构建期的 git 提交时间，见 src/lib/site-dates.ts。
+      dateModified: SITE_CONTENT_UPDATED_AT,
     },
     {
       '@type': 'ProfilePage',
@@ -67,6 +71,8 @@ export const structuredData = {
       name: `${SITE_NAME} - ${SITE_AUTHOR_NAME}`,
       inLanguage: SITE_LANG,
       mainEntity: { '@id': `${SITE_URL}/#person` },
+      datePublished: SITE_CONTENT_CREATED_AT,
+      dateModified: SITE_CONTENT_UPDATED_AT,
     },
     {
       '@type': 'Person',
