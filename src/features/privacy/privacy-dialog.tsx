@@ -2,10 +2,13 @@
 
 import React from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { SITE_URL } from '@/config/site';
@@ -22,9 +25,9 @@ interface IPrivacyDialogProps {
 /**
  * 首页页脚的「隐私政策」弹窗。
  *
- * 和「联系」「打赏」两个弹窗共用同一套 .site-dialog-* 外壳：宽度按视口留边、
- * 高度随 --app-height 收缩、正文在 .site-dialog-body 内滚动。
- * 正文本身来自 features/privacy/content，与 /privacy/ 页面同一份数据。
+ * 外壳与「打赏」「联系」两个弹窗完全一致：components/ui/dialog + .site-dialog-content，
+ * 顶部一条渐变发丝线、正文在 .site-dialog-body 内滚动、底部一个「关闭」按钮。
+ * 不引入新的尺寸变体或额外组件。
  */
 export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
   open,
@@ -34,7 +37,7 @@ export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent
       overlayClassName="bg-[#07090c]/65 backdrop-blur-md"
-      className="site-dialog-content site-dialog-content--wide rounded-2xl border-white/10 bg-[#14171c]/92 p-0 text-white shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
+      className="site-dialog-content rounded-2xl border-white/10 bg-[#14171c]/92 p-0 text-white shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
       tabIndex={-1}
       onOpenAutoFocus={(event) => {
         event.preventDefault();
@@ -42,7 +45,7 @@ export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
         content?.focus({ preventScroll: true });
       }}
       onCloseAutoFocus={(event) => {
-        // 弹窗是点按钮挂载的，没有 Radix 的 Trigger 可回落，这里手动还给入口链接
+        // 弹窗是点链接触发的，没有 Radix Trigger 可回落，这里手动还给入口链接
         const target = getReturnFocusTarget?.();
         if (!target) return;
         event.preventDefault();
@@ -51,24 +54,35 @@ export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
     >
       <div className="h-px w-full shrink-0 bg-gradient-to-r from-transparent via-[#0295e5]/50 to-transparent" />
       <div className="site-dialog-body">
-        <div className="pr-8">
+        <DialogHeader>
           <DialogTitle className="font-playful text-xl tracking-wide text-white/90">
             隐私政策
           </DialogTitle>
-          <DialogDescription className="mt-1.5 text-xs text-white/45">
-            适用于 {SITE_URL}，最近更新：{PRIVACY_UPDATED_AT}
+          <DialogDescription className="text-white/45">
+            适用于 {SITE_URL.replace(/^https?:\/\//, '')} · 最近更新 {PRIVACY_UPDATED_AT}
           </DialogDescription>
-        </div>
+        </DialogHeader>
 
-        <PrivacySections headingAs="h3" className="mt-5" />
+        <PrivacySections headingAs="h3" className="mt-4" />
 
-        <p className="mt-6 border-t border-white/10 pt-4 text-xs leading-6 text-white/35">
+        <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-6 text-white/35">
           也可以直接访问
           <a href="/privacy/" className="ml-1 text-[#0295e5] hover:underline">
             /privacy/
           </a>
-          查看完整页面版说明。
+          查看页面版说明。
         </p>
+
+        <DialogFooter className="mt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-white/60 hover:bg-white/10 hover:text-white"
+            onClick={() => onOpenChange(false)}
+          >
+            关闭
+          </Button>
+        </DialogFooter>
       </div>
     </DialogContent>
   </Dialog>
