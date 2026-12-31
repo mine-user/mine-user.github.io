@@ -67,6 +67,8 @@ export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
             All rights reserved.
           </p>
           <p className="max-sm:hidden">/</p>
+          <Link href="/privacy">隐私政策</Link>
+          {ICP_NUMBER && <p className="max-sm:hidden">/</p>}
           {ICP_NUMBER && (
             <Tooltip>
               <TooltipTrigger asChild>
