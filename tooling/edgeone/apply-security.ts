@@ -181,8 +181,12 @@ async function main() {
       console.log(`[跳过] 规则「${SECURITY_HEADERS_RULE_NAME}」已存在，避免重复下发`);
       return;
     }
-    // 条件表达式沿用 EdgeOne 规则引擎 2.0 的写法：匹配全部请求即 host 属于本站。
-    const condition = "${http.request.host} in ['www.zhang-wentao.tech' 'zhang-wentao.tech']";
+    /**
+     * 条件表达式用 `matches '.*'` 匹配全部请求：这是本 zone 既有三条规则里已经在用的写法，
+     * 直接照搬最稳（`in ['a' 'b']` 的多值形式在这个接口会报 ConfigConditionSyntaxError）。
+     * 想收紧到具体域名时，先跑一次 --mode read 看现有规则的表达式再改。
+     */
+    const condition = "${http.request.host} matches '.*'";
     await callTencent({
       ...creds,
       action: 'CreateL7AccRules',
