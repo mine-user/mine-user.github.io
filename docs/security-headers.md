@@ -31,6 +31,10 @@ gh workflow run edgeone-security.yml -f mode=zone
 gh workflow run edgeone-security.yml -f mode=headers
 # 4. 规则引擎：/.well-known/security.txt 回源改写到 /security.txt
 gh workflow run edgeone-security.yml -f mode=securitytxt
+# 5. 只读：把规则引擎的完整 JSON（条件 + 动作参数）打出来，改规则前先看真实形状
+gh workflow run edgeone-security.yml -f mode=dump
+# 6. 规则引擎：AI 与索引文本文件 1 天节点缓存（llms.txt / sitemap.xml 等）
+gh workflow run edgeone-security.yml -f mode=cache
 ```
 
 下发内容：

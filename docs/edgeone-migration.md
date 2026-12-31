@@ -117,6 +117,25 @@ EdgeOne 规则引擎中已发布规则 **Next.js 哈希静态资源长缓存**�
 
 2026-12-28 从 Windows 本机验证：首次首页请求为 `EO-Cache-Status: MISS`、`Age: 0`，随后请求为 `EO-Cache-Status: HIT`、`Age: 3`，响应头仍为 `Cache-Control: max-age=600`。该结果确认请求已命中 EdgeOne 且浏览器缓存策略未被改写；EdgeOne 响应头不直接暴露节点 TTL，精确过期时间以控制台规则配置和 EdgeOne 缓存日志为准。
 
+### 4.3.1 AI 与索引文本文件 1 天节点缓存
+
+Lighthouse（Agentic Browsing）曾报 `llms.txt 提取失败：Timed out fetching resource`。文件本身没问题（Markdown、首行 H1、有摘要与分节链接），是**取不到**：`/llms.txt`、`/llms-full.txt`、`/robots.txt`、`/sitemap.xml`、`/indexnow-key.txt` 不在任何缓存规则的覆盖范围内，节点缓存只能跟源站 GitHub Pages 的 `Cache-Control: max-age=600` 走。冷缓存回源要跨洋，2026-12-31 实测 TTFB：`/llms.txt` 7.5 秒、`/llms-full.txt` 10.8 秒、`/sitemap.xml` 11.1 秒，审计侧直接超时。
+
+规则 **AI 与索引文本文件边缘缓存（1 天）**（`rule-3za77w4f0wbs`，优先级 1）：
+
+- 匹配类型：URL Path；
+- 运算符：`in`，值 `/llms.txt`、`/llms-full.txt`、`/robots.txt`、`/sitemap.xml`、`/indexnow-key.txt`；
+- 节点缓存 TTL：自定义时间 **1 天**（`CacheTime: 86400`），强制缓存开启（`IgnoreCacheControl: on`，无视源站 10 分钟）；
+- 浏览器缓存 TTL：未改写，仍回源站 `max-age=600`。
+
+两点坑：
+
+1. 条件表达式不能用 `matches` 写正则。`^/(llms\.txt|...)$` 会被接口拒成
+   `FailedOperation.ConfigConditionValueEmptyError`——这条接口对条件值里的反斜杠有额外一层处理，`\.` 转义过不去。用 `in` 枚举字面路径最稳。
+2. `in` 的多值必须**逗号**分隔；空格分隔（`in ['a' 'b']`）会报语法错误。
+
+不会被读到旧内容：发布流程的 purge 已经把上面这些文件纳入差异刷新（#145），每次发布都会清掉对应 URL。规则由 `gh workflow run edgeone-security.yml -f mode=cache` 下发，同名的规则已存在时脚本会跳过，不会重复创建。
+
 ### 4.4 EdgeOne 刷新工作流
 
 EdgeOne 刷新自动化已通过 PR #89 合入：
