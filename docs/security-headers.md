@@ -13,7 +13,7 @@
 | CSP | `src/lib/csp.ts` + `layout.tsx` 的 `<meta http-equiv>` | 静态托管无法按请求生成 nonce，`'unsafe-inline'` 去不掉（Next 的 bootstrap 内联脚本）；`'unsafe-eval'` 只在开发构建保留，生产移除；已锁 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'` |
 | 点击劫持 | 同上 | `frame-ancestors` 在 meta 形态被浏览器忽略，改用边缘的 `X-Frame-Options`（见下） |
 | 外链 | `links.tsx` / `footer.tsx` | 所有 `target="_blank"` 均为 `rel="noopener noreferrer"` |
-| 漏洞报告入口 | `public/.well-known/security.txt` | RFC 9116 格式，含 `Expires` / `Canonical` |
+| 漏洞报告入口 | `public/.well-known/security.txt` + `public/security.txt` | RFC 9116 格式，含 `Expires` / `Canonical`。GitHub Pages **不服务 `.well-known` 目录**（实测 404），所以根路径再放一份，边缘用回源重写让规范路径可用 |
 | 源码泄露 | `next.config.ts` | `productionBrowserSourceMaps: false`、`poweredByHeader: false` |
 
 ## 二、边缘侧（EdgeOne，需要凭据）
@@ -29,6 +29,8 @@ gh workflow run edgeone-security.yml -f mode=read
 gh workflow run edgeone-security.yml -f mode=zone
 # 3. 规则引擎：安全响应头（单独开关，出问题只回退这一条规则）
 gh workflow run edgeone-security.yml -f mode=headers
+# 4. 规则引擎：/.well-known/security.txt 回源改写到 /security.txt
+gh workflow run edgeone-security.yml -f mode=securitytxt
 ```
 
 下发内容：

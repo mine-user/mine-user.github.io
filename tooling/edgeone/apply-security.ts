@@ -37,6 +37,12 @@ const COMPRESSION = {
 } as const;
 
 const SECURITY_HEADERS_RULE_NAME = '安全响应头（站点级）';
+/**
+ * GitHub Pages 不服务 `.well-known` 这类点开头的目录（实测 404），
+ * 所以在仓库根也放一份 security.txt，边缘把规范路径回源重写到根路径，
+ * 这样 RFC 9116 的规范位置与「真的能打开」两个要求同时满足。
+ */
+const SECURITY_TXT_RULE_NAME = 'security.txt 回源路径重写';
 
 /**
  * 站点不嵌入任何第三方页面、不调用摄像头/麦克风/定位，权限策略统一收到最紧。
@@ -173,6 +179,39 @@ async function main() {
     console.log(`  - ${rule.RuleName ?? '(未命名)'} [${rule.Status ?? '-'}]`);
     for (const branch of rule.Branches ?? []) {
       if (branch.Condition) console.log(`      if ${branch.Condition}`);
+    }
+  }
+
+  if (mode === 'securitytxt' || mode === 'all') {
+    if (list.some((rule) => rule.RuleName === SECURITY_TXT_RULE_NAME)) {
+      console.log(`[跳过] 规则「${SECURITY_TXT_RULE_NAME}」已存在`);
+    } else {
+      await callTencent({
+        ...creds,
+        action: 'CreateL7AccRules',
+        payload: {
+          ZoneId: zoneId,
+          Rules: [
+            {
+              RuleName: SECURITY_TXT_RULE_NAME,
+              Status: 'enable',
+              Description: ['GitHub Pages 不服务 .well-known 目录，回源改写到 /security.txt'],
+              Branches: [
+                {
+                  Condition: "${http.request.uri.path} in ['/.well-known/security.txt']",
+                  Actions: [
+                    {
+                      Name: 'UpstreamURLRewrite',
+                      UpstreamURLRewriteParameters: { Action: 'replace', Value: '/security.txt' },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      console.log('[写入] security.txt 回源重写规则已创建');
     }
   }
 
