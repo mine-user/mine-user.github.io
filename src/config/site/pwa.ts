@@ -44,6 +44,12 @@ export const SITE_PWA = {
   updateViaCache: 'none' as const,
   cacheOnNavigation: false,
   reloadOnOnline: false,
+  /**
+   * 新 SW 接管（controllerchange）后让页面跟版刷新一次。
+   * 与 reloadOnOnline 不同：只在「本次加载前就已被旧 SW 控制」时触发，且带
+   * 60 秒冷却、用户输入中最多让路 45 秒，实现见 features/pwa/sw-update-recovery.ts。
+   */
+  reloadOnUpdate: true,
 
   /** SW 生命周期与缓存边界 */
   skipWaiting: true,
