@@ -25,8 +25,7 @@ import {
 import { SITE_CONTENT_CREATED_AT, SITE_CONTENT_UPDATED_AT } from '@/lib/site-dates';
 import {
   SITE_APPLE_TOUCH_ICONS,
-  SITE_FAVICON_PATH,
-  SITE_ICON_192_PATH,
+  SITE_ROOT_ICON_PATHS,
   SITE_SOCIAL_IMAGE,
   splashImagePath,
 } from '@/config/site/assets';
@@ -37,7 +36,9 @@ const socialImageBase = {
   alt: `${SITE_NAME} 封面图`,
 } as const;
 
-const siteImageUrl = `${SITE_URL}${SITE_ICON_192_PATH}`;
+// 搜索结果里站点的代表性方图（Bing 结果的右侧缩略图取的通常是这一张）：
+// 用 512 方图，地址固定，便于引擎与社交抓取方长期缓存。
+const siteImageUrl = `${SITE_URL}${SITE_ROOT_ICON_PATHS.icon512}`;
 
 /**
  * QQ 分享抓取用的 Microdata 标记。
@@ -136,10 +137,14 @@ export const siteMetadata: Metadata = {
     canonical: '/',
   },
   icons: {
-    // favicon 随图标一起从 src/assets/favicon.ico 静态导入（构建产物带内容哈希，
-    // 路径随 SITE_BASE_PATH 输出），这里显式声明以避免依赖 src/app/favicon.ico
-    // 文件约定在静态导出下的注入差异。
-    icon: SITE_FAVICON_PATH,
+    // 对外暴露的图标一律走 public/ 下的固定文件名（见 SITE_ROOT_ICON_PATHS）：
+    // Bing 只认域名根的 /favicon.ico，且搜索引擎对图标 URL 缓存很久，
+    // 带内容哈希的构建产物路径每次发版都变，会导致图标长期不显示。
+    icon: [
+      { url: SITE_ROOT_ICON_PATHS.favicon, sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+      { url: SITE_ROOT_ICON_PATHS.icon192, sizes: '192x192', type: 'image/png' },
+      { url: SITE_ROOT_ICON_PATHS.icon512, sizes: '512x512', type: 'image/png' },
+    ],
     apple: SITE_APPLE_TOUCH_ICONS,
   },
   manifest: '/manifest.webmanifest',
