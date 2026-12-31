@@ -74,15 +74,16 @@ export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy
                 HTML 里的年份是构建期写死的，跨年之后客户端直接算当前年就会和它不一致，
                 触发 React #418（hydration 文本不一致）。所以首次渲染取构建年（构建期
                 注入，服务端与客户端一致），挂载后再补一次当前年。 */}
-            <span>{year}</span>
+            <span>{year}</span>{' '}
+            {/* 名字左右用真实空格，不用 mx-1：.footer-text a 的 margin-inline:-2px
+                优先级高于 Tailwind 工具类（未分层样式压过分层工具类），外边距会被抹掉，
+                只有文本里的空格才留得住。 */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Link href="/" className="mx-1">
-                   {SITE_AUTHOR_NAME}
-                </Link>
+                <Link href="/">{SITE_AUTHOR_NAME}</Link>
               </TooltipTrigger>
               <TooltipContent sideOffset={16}>🙃 {SITE_JOB_TITLE_EN}</TooltipContent>
-            </Tooltip>
+            </Tooltip>{' '}
             All rights reserved.
           </p>
           <p className="max-sm:hidden">/</p>
