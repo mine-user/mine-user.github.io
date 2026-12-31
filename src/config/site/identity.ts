@@ -13,10 +13,17 @@ export const SITE_LOCALE = 'zh_CN';
 
 /** 浏览器标签页标题、结构化数据 name */
 export const SITE_NAME = '张文涛 · 个人主页';
-/** 首页 SEO 标题：以品牌主标题开头，并补充页面主题与关键词，避免标题过短。 */
-export const SITE_SEO_TITLE = '张文涛 · 个人主页｜全栈开发、开源项目与技术实践';
-/** meta description 与 manifest description */
-export const SITE_DESCRIPTION = '张文涛的个人主页，分享全栈开发、开源项目与技术实践。';
+/**
+ * 首页 SEO 标题：品牌主标题开头（用户指定「张文涛 · 个人主页」必须保留在前），
+ * 再用分隔符补足页面主题与关键词。
+ *
+ * 长度按 Google SERP 的像素宽度控：中文约 17px/字、截断线约 580px，
+ * 当前 32 字约 545px，既用满又没有溢出风险（上一版 25 字只有 427px，判定为过短）。
+ */
+export const SITE_SEO_TITLE = '张文涛 · 个人主页｜全栈开发、开源项目与 Web 开发技术实践';
+/** meta description 与 manifest description：含主题词与行动号召，避免过短被判敷衍 */
+export const SITE_DESCRIPTION =
+  '张文涛的个人主页：一名全栈开发者的技术主页，汇集开源项目、Web 开发实践与技术笔记，欢迎浏览、交流或 Star 支持。';
 /** meta keywords */
 export const SITE_KEYWORDS = ['张文涛', '个人主页', '全栈开发', '开源项目', 'Web 开发'];
 /** 首页副标题签名（打字机文案） */

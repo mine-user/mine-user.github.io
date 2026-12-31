@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { SITE_URL } from '@/config/site';
+import { SITE_CONTENT_UPDATED_AT } from '@/lib/site-dates';
 import { SITE_SOCIAL_IMAGE } from '@/config/site/assets';
 
 // output: 'export'（GitHub Pages，见 next.config.ts 的静态导出开关）要求显式声明静态化
@@ -10,6 +11,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: SITE_URL,
+      // sitemap 里带 lastmod，爬虫才知道内容何时真的变过；取值见 src/lib/site-dates.ts
+      lastModified: SITE_CONTENT_UPDATED_AT,
       changeFrequency: 'monthly',
       priority: 1,
       images: [`${SITE_URL}${SITE_SOCIAL_IMAGE.path}`],
