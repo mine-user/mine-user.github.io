@@ -66,6 +66,11 @@ const HEADING_TAGS = { h2: 'h2', h3: 'h3' } as const;
 type IPrivacySectionsProps = {
   /** 页面里是 h2，弹窗里降一级用 h3（弹窗标题本身占 h2 语义位） */
   headingAs?: keyof typeof HEADING_TAGS;
+  /**
+   * 只改视觉、不改文案：页面版是连续段落；弹窗版把每节做成「发丝线分隔 + 标题前
+   * 一道渐变短竖条」的紧凑排版，窄屏里更好扫读。
+   */
+  variant?: 'page' | 'dialog';
   className?: string;
 };
 
@@ -75,42 +80,65 @@ type IPrivacySectionsProps = {
  */
 export const PrivacySections: React.FC<IPrivacySectionsProps> = ({
   headingAs = 'h2',
+  variant = 'page',
   className,
 }) => {
   const Heading = HEADING_TAGS[headingAs];
+  const isDialog = variant === 'dialog';
+
+  const sectionClass = isDialog
+    ? 'border-t border-white/[0.07] pt-4 mt-4 first:mt-0 first:border-t-0 first:pt-0'
+    : 'mt-6 first:mt-0';
+  const titleClass = isDialog
+    ? 'flex items-center gap-2 text-sm font-semibold tracking-wide text-white/90'
+    : 'text-[15px] font-semibold text-white/85 sm:text-base';
+  const paragraphClass = isDialog
+    ? 'mt-2 text-[13px] leading-[1.85] text-white/60'
+    : 'mt-2 text-sm leading-7 text-white/65';
+  const noteClass = isDialog
+    ? 'mt-2 text-[12px] leading-[1.8] text-white/40'
+    : 'mt-2 text-sm leading-7 text-white/45';
+  const linkClass = isDialog
+    ? 'text-[#64c6f4] underline decoration-[#64c6f4]/30 underline-offset-2 hover:decoration-[#64c6f4]/70'
+    : 'text-[#0295e5] hover:underline';
+
+  /** 弹窗版标题前那道渐变短竖条：纯装饰，读屏跳过 */
+  const titleAccent = isDialog ? (
+    <span
+      aria-hidden
+      className="h-3.5 w-[3px] shrink-0 rounded-full bg-gradient-to-b from-[#64c6f4] to-[#0295e5]"
+    />
+  ) : null;
 
   return (
     <div className={className}>
       {PRIVACY_SECTIONS.map((section) => (
-        <section key={section.title} className="mt-6 first:mt-0">
-          <Heading className="text-[15px] font-semibold text-white/85 sm:text-base">
+        <section key={section.title} className={sectionClass}>
+          <Heading className={titleClass}>
+            {titleAccent}
             {section.title}
           </Heading>
           {section.body.map((paragraph) => (
-            <p key={paragraph} className="mt-2 text-sm leading-7 text-white/65">
+            <p key={paragraph} className={paragraphClass}>
               {paragraph}
             </p>
           ))}
         </section>
       ))}
 
-      <section className="mt-6">
-        <Heading className="text-[15px] font-semibold text-white/85 sm:text-base">
+      <section className={sectionClass}>
+        <Heading className={titleClass}>
+          {titleAccent}
           联系与变更
         </Heading>
-        <p className="mt-2 text-sm leading-7 text-white/65">
+        <p className={paragraphClass}>
           与本政策相关的问题，可以走首页「联系」表单，或在{' '}
-          <a
-            href="https://github.com/mine-user"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[#0295e5] hover:underline"
-          >
+          <a href="https://github.com/mine-user" target="_blank" rel="noopener noreferrer" className={linkClass}>
             GitHub
           </a>{' '}
           上开 issue。政策有实质变化时，会更新本页顶部的日期；继续使用本站即视为接受更新后的版本。
         </p>
-        <p className="mt-2 text-sm leading-7 text-white/45">
+        <p className={noteClass}>
           本站为 {SITE_AUTHOR_NAME} 的个人站点，适用于 {SITE_URL}。以上说明对应的是站点代码里真实启用的能力，
           没有启用的追踪、广告或账号体系不会出现在这里。
         </p>
