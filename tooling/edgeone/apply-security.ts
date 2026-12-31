@@ -202,7 +202,7 @@ async function main() {
                   Actions: [
                     {
                       Name: 'UpstreamURLRewrite',
-                      UpstreamURLRewriteParameters: { Action: 'replace', Value: '/security.txt' },
+                      UpstreamURLRewriteParameters: { Type: 'Path', Action: 'replace', Value: '/security.txt' },
                     },
                   ],
                 },
