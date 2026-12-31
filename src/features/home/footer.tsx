@@ -15,7 +15,10 @@ import {
 } from '@/config/site';
 import Link from 'next/link';
 
-type IFooterProps = BasicsProps;
+type IFooterProps = BasicsProps & {
+  /** 打开隐私政策弹窗（带上触发元素，关闭后焦点回落到它）；不传时链接照常跳到 /privacy/ */
+  onOpenPrivacy?: (trigger: HTMLElement) => void;
+};
 
 /**
  * 页脚入场：用 CSS 关键帧（intro-fade / intro-delay-*），不用 motion。
@@ -25,7 +28,7 @@ type IFooterProps = BasicsProps;
  * 元素必须等水合 + 1.2 s 才可见，LCP 里就变成 2,240 ms 的「元素渲染延迟」。
  * 改用 CSS 后，动画在首帧就开始计时，不再依赖 JS。
  */
-export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
+export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy }) => {
   return (
     <footer className={cn('footer font-playful flex h-16 shrink-0 items-center gap-4 pl-[var(--desktop-edge-inset)] max-sm:h-auto max-sm:min-h-16 max-sm:w-full max-sm:flex-col max-sm:items-center max-sm:gap-3 max-sm:pt-6 max-sm:pb-4 max-sm:pl-0', className)} style={style}>
       <Tooltip>
@@ -67,7 +70,21 @@ export const Footer: React.FC<IFooterProps> = ({ className, style }) => {
             All rights reserved.
           </p>
           <p className="max-sm:hidden">/</p>
-          <Link href="/privacy">隐私政策</Link>
+          {/* 正常点击开弹窗，避免离开首页；修饰键点击 / 中键 / 右键仍走真实页面，
+              无 JS 时也还是 <Link> 到 /privacy/，搜索引擎同样能读到这个链接。 */}
+          <Link
+            href="/privacy"
+            onClick={(event) => {
+              if (!onOpenPrivacy) return;
+              if (event.defaultPrevented) return;
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (typeof event.button === 'number' && event.button !== 0) return;
+              event.preventDefault();
+              onOpenPrivacy(event.currentTarget);
+            }}
+          >
+            隐私政策
+          </Link>
           {ICP_NUMBER && <p className="max-sm:hidden">/</p>}
           {ICP_NUMBER && (
             <Tooltip>
