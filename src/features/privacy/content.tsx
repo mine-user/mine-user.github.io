@@ -61,6 +61,18 @@ export const PRIVACY_SECTIONS = [
   },
 ] as const;
 
+/** 最后一节不在 PRIVACY_SECTIONS 里，单独追加在正文末尾 */
+const CONTACT_SECTION_TITLE = '联系与变更';
+
+/** 每节的锚点 id：宽屏左侧目录点击后用它定位 */
+export const privacySectionId = (index: number) => `privacy-section-${index}`;
+
+/** 宽屏左侧目录用的章节名，与正文顺序一一对应 */
+export const PRIVACY_SECTION_TITLES: readonly string[] = [
+  ...PRIVACY_SECTIONS.map((section) => section.title),
+  CONTACT_SECTION_TITLE,
+];
+
 const HEADING_TAGS = { h2: 'h2', h3: 'h3' } as const;
 
 type IPrivacySectionsProps = {
@@ -96,8 +108,13 @@ export const PrivacySections: React.FC<IPrivacySectionsProps> = ({
 
   return (
     <div className={className}>
-      {PRIVACY_SECTIONS.map((section) => (
-        <section key={section.title} className={sectionClass}>
+      {PRIVACY_SECTIONS.map((section, index) => (
+        <section
+          key={section.title}
+          id={privacySectionId(index)}
+          data-privacy-section={index}
+          className={sectionClass}
+        >
           <Heading className={titleClass}>
             {titleAccent}
             {section.title}
@@ -110,10 +127,14 @@ export const PrivacySections: React.FC<IPrivacySectionsProps> = ({
         </section>
       ))}
 
-      <section className={sectionClass}>
+      <section
+        id={privacySectionId(PRIVACY_SECTIONS.length)}
+        data-privacy-section={PRIVACY_SECTIONS.length}
+        className={sectionClass}
+      >
         <Heading className={titleClass}>
           {titleAccent}
-          联系与变更
+          {CONTACT_SECTION_TITLE}
         </Heading>
         <p className={paragraphClass}>
           与本政策相关的问题，可以走首页「联系」表单，或在{' '}

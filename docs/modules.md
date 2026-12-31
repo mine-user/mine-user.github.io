@@ -19,8 +19,12 @@
 ## 隐私政策与弹窗
 
 - **只有弹窗一种形态**：`/privacy/` 独立页面已删除，`src/app/sitemap.ts` 里也不再有该条目。页脚「隐私政策」是 `<button type="button">`，点击打开弹窗；关闭时焦点回落到这个按钮。
-- **外壳统一**：与打赏、联系弹窗共用 `components/ui/dialog` + `.site-dialog-content`（`min(28rem, 100dvw - 两侧留白)`）。不要自造宽度或高度变体，改版只换内部排版。
-- **正文**：`PrivacySections`（`src/features/privacy/content.tsx`）只保留弹窗排版，`headingAs` 默认 `h3`；更新时间常量是 `PRIVACY_UPDATED_AT`。
+- **外壳统一**：与打赏、联系弹窗共用 `components/ui/dialog` + `.site-dialog-content`。隐私弹窗额外挂一个 `--wide` 修饰类，这是唯一允许的宽度变体（宽屏才生效，见下一条）；不要为其他弹窗另造变体。
+- **宽屏横版、窄屏竖版**：
+  - `≥ 64rem`：弹窗宽 `min(62rem, 100dvw - 两侧留白)`、高 `min(44rem, 可用高度)`，内部左右分栏 —— 左栏放图标、标题、两枚 chip、8 节目录和「关闭」按钮，右栏是独立滚动的正文。目录按钮点击滚到对应 `#privacy-section-<n>`，滚动时按「当前标题已越过右栏顶部 28px」高亮；滚到底时高亮最后一节。
+  - `< 64rem`：`.privacy-dialog-aside` 退化成 `display: contents`，靠 `order` 把正文排在关闭按钮之前，整段由 `.site-dialog-body` 一起滚动，观感与改造前的竖版一致（目录隐藏）。
+  - 右栏 `padding-right` 特意放大到 3rem 以上，让正文滚动时不会从右上角关闭按钮底下穿过；改这两处留白时要一起看。
+- **正文**：`PrivacySections`（`src/features/privacy/content.tsx`）只保留弹窗排版，`headingAs` 默认 `h3`；更新时间常量是 `PRIVACY_UPDATED_AT`。新增章节会自动进左侧目录（`PRIVACY_SECTION_TITLES` 由 `PRIVACY_SECTIONS` 派生），但 `data-privacy-section` 的 id 是数组下标，删改章节顺序时要顺带核对目录跳转。
 
 ## 首帧自愈
 

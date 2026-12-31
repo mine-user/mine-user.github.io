@@ -715,9 +715,175 @@ body [contenteditable=''] {
 
 /* 隐私政策弹窗：正文长，滚动条收细、贴边，避免在深色底上割裂画面 */
 .privacy-dialog-body {
+  display: flex;
+  flex-direction: column;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   scroll-padding-block: 0.5rem;
+}
+
+/* 宽屏左右分栏：左侧图标 + 标题 + chip + 章节目录 + 关闭，右侧正文独立滚动。
+   窄屏时 .privacy-dialog-aside 退化成 display:contents，排布与改造前的竖版一致。 */
+.privacy-dialog-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+}
+
+.privacy-dialog-aside {
+  display: contents;
+}
+
+.privacy-dialog-nav {
+  display: none;
+}
+
+/* 窄屏由 .site-dialog-body 统一滚动，这一层不许被压缩，
+   否则正文会溢出自己的盒子、压到底部关闭按钮上 */
+.privacy-dialog-main {
+  order: 2;
+  flex: 0 0 auto;
+  margin-top: 1.25rem;
+}
+
+/* 窄屏时 aside 被摊平，靠 order 保证「正文在关闭按钮之前」 */
+.privacy-dialog-footer {
+  order: 3;
+}
+
+.privacy-dialog-nav-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4375rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.46);
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.privacy-dialog-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.privacy-dialog-nav-item[data-active='true'] {
+  background-color: rgba(2, 149, 229, 0.16);
+  color: #a9dff9;
+  box-shadow: inset 0 0 0 1px rgba(2, 149, 229, 0.3);
+}
+
+.privacy-dialog-nav-index {
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.26);
+}
+
+.privacy-dialog-nav-item[data-active='true'] .privacy-dialog-nav-index {
+  color: rgba(169, 223, 249, 0.72);
+}
+
+@media (min-width: 64rem) {
+  .site-dialog-content.site-dialog-content--wide {
+    width: min(62rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    max-width: min(62rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    height: min(44rem, calc(var(--app-height) - var(--site-dialog-gutter) * 2));
+  }
+
+  .privacy-dialog-body {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .privacy-dialog-layout {
+    flex: 1 1 auto;
+    flex-direction: row;
+    /* flex 项的 min-height 默认是 auto，不置 0 会被内容顶高、撑出滚动容器 */
+    min-height: 0;
+    height: 100%;
+  }
+
+  .privacy-dialog-aside {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 17.5rem;
+    gap: 1.5rem;
+    padding: clamp(1.25rem, 2.4vw, 1.75rem) clamp(1.125rem, 2vw, 1.5rem);
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+    background:
+      radial-gradient(
+        115% 70% at 0% 0%,
+        rgba(2, 149, 229, 0.16),
+        transparent 62%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.035),
+        rgba(255, 255, 255, 0) 42%
+      );
+  }
+
+  .privacy-dialog-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .privacy-dialog-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .privacy-dialog-nav-title {
+    margin-bottom: 0.375rem;
+    padding-inline: 0.5rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.3);
+  }
+
+  .privacy-dialog-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 0;
+    min-width: 0;
+    /* 右侧留白要盖住右上角关闭按钮的宽度，正文滚动时不会从 X 底下穿过 */
+    padding: clamp(1.25rem, 2.4vw, 1.75rem) clamp(3rem, 3.4vw, 3.25rem)
+      clamp(1.25rem, 2.4vw, 1.75rem) clamp(1.25rem, 2.6vw, 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    scroll-padding-block: 1rem;
+  }
+
+  .privacy-dialog-main::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .privacy-dialog-main::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .privacy-dialog-main::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  /* 关闭按钮固定在左栏底部，正文再长也不用滚到底 */
+  .privacy-dialog-footer {
+    margin-top: auto;
+  }
+
 }
 
 /* 正文里的行内链接（GitHub、/privacy/）同样撑到 24px 点击高度：
