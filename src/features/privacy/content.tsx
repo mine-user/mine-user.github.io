@@ -3,7 +3,7 @@ import React from 'react';
 import { SITE_AUTHOR_NAME, SITE_URL } from '@/config/site';
 
 /** 政策正文的更新时间：内容有实质变化时同步改这里（页面与弹窗共用） */
-export const PRIVACY_UPDATED_AT = '2026-12-31';
+export const PRIVACY_UPDATED_AT = '2027-01-01';
 
 /**
  * 隐私政策：只描述站点代码里真实存在的行为。
@@ -23,7 +23,7 @@ export const PRIVACY_SECTIONS = [
     title: '自动收集的技术信息',
     body: [
       '站点使用 Microsoft Clarity 做匿名化的使用统计：页面浏览、点击位置热图、会话回放（会对输入内容做遮蔽处理），以及设备类型、浏览器、屏幕尺寸、大致地区这类技术信息。目的是判断哪些内容真的有用、哪里点击失败。',
-      'Clarity 通过第一方 Cookie（如 _clck、_clsk）区分会话。想了解细节可以阅读 Microsoft 的隐私声明；不想被统计时可以屏蔽 www.clarity.ms，或用浏览器的无痕模式访问，站点功能不受影响。',
+      'Clarity 会在本站域名下写第一方 Cookie（_clck、_clsk）区分会话；同时它的脚本会在 www.clarity.ms 域名下写几个第三方 Cookie（CLID、ANONCHK、MR、MUID、SM），其中 MUID 是微软站点通用的浏览器标识，ANONCHK 恒为 0。站点自身不写任何第三方 Cookie。想了解细节可以阅读 Microsoft 的隐私声明；不想被统计时可以屏蔽 www.clarity.ms，或用浏览器的无痕模式访问，站点功能不受影响。',
     ],
   },
   {

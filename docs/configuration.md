@@ -90,7 +90,7 @@ Lighthouse 的「使用第三方 Cookie」会列出 5 个，**全部来自 Clari
 
 - 该审计是 Lighthouse 的 informative 项，不计性能分、不影响 Core Web Vitals，关掉它没有指标收益。
 - 真要清掉只有两条路：① 同意门控 —— Clarity 后台 `Settings → Setup` 关闭默认 Cookie，页面侧调 `window.clarity('consentv2', { ad_Storage, analytics_Storage })` 传同意状态，未同意时 Clarity 进 cookieless 模式（每次 page view 一个临时 ID）；② 换第一方统计（自托管官方 umami + Supabase），彻底没有第三方 Cookie，但需要独立服务端运行时。
-- 维持现状时，隐私政策要如实告知：会话分析由 Microsoft Clarity 提供，其域名上还会写入用于识别浏览器的 Cookie。
+- 隐私政策已如实告知（2027-01-01 版）：`src/features/privacy/content.tsx` 的「自动收集的技术信息」写明第一方 `_clck` / `_clsk` 与微软域名上的 `CLID`、`ANONCHK`、`MR`、`MUID`、`SM`，并声明站点自身不写任何第三方 Cookie。
 
 ## 本地开发
 
