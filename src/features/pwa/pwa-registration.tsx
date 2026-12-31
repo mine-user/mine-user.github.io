@@ -4,6 +4,7 @@ import { SerwistProvider } from '@serwist/turbopack/react';
 import { useEffect, type ReactNode } from 'react';
 
 import { SITE_BASE_PATH, SITE_PWA } from '@/config/site';
+import { watchServiceWorkerUpdate } from '@/features/pwa/sw-update-recovery';
 
 /**
  * SW 脚本地址：注册站点根的副本（out/sw.js，由 CI 从 out/service-worker/sw.js 复制）。
@@ -63,6 +64,9 @@ export function PwaRegistration({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isProduction) return;
     void cleanupLegacyServiceWorker();
+    // 新 SW 接管即让页面跟版（带冷却与「用户正忙」让路），避免旧文档继续引用
+    // 已被新部署删除的哈希资源
+    return watchServiceWorkerUpdate();
   }, [isProduction]);
 
   return (

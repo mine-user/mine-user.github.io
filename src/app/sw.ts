@@ -142,3 +142,38 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+/**
+ * 上一版遗留的预缓存整包清理。
+ *
+ * 预缓存缓存名是「前缀 + scope」，不带版本号：新 SW 安装时会在同一个缓存里更新条目，
+ * 上一版独有的条目（比如已删页面的 CSS）只在 install 阶段被逐一比对时才会移除。
+ * 一旦命名规则、前缀或 scope 变过，旧包就会一直留在用户机器上占空间，也容易让旧文档
+ * 继续命中过期条目。这里在 activate 阶段按名清掉。
+ *
+ * 安全判据：只有当「按当前规则推出的缓存名确实存在于 Cache Storage」时才动手，
+ * 这样无论 Serwist 改了命名规则还是我们算错了 scope，都不会误删正在用的缓存。
+ */
+const PRECACHE_NAME_PREFIX = 'serwist-precache-';
+/** 与 Serwist 的命名保持一致：前缀 + 版本 + scope，实测形如 serwist-precache-v2-https://host/ */
+const CURRENT_PRECACHE_NAME = `${PRECACHE_NAME_PREFIX}v2-${self.registration.scope}`;
+
+async function dropStalePrecacheCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  const names = await caches.keys();
+  if (!names.includes(CURRENT_PRECACHE_NAME)) return;
+  const stale = names.filter(
+    (name) => name.startsWith(PRECACHE_NAME_PREFIX) && name !== CURRENT_PRECACHE_NAME,
+  );
+  await Promise.all(stale.map((name) => caches.delete(name)));
+}
+
+self.addEventListener('activate', (event) => {
+  // skipWaiting / clients.claim 由 Serwist 按 SITE_PWA 配置执行，这里只负责清旧包；
+  // 清理失败（比如存储被限流）不应影响 SW 接管，降级为一条警告。
+  event.waitUntil(
+    dropStalePrecacheCaches().catch((reason: unknown) => {
+      console.warn('[SW] 旧预缓存清理失败：', reason);
+    }),
+  );
+});
