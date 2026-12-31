@@ -16,6 +16,13 @@
 - **旧包清理**：`activate` 阶段删除上一版遗留的 `serwist-precache-*` 缓存包。安全判据是先确认「按当前规则算出的 `serwist-precache-v2-<scope>` 确实存在」，Serwist 改命名就跳过，不会误删在用的缓存。
 - **迁移清理**：注册前注销 `legacySwPaths`（`/serwist/sw.js`、`/service-worker/sw.js`）并删除 `site-` 前缀的旧缓存；`/sw.js` 是正式注册地址，不能进清理清单。
 
+## 字体与首屏体积
+
+- **两片切分**：`src/styles/index.css` 里两条 `@font-face` 指向 `douyin-sans-copy.woff2`（站点文案，约 100 KB）与 `douyin-sans-rest.woff2`（其余字形，约 700 KB），靠 `unicode-range` 让浏览器只下与当前文字相交的那一片。文案片的字符集由 `tooling/fonts/subset-font.py` 扫描 `src/` 源码与曲库元数据生成。
+- **改文案必须重跑脚本**：`python tooling/fonts/subset-font.py --update-css`（需 `fonttools==4.69.1` + `brotli`）。脚本只认跑的那一刻的源码——新增文案里的字若不在文案片，首屏会立刻多下 700 KB「其余片」。2027-01-01 就踩过一次：页脚「隐私政策」四个字是后期加的，没重跑脚本，结果每个首访都白下 713 KB。
+- **验证方法**：本地构建后用无缓存浏览首访，`performance.getEntriesByType('resource')` 里只应出现 `douyin-sans-copy.*.woff2`；出现 `rest` 就说明文案片缺字，跑脚本重切。也可以直接查两条 `@font-face` 的 `unicode-range` 是否覆盖新文案。
+- **统计分析延后**：`src/components/analytics/clarity-analytics.tsx` 不在首屏注入 Clarity，改为 `load` 之后的 `requestIdleCallback`（2.5 s 超时兜底）或首次 `pointerdown`/`keydown`/`scroll` 时注入，避免为第三方域名多付一次握手、与首屏字体抢带宽。CSP 仍需保留 clarity 相关白名单。
+
 ## 隐私政策与弹窗
 
 - **只有弹窗一种形态**：`/privacy/` 独立页面已删除，`src/app/sitemap.ts` 里也不再有该条目。页脚「隐私政策」是 `<button type="button">`，点击打开弹窗；关闭时焦点回落到这个按钮。
