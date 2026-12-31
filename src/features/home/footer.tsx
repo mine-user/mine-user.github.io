@@ -74,6 +74,8 @@ export const Footer: React.FC<IFooterProps> = ({ className, style, onOpenPrivacy
               无 JS 时也还是 <Link> 到 /privacy/，搜索引擎同样能读到这个链接。 */}
           <Link
             href="/privacy"
+            // 首页不再跳这一页，没必要预取它的路由与 CSS（否则控制台会报 preload 未使用）
+            prefetch={false}
             onClick={(event) => {
               if (!onOpenPrivacy) return;
               if (event.defaultPrevented) return;

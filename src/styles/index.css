@@ -646,15 +646,6 @@ body [contenteditable=''] {
   }
 }
 
-/* 政策类长正文弹窗：比默认 28rem 宽一些，桌面一行 60~70 字更好读；
-   窄屏仍按视口留边，不出现横向滚动。 */
-.site-dialog-content--wide {
-  width: min(42rem, calc(100dvw - var(--site-dialog-gutter) * 2));
-  max-width: min(42rem, calc(100dvw - var(--site-dialog-gutter) * 2));
-  /* 长正文也留出遮罩：太长的面板贴着上下边缘就不像弹窗了 */
-  max-height: min(44rem, calc(var(--app-height, 100dvh) - 2 * var(--site-dialog-gutter)));
-}
-
 /* 手机软键盘弹出时，visualViewport 才是当前可见区域；弹窗跟随它居中并收缩，
    输入框和提交区可在 .site-dialog-body 内滚动到可见位置。 */
 .site-dialog-content[data-keyboard-open='true'] {
