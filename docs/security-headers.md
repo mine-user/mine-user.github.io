@@ -60,3 +60,19 @@ gh workflow run edgeone-security.yml -f mode=securitytxt
 - **CAA / DNSSEC**：都在 DNS 侧，和本仓库无关；需要时在域名解析控制台加。
 - **`require-trusted-types-for`**：站点自己不用 `innerHTML` 拼不可信内容，
   但 Next 运行时与第三方（Clarity）不保证兼容，加了会白屏。
+
+## 四、CSP 与 PixiJS 的关系（别再把 `'unsafe-eval'` 加回来）
+
+`src/lib/csp.ts` 在生产环境刻意不含 `'unsafe-eval'`。代价是 PixiJS 6 的
+`ShaderSystem` 默认用 `new Function` 逐 shader 生成 uniform 同步函数，初始化时
+`systemCheck()` 会直接抛 `Current environment does not allow unsafe-eval`，Live2D
+形象随即降级成「虚拟形象暂未加载，请刷新重试」。
+
+处理方式**不是**放开 CSP，而是换成查表实现：`src/vendor/pixi-unsafe-eval` 是
+`@pixi/unsafe-eval@6.5.10` 的官方 dist 原样副本（与 `src/vendor/pixi` 版本对齐），
+在 `src/features/avatar/avatar-core.tsx` 里于创建任何 Renderer 之前调用
+`install({ ShaderSystem })`，把 `systemCheck` 变空操作、`syncUniforms` 换成按
+`uniformData` 查表的同步函数。
+
+排查口诀：头像只显示静态图时，先看控制台有没有 `unsafe-eval` 字样；有就检查这段
+`install()` 是否还在 `Application` 之前执行。

@@ -5,8 +5,9 @@ import { logger } from '@/lib/logger';
 import type { MotionProps } from '@/vendor/motion/react/index.mjs';
 import * as m from '@/vendor/motion/react-m/index.mjs';
 import { Application } from '@/vendor/pixi/app/index.mjs';
-import { BatchRenderer, extensions } from '@/vendor/pixi/core/index.mjs';
+import { BatchRenderer, ShaderSystem, extensions } from '@/vendor/pixi/core/index.mjs';
 import { Ticker, TickerPlugin } from '@/vendor/pixi/ticker/index.mjs';
+import { install as installCspSafeShaderSystem } from '@/vendor/pixi-unsafe-eval/index.mjs';
 import { Live2DModel } from '@/features/avatar/live2d';
 import { createLive2DModelSettings } from '@/features/avatar/live2d/model-settings';
 
@@ -19,6 +20,13 @@ import { PAGE_RESTORE_EVENT } from '@/lib/app-events';
 
 extensions.add(BatchRenderer, TickerPlugin);
 Live2DModel.registerTicker(Ticker);
+
+/**
+ * 站点 CSP 不含 'unsafe-eval'（见 src/lib/csp.ts），而 PixiJS 6 的 ShaderSystem
+ * 默认用 new Function 生成 uniform 同步函数，初始化时会直接抛错、形象降级为静态图。
+ * 这里在创建任何 Renderer 之前换上查表实现，既保住 CSP，也让形象正常渲染。
+ */
+installCspSafeShaderSystem({ ShaderSystem });
 
 type IAvatarCoreProps = BasicsProps<'canvas'> &
   MotionProps & {
