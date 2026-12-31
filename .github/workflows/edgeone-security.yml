@@ -6,15 +6,17 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'read=只读打印现状 / zone=HSTS+智能压缩 / headers=安全响应头 / securitytxt=回源重写'
+        description: 'read=只读打印现状 / dump=打印规则完整 JSON / zone=HSTS+智能压缩 / headers=安全响应头 / securitytxt=回源重写 / cache=AI与索引文本文件缓存'
         required: true
         default: read
         type: choice
         options:
           - read
+          - dump
           - zone
           - headers
           - securitytxt
+          - cache
 
 permissions:
   contents: read

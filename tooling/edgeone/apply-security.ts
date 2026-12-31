@@ -45,6 +45,28 @@ const SECURITY_HEADERS_RULE_NAME = '安全响应头（站点级）';
 const SECURITY_TXT_RULE_NAME = 'security.txt 回源路径重写';
 
 /**
+ * AI 与索引类文本文件：这些文件没有 HTML 缓存规则覆盖，缓存时间只跟源站
+ * GitHub Pages 给的 max-age=600 走。页面本身就是跨洋回源，一旦缓存过期又撞上
+ * 网络抖动，TTFB 会到 8~11 秒——Lighthouse 的 llms.txt 审计就因为这样报
+ * 「Timed out fetching resource」。这里把它们的节点缓存拉到 1 天，
+ * 发布流程本来就带 purge（diff 里包含这些文件），所以不会读到旧内容。
+ */
+const STATIC_TEXT_CACHE_RULE_NAME = 'AI 与索引文本文件边缘缓存（1 天）';
+
+const STATIC_TEXT_CACHE_PATHS = [
+  '/llms.txt',
+  '/llms-full.txt',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/indexnow-key.txt',
+] as const;
+
+/** 表达式用正则匹配：多值 in ['a' 'b'] 在这个接口会报 ConfigConditionSyntaxError。 */
+const STATIC_TEXT_CACHE_CONDITION =
+  "${http.request.uri.path} matches '^/(llms\\.txt|llms-full\\.txt|robots\\.txt|sitemap\\.xml|indexnow-key\\.txt)$'";
+
+
+/**
  * 站点不嵌入任何第三方页面、不调用摄像头/麦克风/定位，权限策略统一收到最紧。
  * X-Frame-Options 与 CSP 的 frame-ancestors 在静态托管下都只能靠边缘补，
  * 后者在 meta 形态会被浏览器忽略，所以这里两条都下发。
@@ -182,6 +204,11 @@ async function main() {
     }
   }
 
+  if (mode === 'dump') {
+    console.log(JSON.stringify(list, null, 2));
+    return;
+  }
+
   if (mode === 'securitytxt' || mode === 'all') {
     if (list.some((rule) => rule.RuleName === SECURITY_TXT_RULE_NAME)) {
       console.log(`[跳过] 规则「${SECURITY_TXT_RULE_NAME}」已存在`);
@@ -212,6 +239,44 @@ async function main() {
         },
       });
       console.log('[写入] security.txt 回源重写规则已创建');
+    }
+  }
+
+  if (mode === 'cache' || mode === 'all') {
+    if (list.some((rule) => rule.RuleName === STATIC_TEXT_CACHE_RULE_NAME)) {
+      console.log(`[跳过] 规则「${STATIC_TEXT_CACHE_RULE_NAME}」已存在`);
+    } else {
+      await callTencent({
+        ...creds,
+        action: 'CreateL7AccRules',
+        payload: {
+          ZoneId: zoneId,
+          Rules: [
+            {
+              RuleName: STATIC_TEXT_CACHE_RULE_NAME,
+              Status: 'enable',
+              Description: [
+                'AI 抓取与索引文件走 1 天节点缓存，避开跨洋回源抖动（llms.txt 审计超时）',
+                `覆盖：${STATIC_TEXT_CACHE_PATHS.join(' ')}`,
+              ],
+              Branches: [
+                {
+                  Condition: STATIC_TEXT_CACHE_CONDITION,
+                  Actions: [
+                    {
+                      Name: 'Cache',
+                      CacheParameters: {
+                        CustomTime: { Switch: 'on', IgnoreCacheControl: 'on', CacheTime: 86400 },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      console.log('[写入] AI 与索引文本文件边缘缓存规则已创建');
     }
   }
 
