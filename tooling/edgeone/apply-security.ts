@@ -1,0 +1,218 @@
+/**
+ * 用腾讯云 EdgeOne API 补齐 GitHub Pages 发不出来的安全响应头与压缩配置。
+ *
+ * 背景：站点是静态导出，托管在 GitHub Pages；Pages 不支持自定义响应头，
+ * 生产流量前面的 EdgeOne 才是唯一能改响应头/压缩的位置。
+ * 报告（webanalyzer.dev）里 Security 46 分、Performance 的 Brotli 一项都出在这里。
+ *
+ * 用法（在 CI 里跑，凭据来自仓库 Secrets）：
+ *   bun run tooling/edgeone/apply-security.ts --mode read     # 只读：打印当前配置与规则
+ *   bun run tooling/edgeone/apply-security.ts --mode zone     # 写入：HSTS + Brotli 压缩
+ *   bun run tooling/edgeone/apply-security.ts --mode headers  # 写入：安全响应头规则
+ *
+ * 为什么分三步：改生产 CDN 的代价不对称，先看清现状，再动最容易出事的那一项。
+ * 站点级配置（HSTS / 智能压缩）只影响这两项，规则引擎则会牵扯既有缓存规则，
+ * 所以分成两个开关，出问题能单独回退。
+ */
+
+import { createHash, createHmac } from 'node:crypto';
+
+const HOST = 'teo.tencentcloudapi.com';
+const SERVICE = 'teo';
+const VERSION = '2022-09-01';
+const DEFAULT_ZONE_ID = 'zone-3z31tumpb505';
+
+/** HSTS：一年。includeSubDomains 先不开——站点只有 www，开了会把整域的所有子域都锁死。 */
+const HSTS = {
+  Switch: 'on',
+  Timeout: 31536000,
+  IncludeSubDomains: 'off',
+  Preload: 'off',
+} as const;
+
+/** 智能压缩：brotli 优先，gzip 兜底（旧客户端仍然要能用） */
+const COMPRESSION = {
+  Switch: 'on',
+  Algorithms: ['brotli', 'gzip'],
+} as const;
+
+const SECURITY_HEADERS_RULE_NAME = '安全响应头（站点级）';
+
+/**
+ * 站点不嵌入任何第三方页面、不调用摄像头/麦克风/定位，权限策略统一收到最紧。
+ * X-Frame-Options 与 CSP 的 frame-ancestors 在静态托管下都只能靠边缘补，
+ * 后者在 meta 形态会被浏览器忽略，所以这里两条都下发。
+ */
+const SECURITY_HEADERS = [
+  { Action: 'set', Name: 'X-Content-Type-Options', Value: 'nosniff' },
+  { Action: 'set', Name: 'X-Frame-Options', Value: 'DENY' },
+  { Action: 'set', Name: 'Referrer-Policy', Value: 'strict-origin-when-cross-origin' },
+  {
+    Action: 'set',
+    Name: 'Permissions-Policy',
+    Value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  },
+  { Action: 'set', Name: 'Cross-Origin-Opener-Policy', Value: 'same-origin' },
+  { Action: 'set', Name: 'Cross-Origin-Resource-Policy', Value: 'same-origin' },
+] as const;
+
+const sha256Hex = (input: string): string => createHash('sha256').update(input).digest('hex');
+const hmac = (key: string | Buffer, message: string): Buffer =>
+  createHmac('sha256', key).update(message).digest();
+
+function deriveSigningKey(secretKey: string, date: string): Buffer {
+  const kDate = hmac(`TC3${secretKey}`, date);
+  const kService = hmac(kDate, SERVICE);
+  return hmac(kService, 'tc3_request');
+}
+
+interface CallOptions {
+  secretId: string;
+  secretKey: string;
+  action: string;
+  payload: Record<string, unknown>;
+}
+
+/** 腾讯云 TC3-HMAC-SHA256 签名，只支持 POST + application/json。 */
+async function callTencent({ secretId, secretKey, action, payload }: CallOptions) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const date = new Date(timestamp * 1000).toISOString().slice(0, 10);
+  const body = JSON.stringify(payload);
+  const canonicalHeaders = [
+    'content-type:application/json; charset=utf-8',
+    `host:${HOST}`,
+    `x-tc-action:${action.toLowerCase()}`,
+  ].join('\n');
+  const signedHeaders = 'content-type;host;x-tc-action';
+  const credentialScope = `${date}/${SERVICE}/tc3_request`;
+  const stringToSign = [
+    'TC3-HMAC-SHA256',
+    String(timestamp),
+    credentialScope,
+    sha256Hex(
+      ['POST', '/', '', `${canonicalHeaders}\n`, signedHeaders, sha256Hex(body)].join('\n'),
+    ),
+  ].join('\n');
+  const signature = hmac(deriveSigningKey(secretKey, date), stringToSign).toString('hex');
+
+  const response = await fetch(`https://${HOST}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      authorization: `TC3-HMAC-SHA256 Credential=${secretId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+      'x-tc-action': action,
+      'x-tc-version': VERSION,
+      'x-tc-timestamp': String(timestamp),
+    },
+    body,
+  });
+
+  const json = (await response.json()) as { Response?: Record<string, unknown> };
+  const error = (json.Response?.Error ?? {}) as { Code?: string; Message?: string };
+  if (error.Code) {
+    throw new Error(`${action} 失败 ${error.Code}: ${error.Message}`);
+  }
+  return json.Response ?? {};
+}
+
+function parseArgs(argv: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) continue;
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      out[arg.slice(2)] = 'true';
+    } else {
+      out[arg.slice(2)] = next;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+const args = parseArgs(process.argv.slice(2));
+const mode = args.mode ?? 'read';
+const zoneId = args['zone-id'] ?? process.env.EDGEONE_ZONE_ID ?? DEFAULT_ZONE_ID;
+const secretId = process.env.TENCENT_SECRET_ID ?? '';
+const secretKey = process.env.TENCENT_SECRET_KEY ?? '';
+
+async function main() {
+  if (!secretId || !secretKey) {
+    console.log('[edgeone-security] 未配置 TENCENT_SECRET_ID / TENCENT_SECRET_KEY，跳过');
+    return;
+  }
+
+  const creds = { secretId, secretKey };
+
+  const setting = (await callTencent({
+    ...creds,
+    action: 'DescribeL7AccSetting',
+    payload: { ZoneId: zoneId },
+  })) as { ZoneConfig?: { HSTS?: unknown; Compression?: unknown } };
+  console.log('[当前站点级配置] HSTS =', JSON.stringify(setting.ZoneConfig?.HSTS));
+  console.log('[当前站点级配置] Compression =', JSON.stringify(setting.ZoneConfig?.Compression));
+
+  if (mode === 'zone' || mode === 'all') {
+    await callTencent({
+      ...creds,
+      action: 'ModifyL7AccSetting',
+      payload: { ZoneId: zoneId, ZoneConfig: { HSTS, Compression: COMPRESSION } },
+    });
+    console.log('[写入] HSTS 与智能压缩（brotli + gzip）已提交');
+  }
+
+  const rules = (await callTencent({
+    ...creds,
+    action: 'DescribeL7AccRules',
+    payload: { ZoneId: zoneId, Offset: 0, Limit: 100 },
+  })) as { Rules?: { RuleName?: string; Status?: string; Branches?: { Condition?: string }[] }[] };
+  const list = rules.Rules ?? [];
+  console.log(`[当前规则] 共 ${list.length} 条：`);
+  for (const rule of list) {
+    console.log(`  - ${rule.RuleName ?? '(未命名)'} [${rule.Status ?? '-'}]`);
+    for (const branch of rule.Branches ?? []) {
+      if (branch.Condition) console.log(`      if ${branch.Condition}`);
+    }
+  }
+
+  if (mode === 'headers' || mode === 'all') {
+    if (list.some((rule) => rule.RuleName === SECURITY_HEADERS_RULE_NAME)) {
+      console.log(`[跳过] 规则「${SECURITY_HEADERS_RULE_NAME}」已存在，避免重复下发`);
+      return;
+    }
+    // 条件表达式沿用 EdgeOne 规则引擎 2.0 的写法：匹配全部请求即 host 属于本站。
+    const condition = "${http.request.host} in ['www.zhang-wentao.tech' 'zhang-wentao.tech']";
+    await callTencent({
+      ...creds,
+      action: 'CreateL7AccRules',
+      payload: {
+        ZoneId: zoneId,
+        Rules: [
+          {
+            RuleName: SECURITY_HEADERS_RULE_NAME,
+            Status: 'enable',
+            Description: ['补 GitHub Pages 无法下发的安全响应头（webanalyzer.dev 报告 Security 项）'],
+            Branches: [
+              {
+                Condition: condition,
+                Actions: [
+                  {
+                    Name: 'ModifyResponseHeader',
+                    ModifyResponseHeaderParameters: { HeaderActions: SECURITY_HEADERS },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    console.log('[写入] 安全响应头规则已创建');
+  }
+}
+
+void main().catch((error: unknown) => {
+  console.error('[edgeone-security] 失败：', error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
