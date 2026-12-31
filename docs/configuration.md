@@ -73,6 +73,25 @@ await document.modelContext?.getTools()
 
 CSP 白名单同样集中在 `analytics.ts`：脚本与上报域名包含 `https://www.clarity.ms`、`https://*.clarity.ms` 和 `https://c.bing.com`；图片资源继续由现有 `img-src https:` 兜底。引导脚本使用 Microsoft 官方片段的 `https://www.clarity.ms/tag/<project-id>`，不附加额外来源参数。Clarity 会收集访客行为数据，隐私政策和数据跨境合规要求需由站点所有者自行评估并在必要时补充告知/同意机制。
 
+### 第三方 Cookie 现状
+
+Lighthouse 的「使用第三方 Cookie」会列出 5 个，**全部来自 Clarity**，与站点自身的代码无关：本站不写任何第三方 Cookie，也没有广告或社交插件脚本。按 Microsoft 官方文档，它们的作用是：
+
+| Cookie | 归属 | 用途 |
+| --- | --- | --- |
+| `_clck` / `_clsk` | 本站（第一方，Lighthouse 不列） | Clarity 用户 ID 与会话串联 |
+| `CLID` | `clarity.ms`（第三方） | 标记 Clarity 第一次见到该浏览器 |
+| `ANONCHK` | `clarity.ms`（第三方） | `MUID` 是否转成广告用的 `ANID`；Clarity 不用 ANID，恒为 0 |
+| `MR` | `clarity.ms`（第三方） | 是否需要刷新 `MUID` |
+| `MUID` | `clarity.ms`（第三方） | 微软站点通用的浏览器标识，用于广告、站点分析等 |
+| `SM` | `clarity.ms`（第三方） | 在微软各域之间同步 `MUID` |
+
+当前口径是**保留并记录**：
+
+- 该审计是 Lighthouse 的 informative 项，不计性能分、不影响 Core Web Vitals，关掉它没有指标收益。
+- 真要清掉只有两条路：① 同意门控 —— Clarity 后台 `Settings → Setup` 关闭默认 Cookie，页面侧调 `window.clarity('consentv2', { ad_Storage, analytics_Storage })` 传同意状态，未同意时 Clarity 进 cookieless 模式（每次 page view 一个临时 ID）；② 换第一方统计（自托管官方 umami + Supabase），彻底没有第三方 Cookie，但需要独立服务端运行时。
+- 维持现状时，隐私政策要如实告知：会话分析由 Microsoft Clarity 提供，其域名上还会写入用于识别浏览器的 Cookie。
+
 ## 本地开发
 
 | 变量 | 必填 | 说明 |
