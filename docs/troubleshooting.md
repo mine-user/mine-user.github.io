@@ -10,7 +10,7 @@
 | --- | --- |
 | 留言提交失败 | 看弹窗提示（已映射飞书错误码：`19001` 地址无效、`19021` 签名校验失败、`19022` IP 白名单拦截、`19024` 关键词不匹配）；再确认构建是否注入了 `NEXT_PUBLIC_CONTACT_WEBHOOK_URL`（构建期求值，改完要重跑 `main.yml`）；`NETWORK_ERROR` 多为浏览器插件或 CSP 拦住了 `https://open.feishu.cn` |
 | 留言入口提示「通道尚未配置」 | `NEXT_PUBLIC_CONTACT_WEBHOOK_URL` 为空或不是 http(s) 地址 |
-| Live2D 不显示 | `src/vendor/live2d/assets/` 是否完整构建；浏览器是否支持 WebGL |
+| Live2D 不显示 / 长时间停在「虚拟形象加载中」 | `src/vendor/live2d/assets/` 是否完整构建；浏览器是否支持 WebGL（不支持会直接显示「虚拟形象暂未加载」且没有重试按钮，这是预期降级）。弱网或边缘冷节点下模型纹理、Cubism Core 可能迟迟不返回：形象初始化有超时看门狗（默认 8 秒，省流量或 2G/3G 下 18 秒），超时先自动重试一次（重试前清掉 SW 里缓存的形象资源，并摘掉 Pixi 全局纹理缓存里的坏纹理），仍失败才停到「点击重试」按钮。Chunk 拿不到时 `features/avatar/avatar-error-boundary.tsx` 把错误收在形象区域内，不会连带卸载整页；旧 HTML 引用已删哈希的恢复仍由首帧脚本带 `_r` 重新导航兜底 |
 | 改了配置不生效 | `src/config/site/` 在构建期求值，需重新部署；EdgeOne 侧检查节点缓存与 `edgeone-purge.yml` 运行结果 |
 | 音乐胶囊不显示 | `SITE_MUSIC.enabled` 是否为 `true`、桌面宽度是否 ≥640px、`public/music/playlist.json` 是否非空（先放歌到 `music-source/` 再 `bun run music:import`） |
 | 没声音 / 自动切歌 | `public/music/audio/` 下文件是否存在、格式是否被浏览器支持（推荐 mp3 / m4a）；缺失时会提示并跳过 |
