@@ -32,12 +32,12 @@
 | HTTP 请求没有升级到 HTTPS | 确认 EdgeOne「站点加速 → HTTPS → 强制 HTTPS」已开启且为 301；若只在规则引擎配置，检查规则是否被更高优先级规则覆盖。HTTP→HTTPS 与裸域→www 是两段跳转，不要互相替代 |
 | `mine-user.github.io` 仍跳到旧裸域、HTTP 或旧参数 | 这是 GitHub/Fastly 边缘缓存或旧 Pages Custom domain 配置；EdgeOne 刷新不能清理它。等待 GitHub 缓存自然过期，或修改/重新保存 Pages 域名促使配置生效。首帧 JS 只能在 HTML 到达后兜底，不能拦截边缘 301 |
 | 境内页面滞后于境外 | 先看 EdgeOne 是否缓存了 HTML：HTML、`sw.js`、`robots.txt` 不应匹配 `/_next/static/*` 的 365 天长 TTL。若只有旧哈希资源仍返回短缓存头，可能是规则发布前已缓存的边缘对象，可刷新该 URL 或等待旧对象过期；新资源应返回长 `Cache-Control` 且二次请求为 `EO-Cache-Status: HIT` |
-| 新版本推不下去 | `/sw.js` 与 HTML 同源站策略：浏览器侧 `max-age=600`，最多滞后 10 分钟；确认 EdgeOne 没给 `/*` 配强制缓存（SW 一旦被边缘按长 TTL 缓存，客户端会长期停在旧版） |
+| 新版本推不下去 | HTML 已被 EdgeOne 规则「HTML 文档浏览器每次校验」改成 `max-age=0, must-revalidate`，浏览器每次导航都会回边缘校验；节点侧仍是 30 分钟缓存并在部署后刷新。若仍读到旧版，先查 EdgeOne 是否给 `/*` 配了强制缓存（`/sw.js` 一旦被边缘按长 TTL 缓存，客户端会长期停在旧版），再刷新该 URL |
 | 改了 EdgeOne 配置但头部没变 | 配置下发和节点生效有延迟；验证时加 `?cb=<时间戳>` 制造新缓存键，或在 EdgeOne 控制台刷新对应 URL。随机 query 还可能影响 EdgeOne 缓存键，需确认 query 忽略策略 |
 | `edgeone-purge.yml` 显示成功但 EdgeOne 没刷新 | 未配置 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY` 时脚本会跳过并以成功退出；检查 Actions 日志是否出现“未配置”，并到 EdgeOne 控制台确认 `CreatePurgeTask` 任务记录。已配置密钥且日志出现 `JobId`、失败 0 个时，才表示接口提交成功 |
 | Jamendo 快照更新后仍读到旧 JSON/LRC | 检查 `edgeone-purge.yml` 日志中的“变更音乐文件数”和最终 URL 清单；若上一版 Pages 产物下载失败，工作流会回退刷新当前 `music/` 下的 JSON/LRC。`music/lyrics/<id>.lrc` 等非哈希路径不会因文件名变化而自动绕过边缘缓存 |
 | 发版后十分钟内出现 404（`_next/static` 旧哈希） | 旧 HTML 还在浏览器里，而 Pages 只保留最新一次部署，旧哈希文件已被删。首帧脚本会兜底：脚本 / chunk 加载失败时带 `_r` 重新导航一次拿新 HTML（`sessionStorage` 10 秒冷却，防循环）。要缩短窗口只能让 HTML 更短命，或把静态资源拆到独立域名 |
-| 控制台报「`…css was preloaded using link preload but not used`」，且文件名是上一版的哈希 | 这是一份旧文档（标签页在发版前打开、或从 bfcache 恢复）在引用已被删掉的 CSS，新构建里不会再出现该哈希。SW 侧已开 `skipWaiting` + `clientsClaim`：新版本一激活就接管，页面侧 `features/pwa/sw-update-recovery.ts` 会接住 `controllerchange` 自动刷新一次（60 秒冷却；焦点在输入框或有弹窗时最多让路 45 秒）。仍看到旧哈希说明这个标签页一直没换过文档，`Ctrl+F5` 一次即可；SW 激活时还会删掉上一版遗留的 `serwist-precache-*` 缓存包 |
+| 控制台报「`…css was preloaded using link preload but not used`」，且文件名是上一版的哈希 | 这是一份旧文档（标签页在发版前打开、或从 bfcache 恢复）在引用已被删掉的 CSS，新构建里不会再出现该哈希。SW 侧已开 `skipWaiting` + `clientsClaim`：新版本一激活就接管，页面侧 `features/pwa/sw-update-recovery.ts` 会接住 `controllerchange` 自动刷新一次（60 秒冷却；焦点在输入框或有弹窗时最多让路 45 秒）。仍看到旧哈希说明这个标签页一直没换过文档，`Ctrl+F5` 一次即可；SW 激活时还会删掉上一版遗留的 `serwist-precache-*` 缓存包。HTML 现在被边缘规则改成 `max-age=0, must-revalidate`，规则下发之后的新部署不会再制造这个时间窗 |
 | 新浏览器被拦在「版本过低」页 | 点兜底页底部「仍要继续访问」（`?browser-check-continue=1`，脚本写会话 Cookie 放行）；批量误判需调 `SITE_BROWSER_MINIMUMS` 或补 `browser-support.ts` 的 UA 解析 |
 | DNS 改了不生效 | TrafficRoute 记录 TTL 为 600 秒，公共递归 DNS 可能等待 10 分钟以上；`www` 与裸域是两条独立记录、两个 EdgeOne 域名，改一条不会自动同步另一条。可用 `1.1.1.1`、`8.8.8.8`、`223.5.5.5` 分别核对 |
 | 裸域跳转带了旧 query 或路径丢失 | 检查 GitHub 返回的 `Location` 是否保留 `path + query + hash`，以及 EdgeOne 是否缓存了早期错误重定向；用随机 `?cb=<时间戳>` 制造新缓存键并刷新对应 URL。EdgeOne 刷新不能清理 GitHub/Fastly 缓存 |

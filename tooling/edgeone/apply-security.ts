@@ -9,6 +9,7 @@
  *   bun run tooling/edgeone/apply-security.ts --mode read     # 只读：打印当前配置与规则
  *   bun run tooling/edgeone/apply-security.ts --mode zone     # 写入：HSTS + Brotli 压缩
  *   bun run tooling/edgeone/apply-security.ts --mode headers  # 写入：安全响应头规则
+ *   bun run tooling/edgeone/apply-security.ts --mode revalidate # 写入：HTML 浏览器弱缓存
  *
  * 为什么分三步：改生产 CDN 的代价不对称，先看清现状，再动最容易出事的那一项。
  * 站点级配置（HSTS / 智能压缩）只影响这两项，规则引擎则会牵扯既有缓存规则，
@@ -65,6 +66,21 @@ const STATIC_TEXT_CACHE_PATHS = [
  * 不用 matches 写正则，是因为这条接口对反斜杠转义有额外处理，实测解析失败。 */
 const STATIC_TEXT_CACHE_CONDITION =
   "${http.request.uri.path} in [" + STATIC_TEXT_CACHE_PATHS.map((path) => `'${path}'`).join(',') + "]";
+
+/**
+ * HTML 文档：源站 GitHub Pages 给的是 `cache-control: max-age=600`，
+ * 浏览器因此可以拿着 10 分钟前的文档去请求「新构建才有的」哈希资源。发版后
+ * 那几分钟里就会同时出现两种故障：旧哈希 404，以及「`…css was preloaded
+ * but not used`」（文档里的 preload 指向上一构建的 CSS，而运行时解析到的是
+ * 新构建的 CSS）。这两条都不是代码 bug，是「旧文档 + 新资源」的时间窗。
+ *
+ * 处理办法：边缘给 HTML 盖上 `max-age=0, must-revalidate`，浏览器每次导航都
+ * 回边缘校验一次（EdgeOne 的 HTML 规则带 IgnoreCacheControl=on，节点缓存仍是
+ * 30 分钟，不会真的每次回源），发版后浏览器拿到的文档必定与新构建对齐。
+ * 条件沿用既有 HTML 缓存规则的同一条正则，避免两套匹配口径。
+ */
+const HTML_REVALIDATE_RULE_NAME = 'HTML 文档浏览器每次校验';
+const HTML_REVALIDATE_CONDITION = "${http.request.uri.path} matches '^/.*(\\.html|/)$'";
 
 
 /**
@@ -279,6 +295,47 @@ async function main() {
         },
       });
       console.log('[写入] AI 与索引文本文件边缘缓存规则已创建');
+    }
+  }
+
+  if (mode === 'revalidate' || mode === 'all') {
+    if (list.some((rule) => rule.RuleName === HTML_REVALIDATE_RULE_NAME)) {
+      console.log(`[跳过] 规则「${HTML_REVALIDATE_RULE_NAME}」已存在`);
+    } else {
+      console.log('[condition]', HTML_REVALIDATE_CONDITION);
+      await callTencent({
+        ...creds,
+        action: 'CreateL7AccRules',
+        payload: {
+          ZoneId: zoneId,
+          Rules: [
+            {
+              RuleName: HTML_REVALIDATE_RULE_NAME,
+              Status: 'enable',
+              Description: [
+                'HTML 不再让浏览器缓存 10 分钟，每次导航回边缘校验，避免「旧文档 + 新构建资源」窗口',
+                'EdgeOne 的 HTML 30 分钟节点缓存（IgnoreCacheControl=on）不受影响',
+              ],
+              Branches: [
+                {
+                  Condition: HTML_REVALIDATE_CONDITION,
+                  Actions: [
+                    {
+                      Name: 'ModifyResponseHeader',
+                      ModifyResponseHeaderParameters: {
+                        HeaderActions: [
+                          { Action: 'set', Name: 'Cache-Control', Value: 'max-age=0, must-revalidate' },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      console.log('[写入] HTML 浏览器弱缓存规则已创建');
     }
   }
 
