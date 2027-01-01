@@ -54,6 +54,7 @@ export function initCustomCursor() {
 
   const cursor = document.createElement('div');
   cursor.id = 'custom-cursor-dot';
+  cursor.dataset.slot = 'custom-cursor';
   cursor.classList.add('hidden');
   document.body.appendChild(cursor);
 
