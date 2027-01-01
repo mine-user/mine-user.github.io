@@ -102,7 +102,7 @@ export const PrivacyDialog: React.FC<IPrivacyDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         overlayClassName="bg-[#07090c]/65 backdrop-blur-md"
-        className="site-dialog-content site-dialog-content--wide rounded-2xl border-white/10 bg-[#14171c]/92 p-0 text-white shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
+        className="site-dialog-content site-dialog-content--wide privacy-dialog rounded-2xl border-white/10 bg-[#14171c]/92 p-0 text-white shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
         tabIndex={-1}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

@@ -722,6 +722,51 @@ body [contenteditable=''] {
   scroll-padding-block: 0.5rem;
 }
 
+/* PWA 独立窗口里，隐私弹窗保留明显的外部呼吸感。
+   浏览器模式下仍沿用通用弹窗尺寸；仅 standalone / fullscreen / minimal-ui
+   使用更小的留边，避免移动端主屏应用被一张几乎贴边的蒙层占满。 */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  .site-dialog-content.privacy-dialog {
+    width: min(28rem, calc(100dvw - 3rem));
+    max-width: min(28rem, calc(100dvw - 3rem));
+    max-height: calc(
+      var(--app-height) -
+      max(2.5rem, env(safe-area-inset-top)) -
+      max(2.5rem, env(safe-area-inset-bottom))
+    );
+  }
+}
+
+html.ios-standalone .site-dialog-content.privacy-dialog {
+  width: min(28rem, calc(100dvw - 3rem));
+  max-width: min(28rem, calc(100dvw - 3rem));
+  max-height: calc(
+    var(--app-height) -
+    max(2.5rem, env(safe-area-inset-top)) -
+    max(2.5rem, env(safe-area-inset-bottom))
+  );
+}
+
+@media (min-width: 64rem) and (display-mode: standalone),
+  (min-width: 64rem) and (display-mode: fullscreen),
+  (min-width: 64rem) and (display-mode: minimal-ui) {
+  .site-dialog-content.privacy-dialog.site-dialog-content--wide {
+    width: min(62rem, calc(100dvw - 5rem));
+    max-width: min(62rem, calc(100dvw - 5rem));
+    height: min(42rem, calc(var(--app-height) - 5rem));
+    max-height: calc(var(--app-height) - 5rem);
+  }
+}
+
+@media (min-width: 64rem) {
+  html.ios-standalone .site-dialog-content.privacy-dialog.site-dialog-content--wide {
+    width: min(62rem, calc(100dvw - 5rem));
+    max-width: min(62rem, calc(100dvw - 5rem));
+    height: min(42rem, calc(var(--app-height) - 5rem));
+    max-height: calc(var(--app-height) - 5rem);
+  }
+}
+
 /* 宽屏左右分栏：左侧图标 + 标题 + chip + 章节目录 + 关闭，右侧正文独立滚动。
    窄屏时 .privacy-dialog-aside 退化成 display:contents，排布与改造前的竖版一致。 */
 .privacy-dialog-layout {
