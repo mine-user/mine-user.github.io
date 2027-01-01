@@ -742,32 +742,6 @@ body [contenteditable=''] {
   scroll-padding-block: 0.5rem;
 }
 
-/* 隐私政策弹窗：移动端唯一会把屏幕占满的弹窗。正文再长也不许把面板撑到贴边——
-   四周留出可见留白、高度封顶，正文在自己的滚动区里滚，右上角 X 常驻可关。
-   宽屏分栏布局不受影响（后面的 min-width: 64rem 规则会覆盖这里的尺寸）。 */
-@media (width < 64rem) {
-  .site-dialog-content.privacy-dialog {
-    /* 与打赏 / 联系弹窗同一套左右留边，三张卡片一样宽 */
-    width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
-    max-width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
-    /* 只封顶不写死高度：正文短时卡片自然收窄，长文才顶到这个上限 */
-    max-height: min(
-      34rem,
-      calc(
-        var(--app-height) - max(2.5rem, env(safe-area-inset-top)) -
-          max(2.5rem, env(safe-area-inset-bottom))
-      )
-    );
-  }
-
-  /* 卡片底部 1.25rem 渐隐：正文滚到边缘时不像被硬切一刀。
-     高度小于正文区底部内边距（clamp 后 ≥1rem 再加安全值），滚到底时最后一行不会变淡。 */
-  .privacy-dialog-body {
-    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
-    mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
-  }
-}
-
 /* 宽屏左右分栏：左侧图标 + 标题 + chip + 章节目录 + 关闭，右侧正文独立滚动。
    窄屏时 .privacy-dialog-aside 退化成 display:contents，排布与改造前的竖版一致。 */
 .privacy-dialog-layout {
@@ -784,17 +758,29 @@ body [contenteditable=''] {
   display: none;
 }
 
-/* 窄屏由 .site-dialog-body 统一滚动，这一层不许被压缩，
-   否则正文会溢出自己的盒子、压到底部关闭按钮上 */
+/* 窄屏：正文自己滚（头部与「关闭」固定在外侧），宽屏规则会把 padding/overflow 改写 */
 .privacy-dialog-main {
   order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 1rem;
+  padding-right: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scroll-padding-block: 0.75rem;
+}
+
+/* 标题与「关闭」不参与压缩，长文只能挤正文区 */
+.privacy-dialog-aside > [data-slot='dialog-header'] {
   flex: 0 0 auto;
-  margin-top: 1.25rem;
 }
 
 /* 窄屏时 aside 被摊平，靠 order 保证「正文在关闭按钮之前」 */
 .privacy-dialog-footer {
   order: 3;
+  flex: 0 0 auto;
 }
 
 .privacy-dialog-nav-item {
@@ -834,6 +820,78 @@ body [contenteditable=''] {
 
 .privacy-dialog-nav-item[data-active='true'] .privacy-dialog-nav-index {
   color: rgba(169, 223, 249, 0.72);
+}
+
+/* 隐私政策弹窗（窄屏）：排版跟打赏 / 联系弹窗对齐——居中标题、居中一行小字说明，
+   正文在自己的滚动区里滚，底部「关闭」常驻，不再跟着长文滚走或被截断。
+   宽度用同一套 --site-dialog-gutter 留边，高度只封顶不写死。 */
+@media (width < 64rem) {
+  .site-dialog-content.privacy-dialog {
+    width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    max-width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    max-height: min(
+      36rem,
+      calc(
+        var(--app-height) - max(2.5rem, env(safe-area-inset-top)) -
+          max(2.5rem, env(safe-area-inset-bottom))
+      )
+    );
+  }
+
+  /* 标题行与说明行都是 flex 行，DialogHeader 的 text-center 管不到，
+     得显式居中，才会跟另外两张弹窗的居中标题重合。 */
+  .privacy-dialog-aside [data-slot='dialog-header'] {
+    gap: 0.5rem;
+  }
+
+  .privacy-dialog-aside [data-slot='dialog-header'] > div {
+    justify-content: center;
+  }
+
+  .privacy-dialog-aside [data-slot='dialog-description'] {
+    justify-content: center;
+    font-size: 0.8125rem;
+  }
+
+  /* 两枚胶囊在窄屏收成一行小字，跟打赏 / 联系弹窗的说明同一种写法 */
+  .privacy-dialog-aside [data-slot='dialog-description'] > span {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .privacy-dialog-aside [data-slot='dialog-description'] > span + span::before {
+    content: '·';
+    margin-right: 0.375rem;
+    color: rgba(255, 255, 255, 0.28);
+  }
+
+  /* 「关闭」与打赏弹窗同一种写法：无边框的 ghost 文字，压在分隔线下方 */
+  .privacy-dialog-footer [data-slot='button'] {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: rgba(255, 255, 255, 0.6);
+  }
+
+  /* 只有正文滚，头部与「关闭」固定 */
+  .privacy-dialog-body {
+    overflow: hidden;
+  }
+
+  .privacy-dialog-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* 正文区底部 1.25rem 渐隐，滚到边缘时不像被硬切一刀；
+     1.25rem 小于正文区底部内边距，滚到最后一行时不会变淡 */
+  .privacy-dialog-main {
+    /* 底部留 1.5rem：滚到底时最后一行落在渐隐区之外，不会被压淡 */
+    padding-bottom: 1.5rem;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
+  }
 }
 
 @media (min-width: 64rem) {
