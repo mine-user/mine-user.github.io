@@ -6,7 +6,9 @@ import { AnimatePresence } from '@/vendor/motion/react/index.mjs';
 import * as m from '@/vendor/motion/react-m/index.mjs';
 import cubismCoreUrl from '@/vendor/live2d/assets/live2dcubismcore.min.js?url';
 
-import { Loading } from './loading';
+import { AvatarErrorBoundary } from './avatar-error-boundary';
+import { purgeAvatarAssetCache, reportAvatarFailure } from './recovery';
+import { AvatarStatus } from './status';
 
 import { BasicsProps } from '@/components/ui/types';
 
@@ -18,8 +20,17 @@ import { AvatarEvent } from './events';
 
 const AvatarCore = lazy(() => import('./avatar-core.tsx'));
 
-/** 首次初始化超时：资源异常时保留完整轮廓，避免无限转圈 */
+/** 单次初始化超时：资源迟迟不返回时不要一直转圈，交给自动重试 */
 const INIT_TIMEOUT_MS = 8000;
+
+/** 弱网 / 省流量模式下的单次超时：宁可多等一会儿，也不要一上来就判失败 */
+const SLOW_INIT_TIMEOUT_MS = 18000;
+
+/** 最多尝试次数（首次 + 1 次自动重试）：再失败就停到可点重试的失败态 */
+const MAX_INIT_ATTEMPTS = 2;
+
+/** 两次尝试之间的间隔：给边缘节点回源和 SW 缓存清理留一点时间 */
+const RETRY_DELAY_MS = 800;
 
 /** 后台恢复后初始化超时：超时就退回静态形象，避免 WebGL context 未恢复时一直转圈 */
 const RESTORE_INIT_TIMEOUT_MS = 8000;
@@ -127,18 +138,25 @@ const detectWebGL = (): boolean => {
   return detectedWebGLSupport;
 };
 
-const AvatarStatus = ({ failed = false }: { failed?: boolean }) => (
-  <div
-    className="flex size-full flex-col items-center justify-center gap-3 bg-[#101722] text-center"
-    role="status"
-    aria-live="polite"
-  >
-    <Loading className="size-16 border-4" insideClassName="border-[3px]" />
-    <span className="px-3 text-xs tracking-wide text-white/45">
-      {failed ? '虚拟形象暂未加载，请刷新重试' : '虚拟形象加载中'}
-    </span>
-  </div>
-);
+type ConnectionLike = {
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+/**
+ * 单次初始化的时间预算。
+ *
+ * 省流量模式或 2G/3G 下，模型纹理与 Cubism Core 走完一轮 DNS + TLS + 回源
+ * 十几秒很常见；原先固定 8 秒等于在弱网里必然判失败，随后整页刷新又重走一遍。
+ */
+const getInitBudgetMs = (): number => {
+  const connection = (navigator as Navigator & { connection?: ConnectionLike }).connection;
+  if (!connection) return INIT_TIMEOUT_MS;
+  if (connection.saveData) return SLOW_INIT_TIMEOUT_MS;
+  const type = connection.effectiveType;
+  if (type === 'slow-2g' || type === '2g' || type === '3g') return SLOW_INIT_TIMEOUT_MS;
+  return INIT_TIMEOUT_MS;
+};
 
 type WebGLSupport = 'checking' | 'supported' | 'unsupported';
 
@@ -171,17 +189,18 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
     },
   );
 
-  useEffect(() => {
-    if (!active || failed || init) return;
-    const timer = window.setTimeout(() => {
-      if (initRef.current) return;
-      setFailed(true);
-      event$?.emit(AvatarEvent.FAILED);
-    }, INIT_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [active, failed, init, event$]);
+  const coreReady = cubismSDKStatus === 'ready';
 
   const [instanceKey, setInstanceKey] = useState(0);
+  const attemptRef = useRef(0);
+  const retryTimerRef = useRef<number | undefined>(undefined);
+  const clearRetryTimer = React.useCallback(() => {
+    if (retryTimerRef.current !== undefined) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = undefined;
+    }
+  }, []);
+
   const contextLostTimerRef = useRef<number | undefined>(undefined);
   const clearContextLostTimer = React.useCallback(() => {
     if (contextLostTimerRef.current !== undefined) {
@@ -189,15 +208,68 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
       contextLostTimerRef.current = undefined;
     }
   }, []);
+
+  /**
+   * 单次尝试失败后的统一出口：还能再试就自动重试，否则停到可点重试的失败态。
+   *
+   * 形象初始化最常见的失败不是抛错，而是「请求不返回」：模型纹理或 Cubism Core
+   * 卡在弱网、边缘节点回源或 SW 的 CacheFirst 里，页面就一直转圈。这种情况
+   * 重试一次基本都能命中已回源的边缘缓存，比让用户自己刷新整页有效得多。
+   */
+  const handleFailure = React.useCallback(
+    (reason: string, detail?: unknown) => {
+      if (initRef.current) return;
+      reportAvatarFailure(reason, detail);
+
+      const nextAttempt = attemptRef.current + 1;
+      if (nextAttempt >= MAX_INIT_ATTEMPTS) {
+        setFailed(true);
+        event$?.emit(AvatarEvent.FAILED);
+        return;
+      }
+
+      attemptRef.current = nextAttempt;
+      // 重试前清掉 SW 里可能已损坏或卡住的形象资源副本，让这次真的回源
+      void purgeAvatarAssetCache();
+      clearRetryTimer();
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = undefined;
+        setInitState(false);
+        setInstanceKey((current) => current + 1);
+      }, RETRY_DELAY_MS);
+    },
+    [clearRetryTimer, event$, setInitState],
+  );
+
   const restart = React.useCallback(() => {
     clearContextLostTimer();
+    clearRetryTimer();
+    attemptRef.current = 0;
+    void purgeAvatarAssetCache();
     setInitState(false);
     setFailed(false);
     setInstanceKey((current) => current + 1);
     event$?.emit(AvatarEvent.LOADING);
-  }, [clearContextLostTimer, event$, setInitState]);
+  }, [clearContextLostTimer, clearRetryTimer, event$, setInitState]);
 
-  useEffect(() => () => clearContextLostTimer(), [clearContextLostTimer]);
+  useEffect(
+    () => () => {
+      clearContextLostTimer();
+      clearRetryTimer();
+    },
+    [clearContextLostTimer, clearRetryTimer],
+  );
+
+  // 超时看门狗从「Cubism Core 就绪」开始计时：先前从 arm 起算，等于把脚本与
+  // chunk 的下载时间也计进 8 秒预算，弱网里会在初始化真正开始前就判失败。
+  useEffect(() => {
+    if (!active || !coreReady || failed || init) return;
+    const timer = window.setTimeout(() => {
+      if (initRef.current) return;
+      handleFailure('init-timeout');
+    }, getInitBudgetMs());
+    return () => window.clearTimeout(timer);
+  }, [active, coreReady, failed, handleFailure, init, instanceKey]);
 
   // 后台恢复只认协调器的统一信号；restart 后加超时兜底，
   // 若 WebGL context 长时间后台丢失、初始化事件没回来，就退回静态形象而不是一直转圈。
@@ -252,6 +324,8 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
       }
       case AvatarEvent.INIT: {
         clearContextLostTimer();
+        clearRetryTimer();
+        attemptRef.current = 0;
         setInitState(true);
         event$?.emit(AvatarEvent.INIT);
         // 模型已就绪：先让头像退出，模型延迟 0.2s 再淡入，避免两者叠加出现重影
@@ -259,15 +333,32 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
         break;
       }
       case AvatarEvent.FAILED: {
-        setFailed(true);
-        event$?.emit(AvatarEvent.FAILED);
+        // 初始化真的抛错（模型解析失败、纹理解码失败等）也先自动重试一次：
+        // 弱网下的失败多半是资源没拿全，重试往往能过
+        handleFailure('core-error');
         break;
       }
     }
   });
 
   const unavailable = failed || webglSupport === 'unsupported' || cubismSDKStatus === 'error';
-  if (!active || unavailable) return <AvatarStatus failed={unavailable} />;
+  if (!active || unavailable) {
+    // WebGL 本身不支持就没有重试的意义；其余失败都可以原地再试一次
+    const retryable = webglSupport === 'supported';
+    return (
+      <AvatarStatus
+        failed={unavailable}
+        onRetry={
+          retryable
+            ? cubismSDKStatus === 'error'
+              ? // Core 脚本已失败：useExternal 不会重建同一个 script，只能整页重来
+                () => window.location.reload()
+              : restart
+            : undefined
+        }
+      />
+    );
+  }
 
   return (
     <div className="relative size-full">
@@ -284,18 +375,20 @@ export const Avatar: React.FC<IAvatarProps> = ({ event$ }) => {
             <AvatarStatus />
           </m.div>
         )}
-        <Suspense fallback={null}>
-          {cubismSDKStatus === 'ready' && (
-            <AvatarCore
-              key={`avatar-${instanceKey}`}
-              className="size-full"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: init ? 1 : 0 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-              event$={avatarEvent$}
-            />
-          )}
-        </Suspense>
+        <AvatarErrorBoundary onRetry={restart}>
+          <Suspense fallback={null}>
+            {coreReady && (
+              <AvatarCore
+                key={`avatar-${instanceKey}`}
+                className="size-full"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: init ? 1 : 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+                event$={avatarEvent$}
+              />
+            )}
+          </Suspense>
+        </AvatarErrorBoundary>
       </AnimatePresence>
     </div>
   );

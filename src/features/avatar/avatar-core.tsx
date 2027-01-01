@@ -5,7 +5,13 @@ import { logger } from '@/lib/logger';
 import type { MotionProps } from '@/vendor/motion/react/index.mjs';
 import * as m from '@/vendor/motion/react-m/index.mjs';
 import { Application } from '@/vendor/pixi/app/index.mjs';
-import { BatchRenderer, ShaderSystem, extensions } from '@/vendor/pixi/core/index.mjs';
+import {
+  BaseTexture,
+  BatchRenderer,
+  ShaderSystem,
+  Texture,
+  extensions,
+} from '@/vendor/pixi/core/index.mjs';
 import { Ticker, TickerPlugin } from '@/vendor/pixi/ticker/index.mjs';
 import { install as installCspSafeShaderSystem } from '@/vendor/pixi-unsafe-eval/index.mjs';
 import { Live2DModel } from '@/features/avatar/live2d';
@@ -35,6 +41,32 @@ type IAvatarCoreProps = BasicsProps<'canvas'> &
 
 // 与原始 256px 画布设计保持一致的构图比例，随画布等比缩放。
 const BASE_SIZE = 256;
+
+type ModelSettings = ReturnType<typeof createLive2DModelSettings>;
+
+/**
+ * 清掉上一轮尝试留在 Pixi 全局纹理缓存里的模型纹理。
+ *
+ * 纹理加载失败（弱网中途断流、请求被中止）时，Pixi 会把这半截纹理按 URL
+ * 缓存下来；实例重建后 `Live2DModel.from` 拿到同一个坏对象，立刻再失败一次，
+ * 自动重试等于没试。每次重建都先按 URL 摘掉，代价只是重下 150 KB 纹理。
+ */
+const clearCachedModelTextures = <T extends ModelSettings>(settings: T): T => {
+  for (const texture of settings.FileReferences.Textures) {
+    // Pixi 的缓存键可能是原始相对地址，也可能被 Loader 解析成绝对地址，两种都摘
+    const keys = [texture];
+    try {
+      keys.push(new URL(texture, window.location.href).href);
+    } catch {
+      // 非法地址直接跳过多余那一种
+    }
+    for (const key of keys) {
+      Texture.removeFromCache(key);
+      BaseTexture.removeFromCache(key);
+    }
+  }
+  return settings;
+};
 
 const AvatarCore: React.FC<IAvatarCoreProps> = ({ event$, ...rest }) => {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -146,7 +178,7 @@ const AvatarCore: React.FC<IAvatarCoreProps> = ({ event$, ...rest }) => {
           return;
         }
 
-        model = await Live2DModel.from(createLive2DModelSettings(), {
+        model = await Live2DModel.from(clearCachedModelTextures(createLive2DModelSettings()), {
           autoInteract: false,
         });
 
