@@ -848,6 +848,11 @@ body [contenteditable=''] {
     justify-content: center;
   }
 
+  /* 窄屏标题只留文字：图标方块在这里是多余装饰，跟打赏 / 联系弹窗的纯文字标题对齐 */
+  .privacy-dialog-aside [data-slot='dialog-header'] > div > span[aria-hidden='true'] {
+    display: none;
+  }
+
   .privacy-dialog-aside [data-slot='dialog-description'] {
     justify-content: center;
     font-size: 0.8125rem;
