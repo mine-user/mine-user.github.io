@@ -742,48 +742,29 @@ body [contenteditable=''] {
   scroll-padding-block: 0.5rem;
 }
 
-/* PWA 独立窗口里，隐私弹窗保留明显的外部呼吸感。
-   浏览器模式下仍沿用通用弹窗尺寸；仅 standalone / fullscreen / minimal-ui
-   使用更小的留边，避免移动端主屏应用被一张几乎贴边的蒙层占满。 */
-@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+/* 隐私政策弹窗：移动端唯一会把屏幕占满的弹窗。正文再长也不许把面板撑到贴边——
+   四周留出可见留白、高度封顶，正文在自己的滚动区里滚，右上角 X 常驻可关。
+   宽屏分栏布局不受影响（后面的 min-width: 64rem 规则会覆盖这里的尺寸）。 */
+@media (width < 64rem) {
   .site-dialog-content.privacy-dialog {
-    width: min(28rem, calc(100dvw - 3rem));
-    max-width: min(28rem, calc(100dvw - 3rem));
-    max-height: calc(
-      var(--app-height) -
-      max(2.5rem, env(safe-area-inset-top)) -
-      max(2.5rem, env(safe-area-inset-bottom))
+    /* 与打赏 / 联系弹窗同一套左右留边，三张卡片一样宽 */
+    width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    max-width: min(26rem, calc(100dvw - var(--site-dialog-gutter) * 2));
+    /* 只封顶不写死高度：正文短时卡片自然收窄，长文才顶到这个上限 */
+    max-height: min(
+      34rem,
+      calc(
+        var(--app-height) - max(2.5rem, env(safe-area-inset-top)) -
+          max(2.5rem, env(safe-area-inset-bottom))
+      )
     );
   }
-}
 
-html.ios-standalone .site-dialog-content.privacy-dialog {
-  width: min(28rem, calc(100dvw - 3rem));
-  max-width: min(28rem, calc(100dvw - 3rem));
-  max-height: calc(
-    var(--app-height) -
-    max(2.5rem, env(safe-area-inset-top)) -
-    max(2.5rem, env(safe-area-inset-bottom))
-  );
-}
-
-@media (min-width: 64rem) and (display-mode: standalone),
-  (min-width: 64rem) and (display-mode: fullscreen),
-  (min-width: 64rem) and (display-mode: minimal-ui) {
-  .site-dialog-content.privacy-dialog.site-dialog-content--wide {
-    width: min(62rem, calc(100dvw - 5rem));
-    max-width: min(62rem, calc(100dvw - 5rem));
-    height: min(42rem, calc(var(--app-height) - 5rem));
-    max-height: calc(var(--app-height) - 5rem);
-  }
-}
-
-@media (min-width: 64rem) {
-  html.ios-standalone .site-dialog-content.privacy-dialog.site-dialog-content--wide {
-    width: min(62rem, calc(100dvw - 5rem));
-    max-width: min(62rem, calc(100dvw - 5rem));
-    height: min(42rem, calc(var(--app-height) - 5rem));
-    max-height: calc(var(--app-height) - 5rem);
+  /* 卡片底部 1.25rem 渐隐：正文滚到边缘时不像被硬切一刀。
+     高度小于正文区底部内边距（clamp 后 ≥1rem 再加安全值），滚到底时最后一行不会变淡。 */
+  .privacy-dialog-body {
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 1.25rem), transparent);
   }
 }
 

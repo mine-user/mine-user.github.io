@@ -30,6 +30,9 @@
 - **宽屏横版、窄屏竖版**：
   - `≥ 64rem`：弹窗宽 `min(62rem, 100dvw - 两侧留白)`、高 `min(44rem, 可用高度)`，内部左右分栏 —— 左栏放图标、标题、两枚 chip、8 节目录和「关闭」按钮，右栏是独立滚动的正文。目录按钮点击滚到对应 `#privacy-section-<n>`，滚动时按「当前标题已越过右栏顶部 28px」高亮；滚到底时高亮最后一节。
   - `< 64rem`：`.privacy-dialog-aside` 退化成 `display: contents`，靠 `order` 把正文排在关闭按钮之前，整段由 `.site-dialog-body` 一起滚动，观感与改造前的竖版一致（目录隐藏）。
+  - `< 64rem` 的尺寸：宽度 `min(26rem, 100dvw - 两侧留白)`（与打赏、联系弹窗同一套 `--site-dialog-gutter`，三张卡片等宽）；高度**只写 `max-height`**，上限取 `min(34rem, --app-height - 上下安全留白)`，正文短时卡片自然收窄。不要改回 `height` —— 那会让短正文也被拉成固定高度。
+  - 这套尺寸与 `display-mode`、`ios-standalone` 都无关：PWA 与浏览器里表现一致，别再为 PWA 加专用媒体查询（v0.3.34 加过一轮，v0.3.36 删掉了）。
+  - 窄屏正文底部有 1.25rem 渐隐 `mask-image`，只盖住底部内边距，滚到底时最后一行不会变淡。
   - 右栏 `padding-right` 特意放大到 3rem 以上，让正文滚动时不会从右上角关闭按钮底下穿过；改这两处留白时要一起看。
 - **正文**：`PrivacySections`（`src/features/privacy/content.tsx`）只保留弹窗排版，`headingAs` 默认 `h3`；更新时间常量是 `PRIVACY_UPDATED_AT`。新增章节会自动进左侧目录（`PRIVACY_SECTION_TITLES` 由 `PRIVACY_SECTIONS` 派生），但 `data-privacy-section` 的 id 是数组下标，删改章节顺序时要顺带核对目录跳转。
 
