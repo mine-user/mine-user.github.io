@@ -19,6 +19,7 @@
 | 发版在「回写版本号」失败 | 先看 GraphQL 错误：`expectedHeadOid` 冲突就重试；`Repository rule violations` / `Changes must be made through a pull request` 说明当前令牌不能绕过 `main` 规则集。内置 `GITHUB_TOKEN` 不能加入仓库规则集 bypass，应改用已加入 bypass 列表且有 Contents 写权限的 `MUSIC_GITHUB_APP_*` 令牌。签名由 GitHub 完成，不需要 PAT 或本地 GPG 私钥 |
 | 回写成功后创建 Release 报 `unknown revision ...^` | GraphQL 提交只存在于远端，本地没有该 commit 对象；创建 Release Notes 前需 `git fetch` 最新 `main` 引用。工作流已在 Release 步骤自动补拉取 |
 | 打赏二维码扫不出收银台 / 收银台 404 | 聚合收款码链接失效或被平台换过：改 `src/config/site/donation.ts` 默认值，或用 `NEXT_PUBLIC_DONATION_PAY_URL` 覆盖；构建期求值，改完要重新部署 |
+| 页面上多出扩展的工具栏 / 悬浮球，或首屏被挤歪 | 站点无法禁止扩展运行（扩展权限高于页面），只能保证扩展改变不了站点布局，见下节「浏览器扩展」：浏览器扩展插进 body 的容器会被排除出布局，本站节点不受影响 |
 
 ## CDN 缓存与分流
 
@@ -40,6 +41,35 @@
 | 新浏览器被拦在「版本过低」页 | 点兜底页底部「仍要继续访问」（`?browser-check-continue=1`，脚本写会话 Cookie 放行）；批量误判需调 `SITE_BROWSER_MINIMUMS` 或补 `browser-support.ts` 的 UA 解析 |
 | DNS 改了不生效 | TrafficRoute 记录 TTL 为 600 秒，公共递归 DNS 可能等待 10 分钟以上；`www` 与裸域是两条独立记录、两个 EdgeOne 域名，改一条不会自动同步另一条。可用 `1.1.1.1`、`8.8.8.8`、`223.5.5.5` 分别核对 |
 | 裸域跳转带了旧 query 或路径丢失 | 检查 GitHub 返回的 `Location` 是否保留 `path + query + hash`，以及 EdgeOne 是否缓存了早期错误重定向；用随机 `?cb=<时间戳>` 制造新缓存键并刷新对应 URL。EdgeOne 刷新不能清理 GitHub/Fastly 缓存 |
+
+## 浏览器扩展
+
+站点跑在访客的浏览器里，**没有办法阻止扩展加载，也不能强行删掉扩展注入的 UI**——扩展权限高于页面，CSP 也管不住 `content_scripts`。能做的只有让扩展改变不了本站表现，目前靠两层：
+
+1. `src/app/layout.tsx` 把整棵站点树收在一个外壳 `div.site-root` 里（`display: contents`，不生成盒子，布局与直接把节点写在 body 里一致），并给 `<body>` 加了 `suppressHydrationWarning`：扩展常在水合前改 body 的属性或内联样式，这类差异会让 React 判定水合失败、把整棵 body 树重建一遍。
+2. `src/styles/index.css` 里一条白名单规则：
+
+   ```css
+   body
+     > :not(.site-root):not([data-slot]):not(script):not(style):not(link):not(meta):not(
+       template
+     ):not(noscript):not(next-route-announcer):not(nextjs-portal) {
+     display: none !important;
+   }
+   ```
+
+   站点自己的节点都在 `.site-root` 里，弹窗 / 遮罩 / Tooltip 都是挂在 body 上的 Portal 并带 `data-slot`，所以白名单之外直接挂在 body 上的元素**只可能来自扩展**——工具栏、悬浮球、字幕条、阅读遮罩会抢首屏高度、把形象画布挤歪，一律排除出布局。
+
+不用 JS 判断的原因：靠「body 出现时快照 + 之后新增即外来」的时序启发式在实测里翻过车——一次水合失配会让 React 把整棵 body 树重建一遍，本站节点以「新增」的身份再出现，被误判后整片内容会被隐藏。白名单是结构事实，与水合、注入时机都无关。
+
+已知边界（都是「不做」，不是「没做完」）：
+
+- 扩展改写已有的本站节点（例如改写文案、塞广告进正文）识别不了，那和站点自己渲染的结果无从区分。
+- 扩展用 inline `!important` 强行覆盖样式时，本条规则可能压不住。
+- `<head>` 里注入的 `script` / `style` / `link` 一律不碰：可能承担无障碍、阅读辅助职责，删掉会伤害真实用户。
+- 要连扩展的视觉效果一起关掉，只能由访客自己禁用扩展，或用不支持扩展的内核打开。
+
+排查方法：打开 DevTools 看 `document.body` 的直接子元素，除 `.site-root`、带 `data-slot` 的 Portal、`script` / `next-route-announcer` 之外的节点就是被这条规则隐藏的扩展节点。
 
 ## iOS 主屏（PWA）相关问题
 

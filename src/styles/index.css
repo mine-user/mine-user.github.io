@@ -228,6 +228,26 @@ main {
     -moz-osx-font-smoothing: grayscale;
     @apply font-sans text-foreground flex flex-col;
   }
+
+  /* 站点外壳：只用来把「本站节点」和「别人插进 body 的节点」分开。
+     display: contents 不生成盒子，外壳里的子元素仍然是 body 的 flex 子项，
+     布局与直接把节点写在 body 里完全一致。 */
+  .site-root {
+    display: contents;
+  }
+
+  /* 浏览器扩展插进 body 的容器（工具栏、悬浮球、字幕条、阅读遮罩）不属于本站：
+     它们会成为 flex 子项抢首屏高度，把形象画布和首屏测量一起挤歪。
+     body 的直接子元素只允许是下面的几类，其余一律排除出布局——
+     站点自己的弹窗/遮罩/Tooltip 都是 Portal，带 data-slot；
+     script/style/link/meta 等非渲染节点与 Next 的路由播报器不参与布局，不动它们。
+     扩展用 inline !important 强行覆盖的极端情况这里管不了，但常规注入会被清掉。 */
+  body
+    > :not(.site-root):not([data-slot]):not(script):not(style):not(link):not(meta):not(
+      template
+    ):not(noscript):not(next-route-announcer):not(nextjs-portal) {
+    display: none !important;
+  }
 }
 
 .detroit-background {
