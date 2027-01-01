@@ -77,10 +77,25 @@ const STATIC_TEXT_CACHE_CONDITION =
  * 处理办法：边缘给 HTML 盖上 `max-age=0, must-revalidate`，浏览器每次导航都
  * 回边缘校验一次（EdgeOne 的 HTML 规则带 IgnoreCacheControl=on，节点缓存仍是
  * 30 分钟，不会真的每次回源），发版后浏览器拿到的文档必定与新构建对齐。
- * 条件沿用既有 HTML 缓存规则的同一条正则，避免两套匹配口径。
+ *
+ * 条件用字面路径枚举，不用 `matches '^/.*(\.html|/)$'`：这条接口对条件里的
+ * 反斜杠转义有额外处理，实测直接报
+ * `ConfigConditionValueEmptyError ... offset: 50`（值为空）。站点只有这 5 个
+ * HTML 文档入口（`src/app` 下的 `page.tsx` / `route.ts` / `*.html`），枚举足够，
+ * 也不会误伤 `/_next/static/*`。
  */
 const HTML_REVALIDATE_RULE_NAME = 'HTML 文档浏览器每次校验';
-const HTML_REVALIDATE_CONDITION = "${http.request.uri.path} matches '^/.*(\\.html|/)$'";
+
+const HTML_REVALIDATE_PATHS = [
+  '/',
+  '/index.html',
+  '/404.html',
+  '/browser-unsupported.html',
+  '/offline-fallback.html',
+] as const;
+
+const HTML_REVALIDATE_CONDITION =
+  "${http.request.uri.path} in [" + HTML_REVALIDATE_PATHS.map((path) => `'${path}'`).join(',') + "]";
 
 
 /**

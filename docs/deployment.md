@@ -107,7 +107,7 @@
 
 发版会让上一版的哈希资源消失（Pages 只保留最新一次部署），所以三类兜底都在：
 
-1. HTML 由 EdgeOne 改写为 `cache-control: max-age=0, must-revalidate`（规则「HTML 文档浏览器每次校验」，`edgeone-security.yml --mode revalidate`），浏览器每次导航回边缘校验，发版后不会再拿旧文档配新哈希资源；节点侧仍是 30 分钟缓存（该规则 `IgnoreCacheControl=on`），并在部署后刷新，所以不是每次回源；
+1. HTML 由 EdgeOne 改写为 `cache-control: max-age=0, must-revalidate`（规则「HTML 文档浏览器每次校验」，`edgeone-security.yml --mode revalidate`，条件按 `/`、`/index.html`、`/404.html` 等 5 个文档入口字面枚举），浏览器每次导航回边缘校验，发版后不会再拿旧文档配新哈希资源；节点侧仍是 30 分钟缓存（该规则 `IgnoreCacheControl=on`），并在部署后刷新，所以不是每次回源；
 2. 首帧内联脚本在脚本 / chunk 加载失败时带 `_r` 重新导航一次（`sessionStorage` 10 秒冷却，见 [modules.md](./modules.md)）；
 3. Service Worker 常开 `skipWaiting` + `clientsClaim`，新版本激活即接管，页面侧接住 `controllerchange` 自动刷新一次（60 秒冷却、用户输入中最多让路 45 秒），并在 `activate` 时清掉上一版遗留的 `serwist-precache-*` 缓存包。
 
