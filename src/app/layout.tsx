@@ -55,21 +55,29 @@ export default function RootLayout({
         <meta itemProp="image" content={qqSharingMeta.image} />
         <meta itemProp="description" content={qqSharingMeta.description} />
       </head>
-      <body>
-        <PwaRegistration>
-          <PageRestoreCoordinator />
-          <script
-            id="structured-data"
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify(structuredData).replace(/</g, '\\\\u003c'),
-            }}
-          />
-          {children}
-          <MusicPlayer />
-          <WebMcpPageTools />
-          <SiteInteractionGuard />
-        </PwaRegistration>
+      {/* body 加 suppressHydrationWarning：扩展/翻译插件会在水合前改动 body 的
+          属性与内联样式，这类差异会让 React 判定水合失败并把整棵树重建。 */}
+      <body suppressHydrationWarning>
+        {/* 站点所有节点都收在这一个外壳里（display: contents，不产生额外盒子，
+            布局仍与原来的 body 直接子节点一致）。body 上除这个外壳、Portal
+            （data-slot）、非渲染标签之外的直接子元素因此只可能来自浏览器扩展，
+            由 index.css 统一排除出布局。 */}
+        <div className="site-root" id="site-root">
+          <PwaRegistration>
+            <PageRestoreCoordinator />
+            <script
+              id="structured-data"
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify(structuredData).replace(/</g, '\\\\u003c'),
+              }}
+            />
+            {children}
+            <MusicPlayer />
+            <WebMcpPageTools />
+            <SiteInteractionGuard />
+          </PwaRegistration>
+        </div>
       </body>
     </html>
   );
