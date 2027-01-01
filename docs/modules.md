@@ -29,10 +29,13 @@
 - **外壳统一**：与打赏、联系弹窗共用 `components/ui/dialog` + `.site-dialog-content`。隐私弹窗额外挂一个 `--wide` 修饰类，这是唯一允许的宽度变体（宽屏才生效，见下一条）；不要为其他弹窗另造变体。
 - **宽屏横版、窄屏竖版**：
   - `≥ 64rem`：弹窗宽 `min(62rem, 100dvw - 两侧留白)`、高 `min(44rem, 可用高度)`，内部左右分栏 —— 左栏放图标、标题、两枚 chip、8 节目录和「关闭」按钮，右栏是独立滚动的正文。目录按钮点击滚到对应 `#privacy-section-<n>`，滚动时按「当前标题已越过右栏顶部 28px」高亮；滚到底时高亮最后一节。
-  - `< 64rem`：`.privacy-dialog-aside` 退化成 `display: contents`，靠 `order` 把正文排在关闭按钮之前，整段由 `.site-dialog-body` 一起滚动，观感与改造前的竖版一致（目录隐藏）。
-  - `< 64rem` 的尺寸：宽度 `min(26rem, 100dvw - 两侧留白)`（与打赏、联系弹窗同一套 `--site-dialog-gutter`，三张卡片等宽）；高度**只写 `max-height`**，上限取 `min(34rem, --app-height - 上下安全留白)`，正文短时卡片自然收窄。不要改回 `height` —— 那会让短正文也被拉成固定高度。
+  - `< 64rem`：`.privacy-dialog-aside` 退化成 `display: contents`，标题与「关闭」留在外侧固定，只有 `.privacy-dialog-main` 自己滚（目录隐藏）。
+  - `< 64rem` 的排版跟打赏 / 联系弹窗对齐：`icon + 标题` 那行和说明行都是 flex 行，`DialogHeader` 的 `text-center` 管不到，得显式 `justify-content: center`；说明在两枚胶囊上做窄屏改写（去边框底色 + `·` 分隔），收成一行小字，胶囊样式只在宽屏出现。
+  - `< 64rem` 的尺寸：宽度 `min(26rem, 100dvw - 两侧留白)`（与打赏、联系弹窗同一套 `--site-dialog-gutter`，三张卡片等宽）；高度只写 `max-height`，上限 `min(36rem, --app-height - 上下安全留白)`。不要改回固定 `height`。
+  - 固定头部/底部的做法：`.privacy-dialog-body` 关掉自身滚动，`.privacy-dialog-layout` 与 `.privacy-dialog-main` 各挂 `flex: 1 1 auto; min-height: 0`，正文才拿到确定高度并在内部滚；窄屏「关闭」是 ghost 文字（无边框底色），与打赏弹窗的「关闭」一致。
+  - 窄屏 `@media (width < 64rem)` 块必须放在基础 `.privacy-dialog-*` 规则之后、宽屏 `@media (min-width: 64rem)` 之前。放错位置会被基础规则的 `flex: 0 0 auto` 盖掉，表现是弹窗内容溢出被裁掉（当时量到 `body.scrollHeight 1886 / clientHeight 573`），排查过一次。
   - 这套尺寸与 `display-mode`、`ios-standalone` 都无关：PWA 与浏览器里表现一致，别再为 PWA 加专用媒体查询（v0.3.34 加过一轮，v0.3.36 删掉了）。
-  - 窄屏正文底部有 1.25rem 渐隐 `mask-image`，只盖住底部内边距，滚到底时最后一行不会变淡。
+  - 窄屏正文底部 `padding-bottom: 1.5rem` + 1.25rem 渐隐 `mask-image`：滚到边缘时不像被硬切一刀，滚到底时最后一行也不会变淡。
   - 右栏 `padding-right` 特意放大到 3rem 以上，让正文滚动时不会从右上角关闭按钮底下穿过；改这两处留白时要一起看。
 - **正文**：`PrivacySections`（`src/features/privacy/content.tsx`）只保留弹窗排版，`headingAs` 默认 `h3`；更新时间常量是 `PRIVACY_UPDATED_AT`。新增章节会自动进左侧目录（`PRIVACY_SECTION_TITLES` 由 `PRIVACY_SECTIONS` 派生），但 `data-privacy-section` 的 id 是数组下标，删改章节顺序时要顺带核对目录跳转。
 
