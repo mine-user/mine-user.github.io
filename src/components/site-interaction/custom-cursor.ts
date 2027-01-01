@@ -3,8 +3,10 @@ export function initCustomCursor() {
     return () => {};
   }
 
-  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  if (isCoarsePointer) return () => {};
+  const hasFinePointer = window.matchMedia(
+    '(any-hover: hover) and (any-pointer: fine)',
+  ).matches;
+  if (!hasFinePointer) return () => {};
 
   if (document.getElementById('custom-cursor-dot')) return () => {};
 
