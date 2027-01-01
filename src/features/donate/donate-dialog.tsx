@@ -45,18 +45,17 @@ const MOBILE_HINT: Record<Exclude<WalletEnv, 'desktop'>, string> = {
   mobile: '已识别为手机浏览器',
 };
 
-/** 移动端各环境的支付按钮文案 */
+/** 移动端各环境的打赏按钮文案 */
 const PAY_LABEL: Record<Exclude<WalletEnv, 'desktop'>, string> = {
-  wechat: '使用微信支付',
-  alipay: '使用支付宝',
-  mobile: '前往支付',
+  wechat: '前往爱发电打赏',
+  alipay: '前往爱发电打赏',
+  mobile: '前往爱发电',
 };
 
 /**
- * 打赏弹窗：使用站长上传的拉卡拉聚合收款码，纯静态、零后端。
- * - 电脑端：把识别出的聚合收银链接生成为二维码，扫码后微信 / 支付宝均可支付；
- * - 移动端：按 UA 识别当前环境（微信 / 支付宝 / 手机浏览器），一键跳转收银台。
- * 到账结果由微信 / 支付宝 App 自行提示，本站不参与确认。
+ * 打赏弹窗：使用爱发电创作者页，纯静态、零后端。
+ * - 电脑端：把页面链接生成为二维码，使用手机扫码打开；
+ * - 移动端：按 UA 识别当前环境并跳转页面，由爱发电处理付款与到账。
  */
 export const DonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange }) => {
   // 弹窗由首页按需挂载（SSR 阶段不会渲染），UA 在首次 render 直接取即可，
@@ -64,7 +63,7 @@ export const DonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange 
   const [env] = useState<WalletEnv>(detectWalletEnv);
   const [qr, setQr] = useState<{ url: string; dataUrl: string; failed: boolean } | null>(null);
 
-  // 桌面端生成聚合收款码：内容即上传收款码的识别结果（微信 / 支付宝通用）
+  // 桌面端生成打赏页面二维码，手机扫码后在爱发电完成打赏
   useEffect(() => {
     if (!open || env !== 'desktop') return;
 
@@ -127,7 +126,7 @@ export const DonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange 
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrDataUrl}
-                    alt="聚合支付二维码"
+                    alt="爱发电打赏二维码"
                     width={240}
                     height={240}
                     className="size-44 rounded-lg bg-white p-1"
@@ -157,7 +156,7 @@ export const DonateDialog: React.FC<IDonateDialogProps> = ({ open, onOpenChange 
                 <IconWallet className="size-10 text-[#64c6f4]" />
                 <p className="text-sm text-white/70">{MOBILE_HINT[env]}</p>
                 <p className="text-xs leading-relaxed text-white/40">
-                  点击下方按钮前往收银台，选择微信或支付宝完成打赏，金额可在付款时填写。
+                  点击下方按钮前往爱发电，选择支付方式完成打赏。
                 </p>
               </div>
             )}
