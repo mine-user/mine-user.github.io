@@ -1,0 +1,291 @@
+/**
+ * 博客区样式：只放 Tailwind 表达不了的部分（正文长文排版、代码块、表格）。
+ *
+ * 设计口径来自站点既有令牌（src/styles/index.css）：深底 #15161a、青蓝强调色
+ * rgba(55, 239, 249, x) 与 #0295e5、发丝线 rgba(255,255,255,0.07)。
+ * 不引入第二套配色，也不引入主题里的亮色变量。
+ */
+
+/* ── 博客外壳 ─────────────────────────────────────────────── */
+
+.blog-surface {
+  /* 比主页更安静的一层背景：两团低饱和青蓝光斑，避免长文阅读时背景抢眼 */
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgba(0, 145, 228, 0.1), transparent 60%),
+    radial-gradient(50rem 26rem at 85% 0%, rgba(55, 239, 249, 0.06), transparent 62%),
+    #15161a;
+}
+
+.blog-hairline {
+  background-image: linear-gradient(
+    90deg,
+    rgba(55, 239, 249, 0.22),
+    rgba(0, 145, 228, 0.1),
+    rgba(100, 198, 244, 0.22),
+    rgba(60, 60, 60, 0.08)
+  );
+}
+
+/* 卡片悬停只提亮边框与标题，不做位移动画：长列表里位移会让扫描线不稳 */
+.blog-card {
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.blog-card:hover {
+  border-color: rgba(55, 239, 249, 0.28);
+  background-color: rgba(255, 255, 255, 0.035);
+}
+
+.blog-card:hover .blog-card-title {
+  color: #a5f3ff;
+}
+
+/* 无封面时的占位：用 slug 派生的色相，保证同一篇文章每次渲染颜色一致 */
+.blog-cover-fallback {
+  background-image: radial-gradient(
+      120% 120% at 0% 0%,
+      rgba(55, 239, 249, 0.18),
+      transparent 55%
+    ),
+    radial-gradient(90% 90% at 100% 100%, rgba(2, 149, 229, 0.22), transparent 60%);
+  background-color: #1a1c22;
+}
+
+/* ── 正文排版 ─────────────────────────────────────────────── */
+
+.blog-prose {
+  color: rgba(236, 246, 255, 0.82);
+  /* 正文换系统字：品牌字（抖音美好体）只有 700 一个字重，长文整段用它会显得偏重。
+     标题仍用品牌字，正文用系统字，是这套站里唯一按内容长度做的字体分叉。 */
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    system-ui, sans-serif;
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+}
+
+.blog-prose > * + * {
+  margin-top: 1.15em;
+}
+
+.blog-prose h2,
+.blog-prose h3,
+.blog-prose h4 {
+  font-family: var(--font-playful);
+  color: #ecf6ff;
+  font-weight: 700;
+  line-height: 1.4;
+  scroll-margin-top: 5rem;
+}
+
+.blog-prose h2 {
+  margin-top: 2.4em;
+  font-size: 1.35rem;
+}
+
+.blog-prose h3 {
+  margin-top: 2em;
+  font-size: 1.12rem;
+}
+
+.blog-prose h4 {
+  margin-top: 1.6em;
+  font-size: 1rem;
+}
+
+.blog-prose h2::before {
+  /* 标题前的一小段强调竖条，比整条下划线克制 */
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  margin-right: 0.6rem;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(55, 239, 249, 0.9), rgba(2, 149, 229, 0.7));
+  vertical-align: -0.08em;
+}
+
+.blog-prose a {
+  color: #7cd6ff;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(124, 214, 255, 0.35);
+  transition: border-color 160ms ease, color 160ms ease;
+}
+
+.blog-prose a:hover {
+  color: #b6e9ff;
+  border-bottom-color: rgba(182, 233, 255, 0.7);
+}
+
+.blog-prose strong {
+  color: #f2fbff;
+  font-weight: 700;
+}
+
+.blog-prose ul,
+.blog-prose ol {
+  padding-left: 1.35em;
+}
+
+.blog-prose ul {
+  list-style: none;
+  padding-left: 1.1em;
+}
+
+.blog-prose ul > li {
+  position: relative;
+}
+
+.blog-prose ul > li::before {
+  content: "";
+  position: absolute;
+  left: -0.9em;
+  top: 0.78em;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(55, 239, 249, 0.6);
+}
+
+.blog-prose ol {
+  list-style: decimal;
+}
+
+.blog-prose li + li {
+  margin-top: 0.35em;
+}
+
+.blog-prose li > ul,
+.blog-prose li > ol {
+  margin-top: 0.35em;
+}
+
+/* GFM 任务清单：去掉自绘圆点，交给 checkbox 自己表达状态 */
+.blog-prose li:has(> input[type="checkbox"])::before {
+  display: none;
+}
+
+.blog-prose input[type="checkbox"] {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.5em;
+  accent-color: #0295e5;
+  vertical-align: -0.08em;
+}
+
+.blog-prose blockquote {
+  border-left: 2px solid rgba(55, 239, 249, 0.35);
+  padding: 0.15em 0 0.15em 1em;
+  color: rgba(236, 246, 255, 0.68);
+  background: linear-gradient(90deg, rgba(55, 239, 249, 0.05), transparent 70%);
+}
+
+.blog-prose blockquote > * + * {
+  margin-top: 0.8em;
+}
+
+.blog-prose hr {
+  border: 0;
+  height: 1px;
+  margin: 2.4em 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+}
+
+/* ── 代码 ─────────────────────────────────────────────────── */
+
+.blog-prose :not(pre) > code {
+  padding: 0.15em 0.4em;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfefff;
+  font-size: 0.88em;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.blog-prose pre {
+  overflow-x: auto;
+  padding: 1rem 1.1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  /* Shiki 会写进行内 background，这里统一成站点深色，避免出现 #0d1117 的硬边 */
+  background: #101218 !important;
+  font-size: 0.86rem;
+  line-height: 1.7;
+}
+
+.blog-prose pre code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  background: transparent;
+}
+
+.blog-prose pre .line {
+  display: block;
+}
+
+/* ── 表格 ─────────────────────────────────────────────────── */
+
+.blog-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.blog-prose thead th {
+  text-align: left;
+  font-weight: 700;
+  color: rgba(236, 246, 255, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.55em 0.7em;
+  white-space: nowrap;
+}
+
+.blog-prose tbody td {
+  padding: 0.55em 0.7em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: top;
+}
+
+.blog-prose tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* 窄屏：表格允许横向滚动，不压缩列宽到不可读（宽屏保持正常表格布局） */
+@media (max-width: 720px) {
+  .blog-prose table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+.blog-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.blog-prose figcaption {
+  margin-top: 0.5em;
+  font-size: 0.82rem;
+  color: rgba(236, 246, 255, 0.5);
+  text-align: center;
+}
+
+/* 脚注：remark-gfm 生成的 section 结构 */
+.blog-prose .footnotes {
+  margin-top: 3em;
+  padding-top: 1.2em;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.88rem;
+  color: rgba(236, 246, 255, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-card {
+    transition: none;
+  }
+}

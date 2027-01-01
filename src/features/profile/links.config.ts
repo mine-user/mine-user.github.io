@@ -1,6 +1,7 @@
 import {
   IconBilibili,
   IconComponent,
+  IconDocument,
   IconGithub,
   IconGmail,
   IconHandHeart,
@@ -22,6 +23,13 @@ interface ILink {
  * 地址留空时按钮仍会渲染，但置灰并提示“链接尚未配置”。
  */
 const SOCIAL_LINKS: ILink[] = [
+  {
+    id: 'articles',
+    Icon: IconDocument,
+    // 站内链接：站内博客以 /blog/ 为根，静态导出按目录落盘，必须带尾斜杠
+    href: '/blog/',
+    label: '文章',
+  },
   {
     id: 'blog',
     Icon: IconBilibili,

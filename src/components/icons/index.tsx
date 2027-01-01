@@ -67,6 +67,17 @@ export const IconGithub: IconComponent = (props) => (
   </BrandIcon>
 );
 
+/** 文章/文档：博客入口用，lucide 的 file-text 路径 */
+export const IconDocument: IconComponent = (props) => (
+  <StrokeIcon {...props}>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    <path d="M10 9H8" />
+    <path d="M16 13H8" />
+    <path d="M16 17H8" />
+  </StrokeIcon>
+);
+
 export const IconGmail: IconComponent = (props) => (
   <BrandIcon {...props}>
     <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />

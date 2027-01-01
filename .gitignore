@@ -27,3 +27,6 @@ next-env.d.ts
 
 # generated local music library (bun run music:import)
 /public/music/*
+
+# generated blog index (bun run blog:index)
+/src/generated/blog/

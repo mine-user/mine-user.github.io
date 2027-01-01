@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React from 'react';
 
 import type { IconComponent } from '@/components/icons';
@@ -113,6 +114,16 @@ export const Links: React.FC<ILinksProps> = ({ className, style, onContactClick,
             </TooltipTrigger>
             <TooltipContent sideOffset={16}>链接尚未配置</TooltipContent>
           </Tooltip>
+        );
+      }
+
+      // 站内链接（/blog/ 等）走客户端路由，不加 target=_blank：新标签页会丢掉返回路径
+      if (href.startsWith('/')) {
+        return (
+          <Link key={i} href={href} style={itemStyle(i)} className={itemClass}>
+            {icon}
+            {label}
+          </Link>
         );
       }
 
