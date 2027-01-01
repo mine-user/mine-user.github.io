@@ -1,9 +1,9 @@
 import {
+  IconBilibili,
   IconComponent,
   IconGithub,
   IconGmail,
   IconHandHeart,
-  IconRss,
 } from '@/components/icons';
 
 import { SITE_SOCIAL_LINKS } from '@/config/site';
@@ -24,7 +24,7 @@ interface ILink {
 const SOCIAL_LINKS: ILink[] = [
   {
     id: 'blog',
-    Icon: IconRss,
+    Icon: IconBilibili,
     href: SITE_SOCIAL_LINKS.blog,
     label: '博客',
   },
